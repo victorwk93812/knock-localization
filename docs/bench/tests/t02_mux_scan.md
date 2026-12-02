@@ -40,6 +40,25 @@ With the multiplexer in the breadboard and powered once, DC volts:
   things: the wire from the board, the multiplexer's upstream pin, module 8.
 - Modules 0–7 connect **only** to their channel pins, never to the trunk rows.
 - Every module gets power and ground from the rails.
+
+### CS and SAO on every module
+
+Neither pin may float. If they are soldered on the modules as in
+[materials §4.3](../materials.md), nothing more is needed here. If not, wire them
+on the breadboard:
+
+| Pin | Modules 0–7 | Module 8 | Why |
+|---|---|---|---|
+| CS | **+ rail (3V3)** | **+ rail (3V3)** | Low at power-up puts the chip in SPI mode; it then ignores I2C |
+| SAO | **− rail (GND)** → 0x68 | **+ rail (3V3)** → 0x69 | Address. Module 8 must differ, because it shares the trunk with the multiplexer's channels |
+
+- Module 8 is the only one with SAO high. With its SAO on GND it answers at 0x68
+  on every channel, and the test reports `0x68 present with all channels off`
+  and `I8 missing`.
+- CS is read at power-up. After moving a CS wire, unplug and replug the USB cable.
+- That is 18 wires more than with soldered straps. Solder the straps before the
+  modules go on the plate.
+
 - Use a fixed wire color per signal. Most faults in this test are a wire one hole
   off.
 
@@ -94,11 +113,12 @@ Failing channels, if any.
 | Symptom | Likely cause |
 |---|---|
 | `no multiplexer` | Its power; SDA/SCL swapped; A0–A2 not low; RST low or floating |
-| One channel: nothing at 0x68 | That channel's two wires, that module's power, or its straps |
+| One channel: nothing at 0x68 | That channel's two wires, that module's power, or its CS / SAO (CS → 3V3, SAO → GND) |
 | One channel shows the wrong readback | Multiplexer fault; try the spare |
 | `0x68` present with all channels off | A 0x68 module is on the trunk rows by mistake |
 | `unexpected devices` | Something else on the bus; a module answering at the wrong address |
-| I8 missing | Module 8 not on the trunk, or its SAO strap is not high |
+| I8 missing | Module 8 not on the trunk, or its SAO is not on 3V3 |
+| A module that passed t01 is silent here | Its CS is floating or low: connect it to 3V3, then power-cycle |
 | Everything fails after adding the ninth module | Supply sagging: measure the rail; or one module shorting the bus: add modules one at a time |
 
 Re-run this test **after gluing** the modules to the plate: it is the quickest
