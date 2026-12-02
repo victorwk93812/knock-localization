@@ -62,12 +62,13 @@ tests on synthetic data.
   large for their register fields. They are cut down without a warning, which
   leaves 100 ns of data set-up time: the 400 kHz minimum with no margin, on 30 cm
   wires. At 16 MHz the values fit (500 ns).
-- **Not yet known:** whether the clock change alone would have been enough. If
-  it is, the bus could go back to DMA transfers. Worth one try with t01 and t03.
+- **Blocking transfers stay for now.** Whether the clock change alone would have
+  been enough is not known; DMA transfers on this bus have not been retried.
 - **Effect on the tests:** nothing else runs during a transfer. A stuck bus still
   ends as a timeout after 250 ms, so no test can hang on it.
-- **The onboard sensor bus (I2C2) is unchanged** and has the same cut-down timing
-  values. It passed t00; its traces are short.
+- **The onboard sensor bus (I2C2) has the same clock change**, for the same
+  reason. It still uses DMA transfers. It passed t00 before the change; t00 has
+  not been re-run since.
 
 ## First-guess thresholds (all tests)
 

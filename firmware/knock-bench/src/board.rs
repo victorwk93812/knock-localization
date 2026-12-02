@@ -47,9 +47,9 @@
 //! factory trim (±1 %) is good enough for 921600 baud without depending on the
 //! LSE crystal. The ADC kernel clock is set to SYSCLK so ADC1 is usable.
 //!
-//! I2C1 takes its kernel clock from HSI16 directly and uses blocking
-//! transfers ([`BlockingI2c1`]); the reasons are next to the code. I2C2 still
-//! runs from PCLK1 with DMA.
+//! I2C1 and I2C2 take their kernel clock from HSI16 directly; the reason is
+//! next to the code. I2C1 uses blocking transfers ([`BlockingI2c1`]); I2C2
+//! uses DMA.
 //!
 //! The embassy time driver (`time-driver-any`) claims TIM15 on this chip
 //! (embassy-stm32 0.6.0 prefers the 2-channel timers), so TIM15 is not
@@ -268,12 +268,13 @@ impl Board {
         });
         config.rcc.sys = rcc::Sysclk::PLL1_R;
         config.rcc.mux.adcsel = rcc::mux::Adcsel::SYS;
-        // I2C1 kernel clock = HSI16, not PCLK1 (80 MHz). At 80 MHz the HAL
+        // I2C kernel clocks = HSI16, not PCLK1 (80 MHz). At 80 MHz the HAL
         // computes SDADEL = 20 and SCLDEL = 39 for 400 kHz, which do not fit
         // the 4-bit TIMINGR fields and are silently truncated (to 4 and 7:
         // 100 ns data set-up, the Fast-mode minimum with no margin). At
         // 16 MHz the values fit and give 500 ns.
         config.rcc.mux.i2c1sel = rcc::mux::I2c1sel::HSI;
+        config.rcc.mux.i2c2sel = rcc::mux::I2c2sel::HSI;
         let p = embassy_stm32::init(config);
 
         let i2c1 = I2c1Port {
