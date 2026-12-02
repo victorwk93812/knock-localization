@@ -51,6 +51,22 @@ tests on synthetic data.
 - **The channels are sampled 2.5 µs apart**, one after the other. t10 corrects
   its onset times for this; raw CSV rows are not corrected.
 
+## Notes on the sensor bus (I2C1)
+
+- **Changed after the first run of t01 on the board.** The sensor bus now uses
+  blocking transfers (no DMA, no interrupts) and takes its clock from the 16 MHz
+  oscillator directly. Only t01 has run with this so far.
+- **Why the clock:** at 80 MHz the HAL computes two bus timing values that are too
+  large for their register fields. They are cut down without a warning, which
+  leaves 100 ns of data set-up time: the 400 kHz minimum with no margin, on 30 cm
+  wires. At 16 MHz the values fit (500 ns).
+- **Not yet known:** whether the clock change alone would have been enough. If
+  it is, the bus could go back to DMA transfers. Worth one try with t01 and t03.
+- **Effect on the tests:** nothing else runs during a transfer. A stuck bus still
+  ends as a timeout after 250 ms, so no test can hang on it.
+- **The onboard sensor bus (I2C2) is unchanged** and has the same cut-down timing
+  values. It passed t00; its traces are short.
+
 ## First-guess thresholds (all tests)
 
 | Test | Value | Set it from |

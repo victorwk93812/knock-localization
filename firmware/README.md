@@ -121,7 +121,9 @@ for sample in fifo::frames(&buf[..n]) {
 `Board::i2c1` is an `I2c1Port`, not a bus. The port owns the I2C1 peripheral,
 its pins and DMA channels, and lends them out:
 
-- `port.bus()` returns a freshly initialised `I2c<'_>` borrowing the port;
+- `port.bus()` returns a freshly initialised `BlockingI2c1<'_>` borrowing the
+  port. It implements the async `I2c` trait over blocking transfers (no DMA, no
+  interrupts), clocked from HSI16; see the notes in `board.rs`;
 - `port.recover().await` runs bus recovery on PB8/PB9 as GPIOs and reports a
   `BusState`. It needs `&mut port`, so the bus must be dropped first.
 
