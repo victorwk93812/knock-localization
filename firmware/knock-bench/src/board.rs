@@ -28,7 +28,7 @@
 //!
 //! | Peripheral | TX | RX |
 //! |---|---|---|
-//! | I2C1 | DMA1_CH6 | DMA1_CH7 |
+//! | I2C1 | DMA1_CH6 (reserved, unused) | DMA1_CH7 (reserved, unused) |
 //! | I2C2 | DMA1_CH4 | DMA1_CH5 |
 //! | USART1 | DMA2_CH6 | DMA2_CH7 |
 //!
@@ -46,6 +46,10 @@
 //! factory trim (±1 %) is good enough for 921600 baud without depending on the
 //! LSE crystal. The ADC kernel clock is set to SYSCLK so ADC1 is usable.
 //!
+//! I2C1 takes its kernel clock from HSI16 directly and uses blocking
+//! transfers ([`BlockingI2c1`]); the reasons are next to the code. I2C2 still
+//! runs from PCLK1 with DMA.
+//!
 //! The embassy time driver (`time-driver-any`) claims TIM15 on this chip
 //! (embassy-stm32 0.6.0 prefers the 2-channel timers), so TIM15 is not
 //! available for ADC triggering or PWM.
@@ -53,7 +57,7 @@
 use embassy_stm32::exti::ExtiInput;
 use embassy_stm32::gpio::{Level, Output, Pull, Speed};
 use embassy_stm32::i2c::{self, I2c};
-use embassy_stm32::mode::Async;
+use embassy_stm32::mode::{Async, Blocking};
 use embassy_stm32::time::Hertz;
 use embassy_stm32::usart::{self, Uart};
 use embassy_stm32::{Peri, bind_interrupts, dma, exti, interrupt, peripherals, rcc};
@@ -149,12 +153,62 @@ pub struct I2c1Port {
     peri: Peri<'static, peripherals::I2C1>,
     scl: Peri<'static, peripherals::PB8>,
     sda: Peri<'static, peripherals::PB9>,
+    // Kept so I2C1 can go back to DMA transfers without changing `Board`.
+    #[allow(dead_code)]
     tx_dma: Peri<'static, peripherals::DMA1_CH6>,
+    #[allow(dead_code)]
     rx_dma: Peri<'static, peripherals::DMA1_CH7>,
 }
 
+/// The I2C1 bus handed out by [`I2c1Port::bus`].
+///
+/// It wraps a *blocking* [`I2c`] and implements
+/// [`embedded_hal_async::i2c::I2c`] on top of it, so the drivers and tests
+/// stay unchanged while I2C1 uses neither DMA nor interrupts. This is what
+/// passed t01 on the real board; the DMA-driven bus did not.
+///
+/// Consequences:
+/// - Each transfer runs to completion inside one poll, so no other task runs
+///   during it (a 9-sensor FIFO round takes a few milliseconds).
+/// - [`crate::bus::TimeoutI2c`] cannot interrupt a transfer here. A stuck bus
+///   is bounded by the HAL's own timeout, [`I2C_HAL_TIMEOUT`], and reported
+///   as [`i2c::Error::Timeout`].
+pub struct BlockingI2c1<'d>(I2c<'d, Blocking, i2c::Master>);
+
+impl embedded_hal::i2c::ErrorType for BlockingI2c1<'_> {
+    type Error = i2c::Error;
+}
+
+impl embedded_hal_async::i2c::I2c for BlockingI2c1<'_> {
+    async fn read(&mut self, address: u8, read: &mut [u8]) -> Result<(), Self::Error> {
+        self.0.blocking_read(address, read)
+    }
+
+    async fn write(&mut self, address: u8, write: &[u8]) -> Result<(), Self::Error> {
+        self.0.blocking_write(address, write)
+    }
+
+    async fn write_read(
+        &mut self,
+        address: u8,
+        write: &[u8],
+        read: &mut [u8],
+    ) -> Result<(), Self::Error> {
+        self.0.blocking_write_read(address, write, read)
+    }
+
+    async fn transaction(
+        &mut self,
+        address: u8,
+        operations: &mut [embedded_hal::i2c::Operation<'_>],
+    ) -> Result<(), Self::Error> {
+        self.0.blocking_transaction(address, operations)
+    }
+}
+
 impl I2c1Port {
-    /// Build the I2C1 master at [`I2C1_HZ`].
+    /// Build the I2C1 master at [`I2C1_HZ`] (blocking transfers, see
+    /// [`BlockingI2c1`]).
     ///
     /// The peripheral is reset and initialised from scratch on every call, and
     /// disabled again when the returned bus is dropped.
@@ -163,21 +217,18 @@ impl I2c1Port {
     /// They are far too weak to matter next to the modules' own pull-ups, but
     /// they keep an *empty* bus idle-high, so a scan with nothing connected
     /// gets clean NACKs instead of a stuck-bus timeout.
-    pub fn bus(&mut self) -> I2cBus<'_> {
+    pub fn bus(&mut self) -> BlockingI2c1<'_> {
         let mut config = i2c::Config::default();
         config.frequency = Hertz(I2C1_HZ);
         config.scl_pullup = true;
         config.sda_pullup = true;
         config.timeout = I2C_HAL_TIMEOUT;
-        I2c::new(
+        BlockingI2c1(I2c::new_blocking(
             self.peri.reborrow(),
             self.scl.reborrow(),
             self.sda.reborrow(),
-            self.tx_dma.reborrow(),
-            self.rx_dma.reborrow(),
-            Irqs,
             config,
-        )
+        ))
     }
 
     /// Run I2C bus recovery (9 SCL pulses + STOP) on PB8/PB9.
@@ -207,6 +258,12 @@ impl Board {
         });
         config.rcc.sys = rcc::Sysclk::PLL1_R;
         config.rcc.mux.adcsel = rcc::mux::Adcsel::SYS;
+        // I2C1 kernel clock = HSI16, not PCLK1 (80 MHz). At 80 MHz the HAL
+        // computes SDADEL = 20 and SCLDEL = 39 for 400 kHz, which do not fit
+        // the 4-bit TIMINGR fields and are silently truncated (to 4 and 7:
+        // 100 ns data set-up, the Fast-mode minimum with no margin). At
+        // 16 MHz the values fit and give 500 ns.
+        config.rcc.mux.i2c1sel = rcc::mux::I2c1sel::HSI;
         let p = embassy_stm32::init(config);
 
         let i2c1 = I2c1Port {
