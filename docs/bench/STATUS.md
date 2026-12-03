@@ -102,6 +102,11 @@ In the sources these places are marked `UNVERIFIED`.
 
 ## Known limits
 
+- **A module that has switched to SPI cannot be recovered by the firmware.** It
+  ignores I2C, including the reset command. Only removing power brings it back.
+  Seen on the first bench run with CS wired to the breadboard rail: seven modules
+  dropped out together between t05 and t02, and a power-cycle restored them. The
+  cure is a soldered CS link on each module.
 - **t06:** the suggested trigger threshold is 5 × the median noise, so it
   describes the typical sensor. A sensor noisier than that can trigger by
   itself at this threshold. t06 prints what the noisiest sensor would need;
