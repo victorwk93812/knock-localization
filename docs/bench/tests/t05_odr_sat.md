@@ -61,7 +61,8 @@ The rate range across sensors; the worst peak in g and on which sensor.
 
 | Symptom | Likely cause |
 |---|---|
-| One sensor shows 0 samples/s | It stopped answering. Run t02. If t02 passes after unplugging USB for 5 s, the module had switched to SPI: see the t02 fault table |
+| One sensor shows 0 samples/s, with a `DIAG` line after it | It answers but gives no data. Read the `DIAG` line: see "Reading a DIAG line" in [STATUS.md](../STATUS.md) |
+| One sensor shows 0 samples/s, `DIAG: registers could not be read` | It stopped answering. Run t02. If t02 passes after unplugging USB for 5 s, the module had switched to SPI: see the t02 fault table |
 | One sensor's rate is off | That module's oscillator is out of tolerance: swap in the spare |
 | All rates off by the same amount | The board's clock, not the sensors. Report the numbers |
 | No knock detected | Trigger is 300 mg of dynamic acceleration. On loose modules a tap on the table may not reach it: tap the module itself |

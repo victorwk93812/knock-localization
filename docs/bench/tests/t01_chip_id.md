@@ -85,6 +85,6 @@ Per module, in the checklist table: address, CHIP_ID, |a|, current.
 | Both 0x68 and 0x69 found | Two modules connected, or the multiplexer is still on the bus |
 | Wrong address | SAO strapped the other way, or left floating |
 | `wrong CHIP_ID` | Not a BMI160. Set the module aside |
-| Too few / too many samples | Report the count; the sample-rate setting may be wrong |
+| Too few / too many samples | Report the count and the `DIAG` line printed with it |
 | |a| far from 1000 mg | Module was moving; otherwise a damaged sensor |
 | `bus recovery` lines | A wire came loose mid-transfer. Reseat and repeat |

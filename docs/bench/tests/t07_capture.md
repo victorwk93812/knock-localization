@@ -23,7 +23,8 @@ captured knock. The blue button ends the run.
 4. Leave at least half a second between knocks. Knock with a fingertip or
    knuckle, the same way each time: the calibration is only as good as the
    repeatability of your knocks. The script prints that repeatability as CV %.
-5. Sensors that are not connected are skipped, not treated as an error.
+5. Sensors that are not connected are skipped, not treated as an error. A sensor
+   that answers but gives no data fails the test, with a `DIAG` line.
 
 ---
 

@@ -70,6 +70,38 @@ tests on synthetic data.
   reason. It still uses DMA transfers. It passed t00 before the change; t00 has
   not been re-run since.
 
+## Reading a DIAG line
+
+Since the first bench run, every test that sets up the sensors reads each
+sensor's settings back and checks that its data buffer fills. Start-up takes
+about 0.2 s longer.
+
+- **`MISSING`:** the sensor does not answer, or is not a BMI160.
+- **`NOT READY`:** it answers, but a check failed. A `DIAG` line comes with it.
+- **`DIAG`:** one line with the sensor's register values, each followed by its
+  meaning. Anything unexpected is in capitals. The text after `=>` is the
+  conclusion:
+
+| Conclusion | What it points to |
+|---|---|
+| chip is back at its reset values | The module lost power or was reset after set-up: its supply wire or connector |
+| accelerometer is not in normal mode | The mode command was not accepted |
+| FIFO enable bit did not stick / a register is not the value written | The chip does not accept the setting: a faulty or non-genuine part |
+| the chip reports an error in ERR_REG | The chip rejects the configuration |
+| accelerometer produces no data | The sensing part is not running |
+| FIFO_LENGTH reads 0 although the FIFO is enabled and the accelerometer has data | The buffer itself does not work: replace the module |
+| registers are as configured and the FIFO holds data now | Nothing wrong at this moment: an intermittent fault |
+
+Paste the whole line when reporting a fault. The full bit-by-bit table is in
+`firmware/README.md`, section "Sensor diagnostics".
+
+**Open from the first bench run:** module 2 answered and passed set-up but gave
+0 frames in t04 and t05; the fault moved with the module when it was swapped to
+another channel. Its `DIAG` line has not been read yet. That t04 run printed
+`RESULT: PASS`, which was a fault in the test: t04 now fails on a frame count
+outside ±2 %. Module 4 runs 2.9 % slow, so it also fails that limit until the
+limit is decided.
+
 ## First-guess thresholds (all tests)
 
 | Test | Value | Set it from |

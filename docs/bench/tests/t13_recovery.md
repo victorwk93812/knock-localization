@@ -48,10 +48,13 @@ will pull, and pull them **at the breadboard end**, so nothing tugs on the plate
 - No watchdog reset.
 - Every sensor that came back was reconfigured successfully.
 - All sensors healthy at the end.
+- Every healthy sensor delivered data within the last second. The table has a
+  `frames` column; a sensor that answers but gives no data shows `NO FRAMES`
+  and fails, with a `DIAG` line (see [STATUS.md](../STATUS.md)).
 
 The final report lists outages and recoveries per sensor, the longest outage, bus
-recoveries, and the longest gap between two good readouts of a healthy sensor
-(20 ms nominal).
+recoveries, and the longest gap between two readouts that returned data from a
+healthy sensor (20 ms nominal).
 
 ## Write down
 

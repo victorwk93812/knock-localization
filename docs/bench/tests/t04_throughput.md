@@ -49,7 +49,10 @@ Every 60 s and in a final table per sensor:
 
 ## Pass
 
-- All nine sensors configured.
+- All nine sensors configured. "Configured" means the settings were read back
+  as written and the sensor's buffer was seen to fill.
+- Every sensor's frame count within ±2 % of 400 Hz × run time. A sensor with no
+  frames fails. There is one `PASS`/`FAIL` line per sensor after the table.
 - 0 overflows, 0 I2C errors.
 - Maximum loop time below 20 000 µs.
 - T14: the current is a few tens of mA at most (each BMI160 draws well under
@@ -64,7 +67,9 @@ Overflows, maximum loop time in ms, highest buffer level, supply current in mA.
 
 | Symptom | Likely cause |
 |---|---|
-| A sensor "not configured" at the start | Re-run t02 |
+| A sensor `MISSING` at the start | It does not answer. Re-run t02 |
+| A sensor `NOT READY` at the start, or `NO FRAMES` at the end | It answers but gives no data. Read its `DIAG` line: see "Reading a DIAG line" in [STATUS.md](../STATUS.md) |
+| One sensor's frame count more than 2 % off | That module's clock. Compare with t05 |
 | Maximum loop time above 20 ms now and then | Bus retries: go back to t03. If built with `i2c-100k`, this is expected |
 | Overflows on one sensor | That sensor's readout fails intermittently: its wires |
 | Frame count a few % off on every sensor | Compare with t05; the board's clock and the sensors' clocks differ by up to about 2 % |
