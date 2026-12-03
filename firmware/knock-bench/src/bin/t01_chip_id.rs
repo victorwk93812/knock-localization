@@ -6,10 +6,15 @@
 //! 1. scan the bus: exactly one of 0x68 / 0x69 must answer, which also tells
 //!    how the SAO strap is set (0x68 = low = I0..I7, 0x69 = high = I8);
 //! 2. CHIP_ID must read 0xD1;
-//! 3. configure it (accel normal, 400 Hz, ±16 g, headerless FIFO);
+//! 3. configure it (accel normal, 400 Hz, ±16 g, headerless FIFO; the
+//!    configuration is read back);
 //! 4. collect about 1 s of samples through the FIFO and report the mean per
 //!    axis in mg, the gravity magnitude (must be 0.9–1.1 g with the module at
 //!    rest) and the RMS noise per axis.
+//!
+//! If the configuration fails or fewer samples than expected arrive, a
+//! `module <n>: DIAG: ...` line shows the module's registers
+//! (`knock_drivers::bmi160::Diagnostics`).
 //!
 //! Then swap in the next module and press the blue user button. While waiting,
 //! LED2 is steady on if the last module passed and blinks fast if it failed.
@@ -127,6 +132,7 @@ async fn check_module<I: I2c>(i2c: &mut I, report: &mut Report, n: u8) -> Result
         Err(bmi160::Error::Bus(e)) => return Err(e),
         Err(e) => {
             fail!(report, "module {}: configuration failed: {:?}", n, e);
+            note!("module {}: DIAG: {}", n, imu.read_diagnostics(i2c).await?);
             return Ok(());
         }
     }
@@ -150,7 +156,7 @@ async fn check_module<I: I2c>(i2c: &mut I, report: &mut Report, n: u8) -> Result
         }
     }
 
-    check!(
+    if !check!(
         report,
         SAMPLE_COUNT.contains(&xs.len()),
         "module {}: {} samples in {} ms (expected {}..{} at 400 Hz)",
@@ -159,7 +165,9 @@ async fn check_module<I: I2c>(i2c: &mut I, report: &mut Report, n: u8) -> Result
         start.elapsed().as_millis(),
         SAMPLE_COUNT.start(),
         SAMPLE_COUNT.end()
-    );
+    ) {
+        note!("module {}: DIAG: {}", n, imu.read_diagnostics(i2c).await?);
+    }
 
     let axis_mg = |v: &[i16]| {
         (

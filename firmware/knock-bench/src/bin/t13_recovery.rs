@@ -25,7 +25,11 @@
 //! readouts of any sensor while it was healthy (20 ms nominal).
 //!
 //! Pass: not reset by the watchdog; every sensor that answered again was
-//! re-initialised successfully; all sensors healthy at the end.
+//! re-initialised successfully; all sensors healthy at the end, and every
+//! healthy sensor delivered frames within the last second of the run.
+//! A sensor that answers every readout with an empty FIFO is *not* treated as
+//! an outage during the run (it is not re-initialised); it fails the test at
+//! the end, with a `DIAG` line showing its registers.
 //!
 //! Limits (the multiplexer's RESET pin is not wired):
 //!
@@ -80,6 +84,10 @@ const PROBE_BACKOFF: Duration = Duration::from_secs(2);
 /// costs the healthy sensors as little time as possible.
 const PROBE_TIMEOUT: Duration = Duration::from_millis(20);
 
+/// A healthy sensor must have delivered frames this recently at the end of
+/// the run (50 readout rounds; a working sensor delivers 8 frames per round).
+const SILENT_LIMIT: Duration = Duration::from_secs(1);
+
 /// What is tracked per sensor.
 #[derive(Clone, Copy)]
 struct SensorState {
@@ -87,6 +95,11 @@ struct SensorState {
     outage: OutageTracker,
     gap: GapTracker,
     next_probe: Instant,
+    /// Frames received over the whole run.
+    frames: u64,
+    /// When frames were last received (or the FIFO was last seen to fill by
+    /// a re-initialisation), in microseconds of MCU time.
+    last_frames_us: Option<u64>,
 }
 
 impl SensorState {
@@ -96,6 +109,8 @@ impl SensorState {
             outage: OutageTracker::new(),
             gap: GapTracker::new(),
             next_probe: Instant::MIN,
+            frames: 0,
+            last_frames_us: None,
         }
     }
 }
@@ -173,7 +188,14 @@ async fn main(_spawner: Spawner) {
                     .drain_round(&mut i2c, |k, result| match result {
                         Ok(drain) => {
                             sensors[k].errors.record_ok();
-                            sensors[k].gap.data(drain.at.as_micros());
+                            // An answer with an empty FIFO is not data.
+                            let n = drain.frames.len() as u64;
+                            if n != 0 {
+                                let at_us = drain.at.as_micros();
+                                sensors[k].frames += n;
+                                sensors[k].last_frames_us = Some(at_us);
+                                sensors[k].gap.data(at_us);
+                            }
                         }
                         Err(fault) => {
                             sensors[k].errors.record(fault.class());
@@ -214,6 +236,8 @@ async fn main(_spawner: Spawner) {
                                 Ok(()) => {
                                     let back = Instant::now().as_micros();
                                     let outage_us = sensors[k].outage.recover(back).unwrap_or(0);
+                                    // `init_sensor` has just seen the FIFO fill.
+                                    sensors[k].last_frames_us = Some(back);
                                     note!(
                                         "t = {} s: I{} answers again and is re-initialised; outage lasted {} ms",
                                         elapsed.as_secs(),
@@ -282,21 +306,50 @@ async fn main(_spawner: Spawner) {
     watchdog.pet();
 
     let end_us = Instant::now().as_micros();
-    row!("sensor | outages | recovered | longest outage ms | longest gap ms | read errors | state");
+    // For a sensor that is not in an outage: how long it has been delivering
+    // no frames, if that is longer than `SILENT_LIMIT`.
+    let silent_us = |s: &SensorState| {
+        if s.outage.is_down() {
+            return None;
+        }
+        let since = end_us.saturating_sub(s.last_frames_us.unwrap_or(started.as_micros()));
+        (since > SILENT_LIMIT.as_micros()).then_some(since)
+    };
+    row!(
+        "sensor | outages | recovered | longest outage ms | longest gap ms | read errors |   frames | state"
+    );
     for (k, s) in sensors.iter().enumerate() {
         row!(
-            "   I{}  | {:>7} | {:>9} | {:>17} | {:>14} | {:>11} | {}",
+            "   I{}  | {:>7} | {:>9} | {:>17} | {:>14} | {:>11} | {:>8} | {}",
             k,
             s.outage.outages(),
             s.outage.recoveries(),
             s.outage.longest_outage_us() / 1000,
             s.gap.longest_us() / 1000,
             s.errors.errors(),
-            match s.outage.open_outage_us(end_us) {
-                Some(_) => "DOWN",
-                None => "ok",
+            s.frames,
+            match (s.outage.open_outage_us(end_us), silent_us(s)) {
+                (Some(_), _) => "DOWN",
+                (None, Some(_)) => "NO FRAMES",
+                (None, None) => "ok",
             }
         );
+    }
+    // A sensor that answers but delivers nothing: ask the chip why.
+    if sensors.iter().any(|s| silent_us(s).is_some()) {
+        let mut i2c = TimeoutI2c::new(port.bus());
+        for (k, s) in sensors.iter().enumerate() {
+            if silent_us(s).is_some() {
+                watchdog.pet();
+                if let Err(fault) = array.log_diagnostics(&mut i2c, k).await
+                    && fault.is_timeout()
+                {
+                    break;
+                }
+            }
+        }
+        array.park(&mut i2c).await;
+        watchdog.pet();
     }
     let outages: u32 = sensors.iter().map(|s| s.outage.outages()).sum();
     let recovered: u32 = sensors.iter().map(|s| s.outage.recoveries()).sum();
@@ -343,6 +396,14 @@ async fn main(_spawner: Spawner) {
                 "I{} still down at the end (for {} ms): not plugged back in, or recovery did not work",
                 k,
                 open_us / 1000
+            );
+        } else if let Some(since_us) = silent_us(s) {
+            fail!(
+                report,
+                "I{}: answers but delivered no frames for the last {} ms ({} frames in the whole run), see its DIAG line",
+                k,
+                since_us / 1000,
+                s.frames
             );
         }
     }

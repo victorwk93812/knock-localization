@@ -48,7 +48,11 @@
 //! `# end` line is only sent then). LED2 toggles on every captured knock.
 //!
 //! Pass: at least one sensor configured, at least one knock captured, every
-//! window complete, CSV written without error.
+//! window complete, CSV written without error, every configured sensor
+//! delivered frames, and no sensor that answers is unusable. An *absent*
+//! sensor is skipped (that is the T8 set-up); a sensor that answers with
+//! CHIP_ID 0xD1 but fails configuration or whose FIFO stays empty fails the
+//! test, because its column would silently be missing from the capture.
 
 #![no_std]
 #![no_main]
@@ -145,6 +149,9 @@ async fn main(_spawner: Spawner) {
     let mut i2c_errors = 0u32;
     let mut recoveries = 0u32;
     let mut flushed = false;
+    let mut abandoned = false;
+    // Frames received per sensor over the whole run.
+    let mut frames = [0u32; SENSORS];
 
     // Sent once here so an attached script opens its file at once, and again
     // before every knock for a script that attaches later.
@@ -179,6 +186,7 @@ async fn main(_spawner: Spawner) {
                             let mut any = false;
                             for sample in drain.frames {
                                 any = true;
+                                frames[k] = frames[k].saturating_add(1);
                                 let seq = rings[k].push(sample);
                                 if baselines[k].track(sample, threshold_lsb) > threshold_lsb
                                     && crossing.is_none()
@@ -328,10 +336,26 @@ async fn main(_spawner: Spawner) {
                 "run abandoned after {} bus recoveries: the bus kept hanging",
                 recoveries
             );
+            abandoned = true;
             break;
         }
     }
     led2.set_low();
+
+    // A sensor that was configured and answered every readout but delivered
+    // nothing: ask the chip why.
+    let silent = |k: usize| array.is_ready(k) && frames[k] == 0;
+    if !abandoned && (0..SENSORS).any(silent) {
+        let mut i2c = TimeoutI2c::new(port.bus());
+        for k in (0..SENSORS).filter(|k| silent(*k)) {
+            if let Err(fault) = array.log_diagnostics(&mut i2c, k).await
+                && fault.is_timeout()
+            {
+                break;
+            }
+        }
+        array.park(&mut i2c).await;
+    }
 
     if csv_ok {
         csv_ok = csv.end().await.is_ok();
@@ -349,6 +373,24 @@ async fn main(_spawner: Spawner) {
         csv_ok,
         "CSV written to the virtual COM port without error"
     );
+    for k in 0..SENSORS {
+        if silent(k) {
+            fail!(
+                report,
+                "I{}: configured but delivered no frames during the run, see its DIAG line",
+                k
+            );
+        } else if let Some(fault) = array.fault(k)
+            && fault.answered()
+        {
+            fail!(
+                report,
+                "I{}: answers but is not usable ({:?}), see its DIAG line at start-up",
+                k,
+                fault
+            );
+        }
+    }
     if i2c_errors != 0 || recoveries != 0 {
         note!(
             "{} I2C errors, {} bus recoveries during the run",

@@ -4,7 +4,9 @@
 //!
 //! Phase 1 (10 s, **do not touch the plate**): counts the frames each sensor
 //! delivers through its FIFO and reports frames per second. Pass if every
-//! configured sensor is within 400 Hz ± 2 %. The BMI160 datasheet (table 2,
+//! configured sensor is within 400 Hz ± 2 %; a sensor outside (including one
+//! that delivers no frames at all) also gets a `DIAG` line with its
+//! registers. The BMI160 datasheet (table 2,
 //! "output data rate accuracy", normal mode, whole temperature range) gives
 //! ±1 %; the other ±1 % is the MCU's HSI16 clock, against which the rate is
 //! measured.
@@ -163,7 +165,7 @@ async fn main(_spawner: Spawner) {
                                 continue;
                             }
                             let hz = meter.rate_hz().unwrap_or(0.0);
-                            check!(
+                            let in_range = check!(
                                 report,
                                 rate::within_percent(
                                     hz,
@@ -177,6 +179,10 @@ async fn main(_spawner: Spawner) {
                                 meter.span_us() / 1000,
                                 RATE_TOLERANCE_PERCENT
                             );
+                            if !in_range {
+                                // A timeout here is caught by the next round.
+                                let _ = array.log_diagnostics(&mut i2c, k).await;
+                            }
                         }
                         phase = Phase::Knocks;
                         led2.set_high();

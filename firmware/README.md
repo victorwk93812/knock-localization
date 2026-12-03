@@ -47,11 +47,11 @@ file).
 | `t01_chip_id` | T1 | one BMI160 module directly on I2C1 | address (SAO strap), CHIP_ID = 0xD1, configuration, 1 s of samples: mean, gravity 0.9–1.1 g, RMS noise. User button = next module (0–9); hold 2 s to finish |
 | `t02_mux_scan` | T2 | TCA9548A + I0..I7 + I8 | mux at 0x70, per-channel readback / scan / CHIP_ID, 0x68 absent with all channels off, I8 at 0x69 |
 | `t03_bus_soak` | T3 | full array | 1 000 000 transfers round-robin (mux select, CHIP_ID, 6 data bytes); per-sensor NACK / timeout / wrong-ID / other counters; pass = 0 errors. Also with `--features knock-bench/i2c-100k` |
-| `t04_throughput` | T4 (load for T14) | full array; logic analyzer on Arduino D2 (PD14) optional | drain all FIFOs every 20 ms for 10 min: loop time min/avg/max, max FIFO level, overflows, frames vs expected, I2C errors |
-| `t05_odr_sat` | T5 | full array on the plate | 10 s still: frames/s per sensor within 400 ± 2 %; then knock hard until the user button: peak \|a\| per sensor in g, any axis ≥ 15.5 g flagged |
+| `t04_throughput` | T4 (load for T14) | full array; logic analyzer on Arduino D2 (PD14) optional | drain all FIFOs every 20 ms for 10 min: loop time min/avg/max, max FIFO level, overflows, I2C errors; frames per sensor within ±2 % of 400 Hz × time (0 frames fails), `DIAG` line for each sensor outside |
+| `t05_odr_sat` | T5 | full array on the plate | 10 s still: frames/s per sensor within 400 ± 2 % (`DIAG` line for each sensor outside); then knock hard until the user button: peak \|a\| per sensor in g, any axis ≥ 15.5 g flagged |
 | `t06_noise` | T6 | full array on the plate + onboard LSM6DSL | 60 s still: samples, mean / RMS per sensor and axis in mg; suggested trigger threshold = 5 × the median dynamic RMS, with the noisiest sensor's figure for comparison; sensors > 3× median flagged; CSV summary |
-| `t07_capture` | T7, T8 | full array, or any subset (no mux: 0x68 and 0x69 on the trunk) | knock capture at 300 mg: −4…+15 samples per sensor as CSV (header repeated before every knock), peak A_i per sensor (`nan` = absent); user button ends the run |
-| `t13_recovery` | T13 | full array | 30 min acquisition while sensors are unplugged / replugged: outage log, re-init, bus recovery, IWDG watchdog |
+| `t07_capture` | T7, T8 | full array, or any subset (no mux: 0x68 and 0x69 on the trunk) | knock capture at 300 mg: −4…+15 samples per sensor as CSV (header repeated before every knock), peak A_i per sensor (`nan` = absent); user button ends the run. Absent sensors are skipped; a sensor that answers but is not usable, or is configured and delivers no frames, fails |
+| `t13_recovery` | T13 | full array | 30 min acquisition while sensors are unplugged / replugged: outage log, re-init, bus recovery, IWDG watchdog; frames per sensor, a healthy sensor without frames in the last second fails |
 
 `t03`–`t07` and `t13` take `--features knock-bench/quick`, which shortens them
 to about 10 s for a smoke run. They share `knock_bench::imu` (array bring-up
@@ -80,7 +80,7 @@ mutex.
 | Module | Contents |
 |---|---|
 | `Accel` (crate root) | One raw sample `{ x, y, z: i16 }`; `from_le_bytes`, `to_array`, `magnitude`. |
-| `bmi160` | `Bmi160::new(addr)`; `chip_id`, `check_chip_id`, `soft_reset`, `init_accel_fifo(i2c, delay)`, `read_accel`, `fifo_len`, `read_fifo`, `read_fifo_frames`, `sensortime`, `flush_fifo`, `error_status`, `pmu_status`, `suspend_accel`; register constants in `bmi160::reg` / `bmi160::cmd`; `raw_to_mg_16g`, `sensortime_to_us`. |
+| `bmi160` | `Bmi160::new(addr)`; `chip_id`, `check_chip_id`, `soft_reset`, `init_accel_fifo(i2c, delay)`, `check_fifo_fills(i2c, delay)`, `read_diagnostics` → `Diagnostics` (`Display` = one log line, `finding()`), `read_accel`, `fifo_len`, `read_fifo`, `read_fifo_frames`, `sensortime`, `flush_fifo`, `error_status`, `pmu_status`, `suspend_accel`; register constants in `bmi160::reg` / `bmi160::cmd`; `raw_to_mg_16g`, `sensortime_to_us`. |
 | `tca9548a` | `Tca9548a::new(addr)`; `select(mask)`, `select_channel(k)`, `readback`, `disable_all`. |
 | `lsm6dsl` | `Lsm6dsl::new(addr)`; `who_am_i`, `init_accel` (416 Hz, ±16 g), `read_accel`; `raw_to_mg_16g`. |
 | `fifo` | `frames(&bytes)` iterates headerless 6-byte frames as `Accel`; `.remainder()` is the trailing partial frame. |
@@ -95,7 +95,21 @@ mutex.
 
 `init_accel_fifo` sets the project configuration: soft reset, accelerometer
 normal mode (gyroscope stays suspended), 400 Hz normal filter, ±16 g,
-accelerometer-only headerless FIFO, FIFO flushed. Typical readout:
+accelerometer-only headerless FIFO, FIFO flushed. It reads ACC_CONF, ACC_RANGE
+and FIFO_CONFIG_1 back (defined bits only) and returns
+`Error::ConfigMismatch(ConfigMismatch { reg, wrote, read })` if one differs.
+
+`check_fifo_fills` is the second half of bring-up: it waits
+`FIFO_FILL_WAIT_US` (25 ms = 10 output periods) and returns
+`Error::FifoNotFilling(level)` unless FIFO_LENGTH shows at least one frame.
+Call it right after `init_accel_fifo`; it neither flushes nor reads the FIFO.
+
+`read_diagnostics` (six read transfers) returns a `Diagnostics` snapshot:
+PMU_STATUS, ERR_REG, STATUS, ACC_CONF, ACC_RANGE, FIFO_DOWNS, FIFO_CONFIG_0/1,
+FIFO_LENGTH and one sample. It clears ERR_REG and `drdy_acc`. Printed with
+`{}` it is one line, see [Sensor diagnostics](#sensor-diagnostics).
+
+Typical readout:
 
 ```rust
 let n = imu.read_fifo_frames(&mut i2c, &mut buf).await?; // bounded by FIFO_LENGTH
@@ -113,8 +127,49 @@ for sample in fifo::frames(&buf[..n]) {
 | `recovery` | `recover_pins(scl, sda)`; normally reached through `I2c1Port::recover()`. |
 | `report` | `Report` (`begin`, `check`, `pass`, `fail`, `finish`), macros `check!` `pass!` `fail!` `note!` `row!`, `Verdict`, `idle_blink`, `CsvWriter`. |
 | `scan`, `drivers` | Re-exports of `knock_drivers::scan` and `knock_drivers`. |
-| `imu` | The nine-sensor array: `bring_up(&mut port)` → `ImuArray`; `drain_round`, `drain`, `init_sensor`, `probe`, `flush_all`, `park`; `probe_pin(board.probe)` (Arduino D2 = PD14), `start_watchdog(board.iwdg, timeout)`, `take_watchdog_reset_flag`. The mux policy is documented at the top of `imu.rs`. |
+| `imu` | The nine-sensor array: `bring_up(&mut port)` → `ImuArray`; `drain_round`, `drain`, `init_sensor` (configure, read back, check the FIFO fills; about 42 ms), `log_diagnostics`, `probe`, `flush_all`, `park`; `Fault` (`answered()` = present but not usable); `probe_pin(board.probe)` (Arduino D2 = PD14), `start_watchdog(board.iwdg, timeout)`, `take_watchdog_reset_flag`. The mux policy is documented at the top of `imu.rs`. |
 | `piezo` | `Piezo::new(board.piezo)`: ADC1 scanning A0..A3 into a circular DMA buffer at exactly 100 kS/s per channel (2.5 µs scan skew); `read_chunk`, `idle`, `settle`, `capture`, `write_window`; `read_levels` for a one-off blocking readout; `PiezoIrqs`. Rate and sampling-time derivation at the top of `piezo.rs`. |
+
+### Sensor diagnostics
+
+A sensor is *ready* only if it answers with CHIP_ID 0xD1, reaches normal mode,
+reads its configuration back as written, has a clean ERR_REG and shows at
+least one frame in its FIFO 25 ms after the flush. `bring_up` logs one line
+per sensor:
+
+```text
+INFO: I1 (mux ch1, 0x68): ready
+INFO: I2 (mux ch2, 0x68): DIAG: PMU_STATUS=0x10 (acc normal) ERR_REG=0x00 (no error) STATUS=0x80 (drdy_acc=1) ACC_CONF=0x2a (400 Hz, as written) ACC_RANGE=0x0c (+-16 g, as written) FIFO_DOWNS=0x88 (acc filtered, downs 2^0) FIFO_CONFIG_0=0x80 FIFO_CONFIG_1=0x40 (fifo_acc_en=1 fifo_header_en=0, as written) FIFO_LENGTH=0 bytes; sample x=11 y=-2 z=1000 mg => FIFO_LENGTH reads 0 although the FIFO is enabled and the accelerometer has data
+INFO: I2 (mux ch2, 0x68): NOT READY: FifoNotFilling(0) (answers, but is not usable; see its DIAG line)
+INFO: I3 (mux ch3, 0x68): MISSING: Bus(Nack)
+```
+
+`MISSING` = no answer (or not a BMI160); `NOT READY` = it answers but failed a
+check (`Fault::answered()`), and the `DIAG` line before it shows the chip's
+registers. The faults: `NotNormalMode(pmu)`, `ConfigMismatch(reg 0x47: wrote
+0x40, read 0x10)`, `Device(err_reg)`, `FifoNotFilling(bytes)`.
+
+The `DIAG` line gives each register in hex with the decoded bits, anything
+unexpected in capitals, and after `=>` the conclusion, the most fundamental
+cause first:
+
+| Conclusion | Meaning |
+|---|---|
+| chip is back at its reset values … | accelerometer not in normal mode, ACC_CONF = 0x28, FIFO_CONFIG_1 = 0x10: the chip was reset or lost power after it was configured |
+| accelerometer is not in normal mode | PMU_STATUS `acc_pmu_status` ≠ 0b01 |
+| FIFO enable bit did not stick | FIFO_CONFIG_1 `fifo_acc_en` (bit 6) = 0 |
+| FIFO_CONFIG_1 is not the value written | enabled, but e.g. still in header mode |
+| ACC_CONF / ACC_RANGE are not the values written | |
+| the chip reports an error in ERR_REG | `fatal_err`, `error_code` or `drop_cmd_err` |
+| accelerometer produces no data | STATUS `drdy_acc` = 0 although nothing has read the data registers |
+| FIFO down-sampling is on | FIFO_DOWNS `acc_fifo_downs` ≠ 0 and the FIFO is still empty |
+| FIFO_LENGTH reads 0 although … | everything as configured, data ready, FIFO empty |
+| registers are as configured and the FIFO holds data now | nothing wrong in this snapshot |
+
+The same line is printed by `ImuArray::log_diagnostics(i2c, k)`, which the
+acquisition tests call at the end of a run for a sensor that was ready but did
+not deliver its frames (`t04`, `t05`, `t07`, `t13`), and by `t01_chip_id` as
+`module <n>: DIAG: …`.
 
 ### I2C1 and bus recovery
 
@@ -219,4 +274,9 @@ it can be tested on the host with `embedded-hal-mock`.
   input figures behind the piezo sampling time are from memory of RM0351 and
   the STM32L475 datasheet. `t09_piezo_dc` measures the delivered sample rate
   and fails if the prescaler did not take effect.
+- The 25 ms wait of the "FIFO fills" check (`FIFO_FILL_WAIT_US`) is a margin of
+  10 output periods; the datasheet gives no time to the first FIFO frame.
+- The reset value of FIFO_DOWNS is taken as 0x88 (register map and bit table);
+  the "RESET" line of datasheet §2.11.16 says 0x00. It is only printed, never
+  checked.
 - Search the sources for `UNVERIFIED` for the exact places.
