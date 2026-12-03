@@ -20,8 +20,9 @@
 //!
 //! Pass: all nine sensors configured (which includes: configuration read
 //! back, FIFO seen to fill), no FIFO overflow, maximum loop time below 20 ms,
-//! no I2C error, and **every configured sensor's frame count within ±2 % of
-//! 400 Hz × time**. A sensor that delivers no frames (0 frames, −100 %) fails
+//! no I2C error, and **every configured sensor's frame count within ±4 % of
+//! 400 Hz × time** (`imu::RATE_TOLERANCE_PERCENT`, which says why it is wider
+//! than the datasheet's ±1 %). A sensor that delivers no frames (0 frames, −100 %) fails
 //! the test like any other count outside the tolerance; for each such sensor
 //! one `DIAG` line with its registers follows the table.
 //!
@@ -40,7 +41,7 @@ use knock_bench::drivers::bmi160;
 use knock_bench::drivers::health::ErrorCounters;
 use knock_bench::drivers::rate::{self, OverflowDetector, RateMeter};
 use knock_bench::drivers::running::MinMaxMean;
-use knock_bench::imu::{self, ROUND_PERIOD, SENSORS};
+use knock_bench::imu::{self, RATE_TOLERANCE_PERCENT, ROUND_PERIOD, SENSORS};
 use knock_bench::report::{self, Report};
 use knock_bench::{check, fail, note, row};
 
@@ -58,9 +59,6 @@ const SUMMARY_EVERY: Duration = if cfg!(feature = "quick") {
 };
 /// Give up after this many bus recoveries: the bus is not usable.
 const MAX_RECOVERIES: u32 = 20;
-/// Frame counts further than this from 400 Hz × time fail the test
-/// (BMI160 output data rate accuracy ±1 % plus the MCU's HSI16 clock ±1 %).
-const RATE_TOLERANCE_PERCENT: f32 = 2.0;
 
 /// What is tracked per sensor.
 #[derive(Clone, Copy)]
@@ -235,10 +233,11 @@ async fn main(_spawner: Spawner) {
             s.overflow.max_level_frames(),
             s.overflow.overflows(),
             s.errors.errors(),
+            // The limit itself is in this sensor's PASS/FAIL line below.
             if s.rate_ok() {
                 ""
             } else {
-                "  <- frame count outside +-2 %"
+                "  <- frame count outside the rate limit"
             }
         );
     }

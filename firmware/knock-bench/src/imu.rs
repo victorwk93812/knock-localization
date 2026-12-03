@@ -60,7 +60,8 @@
 //! example if it resets on a supply dip: it then answers every transfer with
 //! FIFO_LENGTH = 0). Tests that count frames must therefore check the count
 //! at the end; [`ImuArray::log_diagnostics`] prints the same `DIAG` line for a
-//! sensor that fell silent.
+//! sensor that fell silent. `t13_recovery` goes further and calls
+//! [`ImuArray::init_sensor`] again for such a sensor during the run.
 //!
 //! # Errors and recovery
 //!
@@ -97,6 +98,18 @@ pub const DRAIN_BUF_LEN: usize = 170 * fifo::FRAME_LEN;
 
 /// The readout period all acquisition tests use.
 pub const ROUND_PERIOD: Duration = Duration::from_millis(20);
+
+/// Accepted deviation of a sensor's measured frame rate from 400 Hz, in
+/// percent (t04 and t05).
+///
+/// Wider than the BMI160 datasheet's ±1 % (table 2, "output data rate
+/// accuracy") on purpose: the rate is measured against the MCU's HSI16 clock,
+/// which adds about ±1 %, and the modules on the bench measured −2.9 %,
+/// −1.9 % and +1.2 %, following the module and not the wiring. The design
+/// does not depend on the exact rate (batches are stamped with MCU time and
+/// the host uses each sensor's measured rate), so the limit only has to flag
+/// a broken module.
+pub const RATE_TOLERANCE_PERCENT: f32 = 4.0;
 
 /// Driver handle for sensor `k` (0x69 for I8, 0x68 for the others).
 pub const fn sensor(k: usize) -> Bmi160 {
