@@ -106,6 +106,9 @@ Paste the whole line when reporting a fault. The full bit-by-bit table is in
 - **There is no spare left.** T8 (mounting comparison) needs one. Buy one or
   two more modules.
 - **Module 4 stays in use.** It runs 2.9 % slow, which is inside the limit.
+- **Modules 2 and 4 had been swapped to find the fault, and were not swapped
+  back.** So module 4 is on multiplexer channel 2 (I2) and module 9 is on
+  channel 4 (I4). Write the module number next to each sensor in the checklist.
 - **The rate limit in t04 and t05 is ±4 %** (it was ±2 %). The measured rates
   were −2.9 %, −1.9 % and +1.2 %, and they follow the module. The reasons are
   on the [t04](tests/t04_throughput.md) page. Write each sensor's measured
