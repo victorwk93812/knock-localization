@@ -49,13 +49,16 @@ on the breadboard:
 
 | Pin | Modules 0–7 | Module 8 | Why |
 |---|---|---|---|
-| CS | **+ rail (3V3)** | **+ rail (3V3)** | Low at power-up puts the chip in SPI mode; it then ignores I2C |
+| CS | **+ rail (3V3)** | **+ rail (3V3)** | Any low-to-high step on CS switches the chip to SPI; it then ignores I2C until power is removed |
 | SAO | **− rail (GND)** → 0x68 | **+ rail (3V3)** → 0x69 | Address. Module 8 must differ, because it shares the trunk with the multiplexer's channels |
 
 - Module 8 is the only one with SAO high. With its SAO on GND it answers at 0x68
   on every channel, and the test reports `0x68 present with all channels off`
   and `I8 missing`.
-- CS is read at power-up. After moving a CS wire, unplug and replug the USB cable.
+- CS is watched all the time, not only at power-up. One low-to-high step on it,
+  from a loose contact for example, switches the chip to SPI, and it stays there
+  until power is removed. After touching a CS wire, unplug and replug the USB
+  cable.
 - That is 18 wires more than with soldered straps. Solder the straps before the
   modules go on the plate.
 
@@ -119,6 +122,7 @@ Failing channels, if any.
 | `unexpected devices` | Something else on the bus; a module answering at the wrong address |
 | I8 missing | Module 8 not on the trunk, or its SAO is not on 3V3 |
 | A module that passed t01 is silent here | Its CS is floating or low: connect it to 3V3, then power-cycle |
+| Channels that passed earlier now show nothing at 0x68; the multiplexer and I8 are fine | The modules have switched to SPI after a step on CS. Unplug USB for 5 s and re-run. If it comes back, solder CS to 3V3 on each module (materials §4.3). Seen on the first bench run: seven modules at once |
 | Everything fails after adding the ninth module | Supply sagging: measure the rail; or one module shorting the bus: add modules one at a time |
 
 Re-run this test **after gluing** the modules to the plate: it is the quickest

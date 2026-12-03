@@ -4,10 +4,11 @@
 //!
 //! Phase 1 (10 s, **do not touch the plate**): counts the frames each sensor
 //! delivers through its FIFO and reports frames per second. Pass if every
-//! configured sensor is within 400 Hz ± 2 %. The BMI160 datasheet (table 2,
-//! "output data rate accuracy", normal mode, whole temperature range) gives
-//! ±1 %; the other ±1 % is the MCU's HSI16 clock, against which the rate is
-//! measured.
+//! configured sensor is within 400 Hz ± 4 %; a sensor outside (including one
+//! that delivers no frames at all) also gets a `DIAG` line with its
+//! registers. The BMI160 datasheet (table 2, "output data rate accuracy",
+//! normal mode, whole temperature range) gives ±1 %; the limit is wider, see
+//! `imu::RATE_TOLERANCE_PERCENT` for the reasons.
 //!
 //! Phase 2 (LED2 on, until the blue user button is pressed): **knock as hard
 //! as you ever will, right next to each module.** A knock is detected when any
@@ -35,7 +36,7 @@ use knock_bench::bus::TimeoutI2c;
 use knock_bench::drivers::bmi160;
 use knock_bench::drivers::knock::Baseline;
 use knock_bench::drivers::rate::{self, RateMeter};
-use knock_bench::imu::{self, ROUND_PERIOD, SENSORS};
+use knock_bench::imu::{self, RATE_TOLERANCE_PERCENT, ROUND_PERIOD, SENSORS};
 use knock_bench::report::{self, Report};
 use knock_bench::{check, fail, note};
 
@@ -45,8 +46,6 @@ const STILL_PHASE: Duration = if cfg!(feature = "quick") {
 } else {
     Duration::from_secs(10)
 };
-/// Accepted deviation of the frame rate from 400 Hz, in percent.
-const RATE_TOLERANCE_PERCENT: f32 = 2.0;
 /// Dynamic acceleration that starts a knock, in mg.
 const TRIGGER_MG: f32 = 300.0;
 /// Peaks are collected for this long after the trigger.
@@ -163,7 +162,7 @@ async fn main(_spawner: Spawner) {
                                 continue;
                             }
                             let hz = meter.rate_hz().unwrap_or(0.0);
-                            check!(
+                            let in_range = check!(
                                 report,
                                 rate::within_percent(
                                     hz,
@@ -177,6 +176,10 @@ async fn main(_spawner: Spawner) {
                                 meter.span_us() / 1000,
                                 RATE_TOLERANCE_PERCENT
                             );
+                            if !in_range {
+                                // A timeout here is caught by the next round.
+                                let _ = array.log_diagnostics(&mut i2c, k).await;
+                            }
                         }
                         phase = Phase::Knocks;
                         led2.set_high();

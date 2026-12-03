@@ -49,23 +49,39 @@ Every 60 s and in a final table per sensor:
 
 ## Pass
 
-- All nine sensors configured.
+- All nine sensors configured. "Configured" means the settings were read back
+  as written and the sensor's buffer was seen to fill.
+- Every sensor's frame count within ±4 % of 400 Hz × run time. A sensor with no
+  frames fails. There is one `PASS`/`FAIL` line per sensor after the table.
 - 0 overflows, 0 I2C errors.
 - Maximum loop time below 20 000 µs.
 - T14: the current is a few tens of mA at most (each BMI160 draws well under
   1 mA; power LEDs on the modules dominate). Far more means a short or a wrong
   part.
 
+### Why ±4 % and not the datasheet's ±1 %
+
+The BMI160 datasheet gives the output data rate ±1 %. The test measures it
+against the board's 16 MHz oscillator, which adds about ±1 %, and our modules
+measured −2.9 %, −1.9 % and +1.2 %: the deviation follows the module, not the
+wiring. Nothing in the design needs exactly 400 Hz, because every batch is
+stamped with the board's time and the host uses each sensor's measured rate.
+±4 % passes these modules and still catches a broken one.
+
 ## Write down
 
-Overflows, maximum loop time in ms, highest buffer level, supply current in mA.
+Overflows, maximum loop time in ms, highest buffer level, supply current in mA,
+and **each sensor's measured rate** (the `dev %` column: rate = 400 × (1 + dev / 100)
+frames/s). The host needs these rates later; the checklist has a row for them.
 
 ## If it fails
 
 | Symptom | Likely cause |
 |---|---|
-| A sensor "not configured" at the start | Re-run t02 |
+| A sensor `MISSING` at the start | It does not answer. Re-run t02 |
+| A sensor `NOT READY` at the start, or `NO FRAMES` at the end | It answers but gives no data. Read its `DIAG` line: see "Reading a DIAG line" in [STATUS.md](../STATUS.md) |
+| One sensor's frame count more than 4 % off | That module's clock is out of any tolerance: replace the module. Compare with t05 first |
 | Maximum loop time above 20 ms now and then | Bus retries: go back to t03. If built with `i2c-100k`, this is expected |
 | Overflows on one sensor | That sensor's readout fails intermittently: its wires |
-| Frame count a few % off on every sensor | Compare with t05; the board's clock and the sensors' clocks differ by up to about 2 % |
+| Frame count off by the same amount on every sensor | The board's clock, not the sensors. Compare with t05 and report the numbers |
 | Meter reads 0 mA and nothing works | Blown meter fuse, or the lead is in the wrong jack |

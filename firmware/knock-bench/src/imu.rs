@@ -46,6 +46,23 @@
 //! trunk: 0x68 becomes I0 and 0x69 is I8 as usual; I1..I7 are reported
 //! missing. This is the two-sensor set-up for the mounting comparison (T8).
 //!
+//! # What "ready" means
+//!
+//! [`ImuArray::init_sensor`] marks a sensor ready only if all of this holds:
+//! CHIP_ID is 0xD1; the accelerometer reports normal mode; ACC_CONF, ACC_RANGE
+//! and FIFO_CONFIG_1 read back as written; ERR_REG is clean; and 25 ms after
+//! the FIFO flush FIFO_LENGTH shows at least one frame. A sensor that answers
+//! but fails one of these gets a [`Fault`] for which [`Fault::answered`] is
+//! true, and one `INFO: I<k> (...): DIAG: ...` line with its registers (see
+//! `knock_drivers::bmi160::Diagnostics`). The other sensors are not affected.
+//!
+//! A sensor can still stop delivering frames *after* it was found ready (for
+//! example if it resets on a supply dip: it then answers every transfer with
+//! FIFO_LENGTH = 0). Tests that count frames must therefore check the count
+//! at the end; [`ImuArray::log_diagnostics`] prints the same `DIAG` line for a
+//! sensor that fell silent. `t13_recovery` goes further and calls
+//! [`ImuArray::init_sensor`] again for such a sensor during the run.
+//!
 //! # Errors and recovery
 //!
 //! Every bus access goes through [`TimeoutI2c`]. A NACK or bus error only
@@ -82,6 +99,18 @@ pub const DRAIN_BUF_LEN: usize = 170 * fifo::FRAME_LEN;
 /// The readout period all acquisition tests use.
 pub const ROUND_PERIOD: Duration = Duration::from_millis(20);
 
+/// Accepted deviation of a sensor's measured frame rate from 400 Hz, in
+/// percent (t04 and t05).
+///
+/// Wider than the BMI160 datasheet's ±1 % (table 2, "output data rate
+/// accuracy") on purpose: the rate is measured against the MCU's HSI16 clock,
+/// which adds about ±1 %, and the modules on the bench measured −2.9 %,
+/// −1.9 % and +1.2 %, following the module and not the wiring. The design
+/// does not depend on the exact rate (batches are stamped with MCU time and
+/// the host uses each sensor's measured rate), so the limit only has to flag
+/// a broken module.
+pub const RATE_TOLERANCE_PERCENT: f32 = 4.0;
+
 /// Driver handle for sensor `k` (0x69 for I8, 0x68 for the others).
 pub const fn sensor(k: usize) -> Bmi160 {
     if k == TRUNK_SENSOR {
@@ -112,6 +141,11 @@ pub enum Fault {
     NotNormalMode(u8),
     /// ERR_REG reported an error after configuration; the payload is ERR_REG.
     Device(u8),
+    /// A configuration register did not read back as written.
+    ConfigMismatch(bmi160::ConfigMismatch),
+    /// The FIFO held less than one frame 25 ms after the flush: the sensor is
+    /// configured but delivers no frames. The payload is FIFO_LENGTH in bytes.
+    FifoNotFilling(u16),
     /// The sensor sits behind the multiplexer and there is no multiplexer.
     NoMux,
 }
@@ -123,8 +157,25 @@ impl Fault {
             Fault::Mux(c) | Fault::Bus(c) => *c,
             Fault::WrongChipId(_) => ErrorClass::WrongChipId,
             Fault::NoMux => ErrorClass::Nack,
-            Fault::NotNormalMode(_) | Fault::Device(_) => ErrorClass::Other,
+            Fault::NotNormalMode(_)
+            | Fault::Device(_)
+            | Fault::ConfigMismatch(_)
+            | Fault::FifoNotFilling(_) => ErrorClass::Other,
         }
+    }
+
+    /// True if the sensor answered as a BMI160 (CHIP_ID 0xD1, no bus error)
+    /// and then failed a check: it is present but not usable, as opposed to
+    /// absent, unreachable or a different chip. These are the faults for
+    /// which a diagnostic line is logged.
+    pub const fn answered(&self) -> bool {
+        matches!(
+            self,
+            Fault::NotNormalMode(_)
+                | Fault::Device(_)
+                | Fault::ConfigMismatch(_)
+                | Fault::FifoNotFilling(_)
+        )
     }
 
     /// True if a transfer timed out: the bus needs recovery before it is used
@@ -139,6 +190,8 @@ impl Fault {
             bmi160::Error::WrongChipId(id) => Fault::WrongChipId(id),
             bmi160::Error::NotNormalMode(pmu) => Fault::NotNormalMode(pmu.0),
             bmi160::Error::Device(err) => Fault::Device(err.0),
+            bmi160::Error::ConfigMismatch(m) => Fault::ConfigMismatch(m),
+            bmi160::Error::FifoNotFilling(level) => Fault::FifoNotFilling(level),
         }
     }
 }
@@ -246,8 +299,12 @@ impl ImuArray {
     }
 
     /// Probe and configure sensor `k` (soft reset, accelerometer normal mode,
-    /// 400 Hz, ±16 g, headerless FIFO; about 16 ms). Marks it ready on
-    /// success and not ready on failure.
+    /// 400 Hz, ±16 g, headerless FIFO, configuration read back), then check
+    /// that its FIFO fills (25 ms wait, at least one frame); about 42 ms in
+    /// all. Marks it ready on success and not ready on failure.
+    ///
+    /// If the sensor answered but failed a check ([`Fault::answered`]), one
+    /// diagnostic line is logged, see [`ImuArray::log_diagnostics`].
     pub async fn init_sensor<I, E>(&mut self, i2c: &mut I, k: usize) -> Result<(), Fault>
     where
         I: I2c<Error = BusError<E>>,
@@ -255,15 +312,66 @@ impl ImuArray {
     {
         let result = async {
             self.probe(i2c, k).await?;
-            sensor(k)
-                .init_accel_fifo(i2c, &mut Delay)
+            let imu = sensor(k);
+            imu.init_accel_fifo(i2c, &mut Delay)
                 .await
+                .map_err(Fault::from_bmi160)?;
+            imu.check_fifo_fills(i2c, &mut Delay)
+                .await
+                .map(drop)
                 .map_err(Fault::from_bmi160)
         }
         .await;
         self.ready[k] = result.is_ok();
         self.fault[k] = result.err();
+        if let Err(fault) = &result
+            && fault.answered()
+        {
+            // Best effort: the fault is what the caller gets either way.
+            let _ = self.log_diagnostics(i2c, k).await;
+        }
         result
+    }
+
+    /// Read sensor `k`'s status and configuration registers and log them as
+    /// one line:
+    ///
+    /// ```text
+    /// INFO: I2 (mux ch2, 0x68): DIAG: PMU_STATUS=0x10 (acc normal) ... => <conclusion>
+    /// ```
+    ///
+    /// The line is `knock_drivers::bmi160::Diagnostics` printed with
+    /// `Display`. Works for any sensor, ready or not; six read transfers
+    /// (about 1 ms at 400 kHz). It reads ERR_REG (which clears its flags) and
+    /// the data registers (which resets `drdy_acc`); the FIFO is not touched.
+    /// If the read itself fails, that is logged instead and returned.
+    pub async fn log_diagnostics<I, E>(&self, i2c: &mut I, k: usize) -> Result<(), Fault>
+    where
+        I: I2c<Error = BusError<E>>,
+        E: embedded_hal::i2c::Error,
+    {
+        let result = match self.select(i2c, k).await {
+            Ok(()) => sensor(k)
+                .read_diagnostics(i2c)
+                .await
+                .map_err(|e| Fault::Bus(classify(&e))),
+            Err(fault) => Err(fault),
+        };
+        match result {
+            Ok(diagnostics) => {
+                crate::note!("I{} ({}): DIAG: {}", k, place(self, k), diagnostics);
+                Ok(())
+            }
+            Err(fault) => {
+                crate::note!(
+                    "I{} ({}): DIAG: registers could not be read: {:?}",
+                    k,
+                    place(self, k),
+                    fault
+                );
+                Err(fault)
+            }
+        }
     }
 
     /// Read everything in sensor `k`'s FIFO (whole frames only).
@@ -389,10 +497,13 @@ pub fn place(array: &ImuArray, k: usize) -> &'static str {
 
 /// Find and configure every sensor, logging one line per sensor.
 ///
-/// Returns the array with the sensors that answered and accepted the
-/// configuration marked ready; [`ImuArray::fault`] tells why the others are
-/// not. Never fails: a stuck bus is recovered and the sensor reported
-/// missing. The caller decides whether missing sensors fail its test.
+/// Returns the array with the sensors that answered, accepted the
+/// configuration and fill their FIFO marked ready; [`ImuArray::fault`] tells
+/// why the others are not. A sensor that does not answer is logged as
+/// `MISSING`; one that answers but fails a check as `NOT READY`, followed by
+/// its `DIAG` line. Never fails: a stuck bus is recovered and the sensor
+/// reported missing. The caller decides whether sensors that are not ready
+/// fail its test.
 pub async fn bring_up(port: &mut I2c1Port) -> ImuArray {
     let mut array = ImuArray::new();
 
@@ -429,6 +540,13 @@ pub async fn bring_up(port: &mut I2c1Port) -> ImuArray {
         match result {
             Ok(()) => crate::note!("I{} ({}): ready", k, place(&array, k)),
             Err(Fault::NoMux) => crate::note!("I{}: MISSING (behind the absent mux)", k),
+            // The DIAG line was logged by `init_sensor` just before this one.
+            Err(fault) if fault.answered() => crate::note!(
+                "I{} ({}): NOT READY: {:?} (answers, but is not usable; see its DIAG line)",
+                k,
+                place(&array, k),
+                fault
+            ),
             Err(fault) => {
                 crate::note!("I{} ({}): MISSING: {:?}", k, place(&array, k), fault);
                 if fault.is_timeout() {

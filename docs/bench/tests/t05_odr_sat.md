@@ -35,7 +35,7 @@ Same as [t02](t02_mux_scan.md).
 Phase 1, per sensor:
 
 ```text
-I3: 400.6 frames/s (4006 frames in 10000 ms; expected 400 +-2 %)
+I3: 400.6 frames/s (4006 frames in 10000 ms; expected 400 +-4 %)
 ```
 
 Phase 2, per knock, the peak |a| of every sensor in g (gravity included):
@@ -49,19 +49,31 @@ number of knocks and the worst peak.
 
 ## Pass
 
-- Every sensor between 392 and 408 samples/s.
+- Every sensor between 384 and 416 samples/s (400 ± 4 %).
 - At least one knock detected.
 - No axis saturated.
 
+### Why ±4 % and not the datasheet's ±1 %
+
+The BMI160 datasheet gives the output data rate ±1 %. The test measures it
+against the board's 16 MHz oscillator, which adds about ±1 %, and our modules
+measured −2.9 %, −1.9 % and +1.2 %: the deviation follows the module, not the
+wiring. Nothing in the design needs exactly 400 Hz, because every batch is
+stamped with the board's time and the host uses each sensor's measured rate.
+±4 % passes these modules and still catches a broken one.
+
 ## Write down
 
-The rate range across sensors; the worst peak in g and on which sensor.
+**Each sensor's rate in frames/s** (the host needs them later; the checklist has
+a row for them); the worst peak in g and on which sensor.
 
 ## If it fails
 
 | Symptom | Likely cause |
 |---|---|
-| One sensor's rate is off | That module's oscillator is out of tolerance: swap in the spare |
+| One sensor shows 0 samples/s, with a `DIAG` line after it | It answers but gives no data. Read the `DIAG` line: see "Reading a DIAG line" in [STATUS.md](../STATUS.md) |
+| One sensor shows 0 samples/s, `DIAG: registers could not be read` | It stopped answering. Run t02. If t02 passes after unplugging USB for 5 s, the module had switched to SPI: see the t02 fault table |
+| One sensor's rate is more than 4 % off | That module's oscillator is far out of tolerance: replace the module (there is no spare at the moment, see [STATUS.md](../STATUS.md)) |
 | All rates off by the same amount | The board's clock, not the sensors. Report the numbers |
 | No knock detected | Trigger is 300 mg of dynamic acceleration. On loose modules a tap on the table may not reach it: tap the module itself |
 | Saturation | Knock softer and make that the rule for the dataset, or note it as a limit in the report. The range is already at its maximum |

@@ -54,7 +54,7 @@ the printed name, not by position.
 | GND | Ground | Ground |
 | SCL | I2C clock | To D15, or to a multiplexer `SCk` |
 | SDA | I2C data | To D14, or to a multiplexer `SDk` |
-| CS | Chip select. Low at power-up puts the chip in SPI mode | **Strapped to 3V3** |
+| CS | Chip select. Any low-to-high step on it switches the chip to SPI until power is removed | **Strapped to 3V3** |
 | SAO | Lowest bit of the I2C address | **GND** → 0x68 (modules 0–7, 9). **3V3** → 0x69 (module 8) |
 | INT1, INT2, OCS, SCX, SDX | Interrupts and auxiliary bus | Not connected |
 
@@ -83,7 +83,10 @@ scheme, written down).
 
 **Straps, on every module, with short pieces of wire:**
 
-- **CS → 3V3.** A link between the CS pin and the module's 3V3 pin.
+- **CS → 3V3.** A link between the CS pin and the module's 3V3 pin. Solder this
+  one; do not rely on a jumper wire. The chip treats a low-to-high step on CS as
+  the start of SPI use and then ignores I2C until power is removed (datasheet
+  §3.2.1). A long CS wire with one poor contact produces exactly that step.
 - **SAO → GND** on modules 0–7 and 9. **SAO → 3V3** on module 8.
 - Solder the links on the component side so the back stays flat. If CS/SAO and
   3V3/GND are not adjacent, use a thin insulated wire.

@@ -12,6 +12,8 @@
 use embedded_hal_async::delay::DelayNs;
 use embedded_hal_async::i2c::I2c;
 
+use core::fmt;
+
 use crate::Accel;
 
 /// I2C address with the SDO/SAO pin tied to GND (datasheet §3.2.3). Sensors I0–I7.
@@ -78,6 +80,30 @@ pub const ACC_RANGE_16G: u8 = 0x0C;
 /// frames only, headerless (datasheet §2.11.17).
 pub const FIFO_CONFIG_1_ACC_HEADERLESS: u8 = 0x40;
 
+/// Bits of ACC_RANGE that are defined (`acc_range`, bits 3:0; bits 7:4 are
+/// reserved, datasheet §2.11.12). The read-back check compares only these.
+pub const ACC_RANGE_MASK: u8 = 0x0F;
+/// Bits of FIFO_CONFIG_1 that are defined (bit 0 is reserved, datasheet
+/// §2.11.17). The read-back check compares only these.
+pub const FIFO_CONFIG_1_MASK: u8 = 0xFE;
+/// FIFO_CONFIG_1 bit 6, `fifo_acc_en`: accelerometer data are stored in the FIFO.
+pub const FIFO_CONFIG_1_ACC_EN: u8 = 1 << 6;
+/// FIFO_CONFIG_1 bit 4, `fifo_header_en`: frames carry a header byte.
+pub const FIFO_CONFIG_1_HEADER_EN: u8 = 1 << 4;
+
+/// Reset value of ACC_CONF (100 Hz, normal filter; datasheet §2.11.11).
+pub const ACC_CONF_RESET: u8 = 0x28;
+/// Reset value of FIFO_CONFIG_1 (header mode, no sensor enabled: FIFO off;
+/// datasheet §2.11.17).
+pub const FIFO_CONFIG_1_RESET: u8 = 0x10;
+/// Reset value of FIFO_DOWNS according to the register map (figure 20) and
+/// the bit table of §2.11.16: filtered data, no down-sampling.
+///
+// UNVERIFIED: the "RESET" line of §2.11.16 says 0b0000-0000, contradicting
+// the bit table and the register map (both 0x88). The driver never writes or
+// checks this register; the diagnostic line prints whatever the chip holds.
+pub const FIFO_DOWNS_RESET: u8 = 0x88;
+
 /// Output data rate set by [`Bmi160::init_accel_fifo`], in Hz.
 pub const ODR_HZ: u32 = 400;
 /// FIFO capacity in bytes (datasheet §2.5).
@@ -103,6 +129,17 @@ pub const SOFT_RESET_US: u32 = 10_000;
 /// interface idle time (§2.2.1 says "~400 µs"); in normal mode only 2 µs is
 /// needed, which any I2C master exceeds between transfers. Rounded up.
 pub const SUSPEND_WRITE_GAP_US: u32 = 1_000;
+
+/// How long [`Bmi160::check_fifo_fills`] waits before it reads FIFO_LENGTH,
+/// in microseconds: 25 ms = 10 output periods at 400 Hz.
+///
+// UNVERIFIED: the datasheet gives no "time to the first FIFO frame". The
+// accelerometer is already in normal mode by then (table 24: at most 3.8 ms +
+// 0.3 ms, waited before the configuration is written) and the normal filter
+// at 400 Hz averages 4 samples of the 1600 Hz raw rate (§2.4.1), so the first
+// frame should be due within a few output periods; 10 periods is a margin,
+// not a datasheet figure.
+pub const FIFO_FILL_WAIT_US: u32 = 25_000;
 
 /// Convert a raw ±16 g sample to milli-g (integer, truncating toward zero).
 ///
@@ -191,6 +228,48 @@ impl ErrReg {
     }
 }
 
+/// Decoded STATUS register (datasheet §2.11.6).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Status(pub u8);
+
+impl Status {
+    /// Bit 7, `drdy_acc`: a new accelerometer sample is in the data
+    /// registers. Reset when one byte of the accelerometer data registers is
+    /// read.
+    pub const fn drdy_acc(self) -> bool {
+        self.0 & 0x80 != 0
+    }
+}
+
+/// A configuration register that did not read back as written.
+#[derive(Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct ConfigMismatch {
+    /// Register address.
+    pub reg: u8,
+    /// Value written.
+    pub wrote: u8,
+    /// Value read back (all eight bits, reserved ones included).
+    pub read: u8,
+}
+
+impl fmt::Display for ConfigMismatch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "reg {:#04x}: wrote {:#04x}, read {:#04x}",
+            self.reg, self.wrote, self.read
+        )
+    }
+}
+
+impl fmt::Debug for ConfigMismatch {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(self, f)
+    }
+}
+
 /// Errors from the multi-step operations of this driver.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "defmt", derive(defmt::Format))]
@@ -203,11 +282,253 @@ pub enum Error<E> {
     NotNormalMode(PmuStatus),
     /// ERR_REG reported an error after configuration.
     Device(ErrReg),
+    /// ACC_CONF, ACC_RANGE or FIFO_CONFIG_1 did not read back as written.
+    ConfigMismatch(ConfigMismatch),
+    /// The FIFO held less than one frame [`FIFO_FILL_WAIT_US`] after the
+    /// flush; the payload is FIFO_LENGTH in bytes.
+    FifoNotFilling(u16),
 }
 
 impl<E> From<E> for Error<E> {
     fn from(e: E) -> Self {
         Error::Bus(e)
+    }
+}
+
+/// Register snapshot of one sensor, taken by [`Bmi160::read_diagnostics`]
+/// when a sensor is configured but delivers no frames.
+///
+/// `Display` prints it as one line: every register in hex with the meaning of
+/// the bits that matter, one sample in mg, and after `=>` the conclusion
+/// ([`Diagnostics::finding`]):
+///
+/// ```text
+/// PMU_STATUS=0x10 (acc normal) ERR_REG=0x00 (no error) STATUS=0x80 (drdy_acc=1) ACC_CONF=0x2a (400 Hz, as written) ACC_RANGE=0x0c (+-16 g, as written) FIFO_DOWNS=0x88 (acc filtered, downs 2^0) FIFO_CONFIG_0=0x80 FIFO_CONFIG_1=0x40 (fifo_acc_en=1 fifo_header_en=0, as written) FIFO_LENGTH=0 bytes; sample x=11 y=-2 z=1000 mg => FIFO_LENGTH reads 0 although the FIFO is enabled and the accelerometer has data
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub struct Diagnostics {
+    /// PMU_STATUS (0x03).
+    pub pmu_status: PmuStatus,
+    /// ERR_REG (0x02): the errors since it was last read.
+    pub err_reg: ErrReg,
+    /// STATUS (0x1B), read before the data registers.
+    pub status: Status,
+    /// ACC_CONF (0x40); the project value is 0x2A.
+    pub acc_conf: u8,
+    /// ACC_RANGE (0x41); the project value is 0x0C.
+    pub acc_range: u8,
+    /// FIFO_DOWNS (0x45); never written, reset value 0x88.
+    pub fifo_downs: u8,
+    /// FIFO_CONFIG_0 (0x46): the watermark; never written, reset value 0x80.
+    pub fifo_config_0: u8,
+    /// FIFO_CONFIG_1 (0x47); the project value is 0x40.
+    pub fifo_config_1: u8,
+    /// FIFO_LENGTH (0x22–0x23) in bytes.
+    pub fifo_len: u16,
+    /// One sample from the data registers 0x12–0x17 (raw; the ±16 g scale
+    /// applies if ACC_RANGE is as written).
+    pub accel: Accel,
+}
+
+/// What a [`Diagnostics`] snapshot says is wrong, most fundamental cause first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "defmt", derive(defmt::Format))]
+pub enum Finding {
+    /// Accelerometer not in normal mode and ACC_CONF / FIFO_CONFIG_1 at their
+    /// reset values: the chip was reset (or lost power) after it was
+    /// configured.
+    BackAtReset,
+    /// The accelerometer is not in normal mode.
+    NotNormalMode,
+    /// `fifo_acc_en` is 0: the FIFO enable bit did not stick.
+    FifoNotEnabled,
+    /// `fifo_acc_en` is set but FIFO_CONFIG_1 is not the value written.
+    FifoConfigDiffers,
+    /// ACC_CONF or ACC_RANGE is not the value written.
+    AccConfigDiffers,
+    /// ERR_REG reports an error.
+    DeviceError,
+    /// `drdy_acc` is 0: the accelerometer has produced no new sample.
+    NoAccelData,
+    /// `acc_fifo_downs` is not 0: the FIFO takes only every 2^n-th sample.
+    FifoDownsampled,
+    /// Everything is as configured and the accelerometer has data, yet
+    /// FIFO_LENGTH is below one frame.
+    FifoStaysEmpty,
+    /// Nothing wrong in this snapshot: the FIFO holds data now.
+    NothingWrong,
+}
+
+impl Finding {
+    /// The conclusion as text, as printed at the end of the diagnostic line.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Finding::BackAtReset => {
+                "chip is back at its reset values: it was reset or lost power after configuration"
+            }
+            Finding::NotNormalMode => "accelerometer is not in normal mode",
+            Finding::FifoNotEnabled => "FIFO enable bit did not stick (fifo_acc_en = 0)",
+            Finding::FifoConfigDiffers => "FIFO_CONFIG_1 is not the value written (0x40)",
+            Finding::AccConfigDiffers => "ACC_CONF / ACC_RANGE are not the values written",
+            Finding::DeviceError => "the chip reports an error in ERR_REG",
+            Finding::NoAccelData => "accelerometer produces no data (drdy_acc = 0)",
+            Finding::FifoDownsampled => "FIFO down-sampling is on (acc_fifo_downs != 0)",
+            Finding::FifoStaysEmpty => {
+                "FIFO_LENGTH reads 0 although the FIFO is enabled and the accelerometer has data"
+            }
+            Finding::NothingWrong => "registers are as configured and the FIFO holds data now",
+        }
+    }
+}
+
+impl Diagnostics {
+    /// True if `fifo_acc_en` (FIFO_CONFIG_1 bit 6) is set.
+    pub const fn fifo_acc_enabled(&self) -> bool {
+        self.fifo_config_1 & FIFO_CONFIG_1_ACC_EN != 0
+    }
+
+    /// True if `fifo_header_en` (FIFO_CONFIG_1 bit 4) is set.
+    pub const fn fifo_header_enabled(&self) -> bool {
+        self.fifo_config_1 & FIFO_CONFIG_1_HEADER_EN != 0
+    }
+
+    /// `acc_fifo_downs` (FIFO_DOWNS bits 6:4): the FIFO stores every
+    /// 2^n-th accelerometer sample.
+    pub const fn acc_fifo_downs(&self) -> u8 {
+        (self.fifo_downs >> 4) & 0b111
+    }
+
+    /// `acc_fifo_filt_data` (FIFO_DOWNS bit 7): 1 = filtered data at the
+    /// configured rate, 0 = pre-filtered data at 1600 Hz.
+    pub const fn acc_fifo_filtered(&self) -> bool {
+        self.fifo_downs & 0x80 != 0
+    }
+
+    const fn acc_conf_ok(&self) -> bool {
+        self.acc_conf == ACC_CONF_400HZ_NORMAL
+    }
+
+    const fn acc_range_ok(&self) -> bool {
+        self.acc_range & ACC_RANGE_MASK == ACC_RANGE_16G
+    }
+
+    const fn fifo_config_1_ok(&self) -> bool {
+        self.fifo_config_1 & FIFO_CONFIG_1_MASK == FIFO_CONFIG_1_ACC_HEADERLESS
+    }
+
+    /// The most fundamental thing this snapshot shows to be wrong.
+    pub const fn finding(&self) -> Finding {
+        let normal = matches!(self.pmu_status.acc(), AccPowerMode::Normal);
+        if !normal
+            && self.acc_conf == ACC_CONF_RESET
+            && self.fifo_config_1 & FIFO_CONFIG_1_MASK == FIFO_CONFIG_1_RESET
+        {
+            Finding::BackAtReset
+        } else if !normal {
+            Finding::NotNormalMode
+        } else if !self.fifo_acc_enabled() {
+            Finding::FifoNotEnabled
+        } else if !self.fifo_config_1_ok() {
+            Finding::FifoConfigDiffers
+        } else if !self.acc_conf_ok() || !self.acc_range_ok() {
+            Finding::AccConfigDiffers
+        } else if !self.err_reg.is_ok() {
+            Finding::DeviceError
+        } else if !self.status.drdy_acc() {
+            Finding::NoAccelData
+        } else if (self.fifo_len as usize) >= Accel::WIRE_LEN {
+            Finding::NothingWrong
+        } else if self.acc_fifo_downs() != 0 {
+            Finding::FifoDownsampled
+        } else {
+            Finding::FifoStaysEmpty
+        }
+    }
+}
+
+impl fmt::Display for Diagnostics {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "PMU_STATUS={:#04x} (acc {}) ",
+            self.pmu_status.0,
+            match self.pmu_status.acc() {
+                AccPowerMode::Suspend => "SUSPEND",
+                AccPowerMode::Normal => "normal",
+                AccPowerMode::LowPower => "LOW POWER",
+                AccPowerMode::Reserved => "RESERVED",
+            }
+        )?;
+        if self.err_reg.is_ok() {
+            write!(f, "ERR_REG={:#04x} (no error) ", self.err_reg.0)?;
+        } else {
+            write!(
+                f,
+                "ERR_REG={:#04x} (fatal_err={} error_code={} drop_cmd_err={}) ",
+                self.err_reg.0,
+                u8::from(self.err_reg.fatal()),
+                self.err_reg.error_code(),
+                u8::from(self.err_reg.dropped_cmd())
+            )?;
+        }
+        write!(
+            f,
+            "STATUS={:#04x} (drdy_acc={}) ",
+            self.status.0,
+            u8::from(self.status.drdy_acc())
+        )?;
+        if self.acc_conf_ok() {
+            write!(f, "ACC_CONF={:#04x} (400 Hz, as written) ", self.acc_conf)?;
+        } else {
+            write!(
+                f,
+                "ACC_CONF={:#04x} (NOT as written, wrote {:#04x}) ",
+                self.acc_conf, ACC_CONF_400HZ_NORMAL
+            )?;
+        }
+        if self.acc_range_ok() {
+            write!(f, "ACC_RANGE={:#04x} (+-16 g, as written) ", self.acc_range)?;
+        } else {
+            write!(
+                f,
+                "ACC_RANGE={:#04x} (NOT as written, wrote {:#04x}) ",
+                self.acc_range, ACC_RANGE_16G
+            )?;
+        }
+        write!(
+            f,
+            "FIFO_DOWNS={:#04x} (acc {}, downs 2^{}) FIFO_CONFIG_0={:#04x} ",
+            self.fifo_downs,
+            if self.acc_fifo_filtered() {
+                "filtered"
+            } else {
+                "PRE-FILTERED"
+            },
+            self.acc_fifo_downs(),
+            self.fifo_config_0
+        )?;
+        write!(
+            f,
+            "FIFO_CONFIG_1={:#04x} (fifo_acc_en={} fifo_header_en={}, {}) ",
+            self.fifo_config_1,
+            u8::from(self.fifo_acc_enabled()),
+            u8::from(self.fifo_header_enabled()),
+            if self.fifo_config_1_ok() {
+                "as written"
+            } else {
+                "NOT as written"
+            }
+        )?;
+        write!(
+            f,
+            "FIFO_LENGTH={} bytes; sample x={} y={} z={} mg => {}",
+            self.fifo_len,
+            raw_to_mg_16g(self.accel.x),
+            raw_to_mg_16g(self.accel.y),
+            raw_to_mg_16g(self.accel.z),
+            self.finding().as_str()
+        )
     }
 }
 
@@ -289,10 +610,16 @@ impl Bmi160 {
     /// 3. check PMU_STATUS reports the accelerometer in normal mode;
     /// 4. ACC_CONF ← 0x2A (400 Hz, normal filter), ACC_RANGE ← 0x0C (±16 g);
     /// 5. FIFO_CONFIG_1 ← 0x40 (accelerometer only, headerless);
-    /// 6. CMD ← 0xB0 (flush the FIFO so it starts with a whole frame);
-    /// 7. read ERR_REG and fail if it reports an error.
+    /// 6. read ACC_CONF, ACC_RANGE and FIFO_CONFIG_1 back and fail with
+    ///    [`Error::ConfigMismatch`] at the first one whose defined bits differ
+    ///    from the value written;
+    /// 7. CMD ← 0xB0 (flush the FIFO so it starts with a whole frame);
+    /// 8. read ERR_REG and fail if it reports an error.
     ///
     /// FIFO_DOWNS keeps its reset value 0x88 (filtered data, no down-sampling).
+    ///
+    /// This proves the configuration was accepted, not that frames arrive:
+    /// follow it with [`Bmi160::check_fifo_fills`].
     pub async fn init_accel_fifo<I: I2c, D: DelayNs>(
         &self,
         i2c: &mut I,
@@ -313,6 +640,19 @@ impl Bmi160 {
         self.write_reg(i2c, reg::ACC_RANGE, ACC_RANGE_16G).await?;
         self.write_reg(i2c, reg::FIFO_CONFIG_1, FIFO_CONFIG_1_ACC_HEADERLESS)
             .await?;
+
+        self.verify_reg(i2c, reg::ACC_CONF, ACC_CONF_400HZ_NORMAL, 0xFF)
+            .await?;
+        self.verify_reg(i2c, reg::ACC_RANGE, ACC_RANGE_16G, ACC_RANGE_MASK)
+            .await?;
+        self.verify_reg(
+            i2c,
+            reg::FIFO_CONFIG_1,
+            FIFO_CONFIG_1_ACC_HEADERLESS,
+            FIFO_CONFIG_1_MASK,
+        )
+        .await?;
+
         self.flush_fifo(i2c).await?;
 
         let err = self.error_status(i2c).await?;
@@ -320,6 +660,76 @@ impl Bmi160 {
             return Err(Error::Device(err));
         }
         Ok(())
+    }
+
+    /// Read `reg` back and compare the bits in `mask` with `wrote`.
+    async fn verify_reg<I: I2c>(
+        &self,
+        i2c: &mut I,
+        reg: u8,
+        wrote: u8,
+        mask: u8,
+    ) -> Result<(), Error<I::Error>> {
+        let read = self.read_reg(i2c, reg).await?;
+        if read & mask == wrote & mask {
+            Ok(())
+        } else {
+            Err(Error::ConfigMismatch(ConfigMismatch { reg, wrote, read }))
+        }
+    }
+
+    /// Check that the FIFO actually receives frames: wait
+    /// [`FIFO_FILL_WAIT_US`] (25 ms, 10 output periods), then FIFO_LENGTH must
+    /// be at least one frame (6 bytes). Returns the level in bytes, or
+    /// [`Error::FifoNotFilling`] with the level read.
+    ///
+    /// Call it right after [`Bmi160::init_accel_fifo`] (or any
+    /// [`Bmi160::flush_fifo`]), so the frames counted are new ones. It does
+    /// not flush or read the FIFO itself.
+    pub async fn check_fifo_fills<I: I2c, D: DelayNs>(
+        &self,
+        i2c: &mut I,
+        delay: &mut D,
+    ) -> Result<u16, Error<I::Error>> {
+        delay.delay_us(FIFO_FILL_WAIT_US).await;
+        let level = self.fifo_len(i2c).await?;
+        if usize::from(level) < Accel::WIRE_LEN {
+            return Err(Error::FifoNotFilling(level));
+        }
+        Ok(level)
+    }
+
+    /// Read the registers that tell why a sensor delivers no frames; see
+    /// [`Diagnostics`]. Six read transfers, no writes, no waits.
+    ///
+    /// Side effects: reading ERR_REG clears its flags, and reading the data
+    /// registers resets `drdy_acc` (STATUS is read first, so the snapshot
+    /// shows the flag as it was).
+    pub async fn read_diagnostics<I: I2c>(&self, i2c: &mut I) -> Result<Diagnostics, I::Error> {
+        // ERR_REG 0x02, PMU_STATUS 0x03.
+        let mut err_pmu = [0u8; 2];
+        self.read_regs(i2c, reg::ERR_REG, &mut err_pmu).await?;
+        let status = Status(self.read_reg(i2c, reg::STATUS).await?);
+        let fifo_len = self.fifo_len(i2c).await?;
+        // ACC_CONF 0x40, ACC_RANGE 0x41.
+        let mut acc = [0u8; 2];
+        self.read_regs(i2c, reg::ACC_CONF, &mut acc).await?;
+        // FIFO_DOWNS 0x45, FIFO_CONFIG_0 0x46, FIFO_CONFIG_1 0x47.
+        let mut fifo = [0u8; 3];
+        self.read_regs(i2c, reg::FIFO_DOWNS, &mut fifo).await?;
+        let accel = self.read_accel(i2c).await?;
+        Ok(Diagnostics {
+            pmu_status: PmuStatus(err_pmu[1]),
+            err_reg: ErrReg(err_pmu[0]),
+            status,
+            acc_conf: acc[0],
+            acc_range: acc[1],
+            fifo_downs: fifo[0],
+            fifo_config_0: fifo[1],
+            fifo_config_1: fifo[2],
+            fifo_len,
+            accel,
+        })
     }
 
     /// Put the accelerometer back into suspend (CMD ← 0x10).
@@ -421,9 +831,49 @@ mod tests {
             Transaction::write(A, vec![0x40, 0x2A]),
             Transaction::write(A, vec![0x41, 0x0C]),
             Transaction::write(A, vec![0x47, 0x40]),
+            Transaction::write_read(A, vec![0x40], vec![0x2A]),
+            Transaction::write_read(A, vec![0x41], vec![0x0C]),
+            Transaction::write_read(A, vec![0x47], vec![0x40]),
             Transaction::write(A, vec![0x7E, 0xB0]),
             Transaction::write_read(A, vec![0x02], vec![err]),
         ]
+    }
+
+    /// Index of the first read-back transfer in [`init_transactions`].
+    const READBACK: usize = 6;
+
+    fn diagnostics_transactions(
+        err_pmu: [u8; 2],
+        status: u8,
+        len: [u8; 2],
+        acc: [u8; 2],
+        fifo: [u8; 3],
+        data: [u8; 6],
+    ) -> Vec<Transaction> {
+        vec![
+            Transaction::write_read(A, vec![0x02], err_pmu.to_vec()),
+            Transaction::write_read(A, vec![0x1B], vec![status]),
+            Transaction::write_read(A, vec![0x22], len.to_vec()),
+            Transaction::write_read(A, vec![0x40], acc.to_vec()),
+            Transaction::write_read(A, vec![0x45], fifo.to_vec()),
+            Transaction::write_read(A, vec![0x12], data.to_vec()),
+        ]
+    }
+
+    /// A snapshot of a correctly configured sensor with 8 frames in the FIFO.
+    fn healthy() -> Diagnostics {
+        Diagnostics {
+            pmu_status: PmuStatus(0x10),
+            err_reg: ErrReg(0x00),
+            status: Status(0x80),
+            acc_conf: 0x2A,
+            acc_range: 0x0C,
+            fifo_downs: 0x88,
+            fifo_config_0: 0x80,
+            fifo_config_1: 0x40,
+            fifo_len: 48,
+            accel: Accel::new(24, -6, 2050),
+        }
     }
 
     #[test]
@@ -496,6 +946,205 @@ mod tests {
             Err(Error::NotNormalMode(PmuStatus(0x00)))
         );
         i2c.done();
+    }
+
+    #[test]
+    fn init_reports_a_register_that_does_not_read_back() {
+        // (index of the read-back, register, value written, value read)
+        let cases = [
+            (READBACK, 0x40, 0x2A, 0x28),
+            (READBACK + 1, 0x41, 0x0C, 0x03),
+            // FIFO_CONFIG_1 still at its reset value: fifo_acc_en did not stick.
+            (READBACK + 2, 0x47, 0x40, 0x10),
+        ];
+        for (index, reg, wrote, read) in cases {
+            let mut all = init_transactions(0x10, 0x00);
+            all[index] = Transaction::write_read(A, vec![reg], vec![read]);
+            // Nothing after the failing read-back: no flush, no ERR_REG read.
+            let mut i2c = Mock::new(&all[..=index]);
+            let mut delay = RecordingDelay::default();
+            let imu = Bmi160::new(A);
+            assert_eq!(
+                block_on(imu.init_accel_fifo(&mut i2c, &mut delay)),
+                Err(Error::ConfigMismatch(ConfigMismatch { reg, wrote, read }))
+            );
+            i2c.done();
+        }
+    }
+
+    #[test]
+    fn read_back_ignores_reserved_bits() {
+        let mut all = init_transactions(0x10, 0x00);
+        // ACC_RANGE bits 7:4 and FIFO_CONFIG_1 bit 0 are reserved.
+        all[READBACK + 1] = Transaction::write_read(A, vec![0x41], vec![0xFC]);
+        all[READBACK + 2] = Transaction::write_read(A, vec![0x47], vec![0x41]);
+        let mut i2c = Mock::new(&all);
+        let mut delay = RecordingDelay::default();
+        let imu = Bmi160::new(A);
+        assert_eq!(block_on(imu.init_accel_fifo(&mut i2c, &mut delay)), Ok(()));
+        i2c.done();
+    }
+
+    #[test]
+    fn config_mismatch_prints_hex() {
+        let m = ConfigMismatch {
+            reg: 0x47,
+            wrote: 0x40,
+            read: 0x10,
+        };
+        assert_eq!(format!("{m}"), "reg 0x47: wrote 0x40, read 0x10");
+        assert_eq!(
+            format!("{:?}", Error::<ErrorKind>::ConfigMismatch(m)),
+            "ConfigMismatch(reg 0x47: wrote 0x40, read 0x10)"
+        );
+    }
+
+    #[test]
+    fn fifo_fill_check_waits_then_reads_the_length() {
+        let mut i2c = Mock::new(&[Transaction::write_read(A, vec![0x22], vec![60, 0])]);
+        let mut delay = RecordingDelay::default();
+        let imu = Bmi160::new(A);
+        assert_eq!(block_on(imu.check_fifo_fills(&mut i2c, &mut delay)), Ok(60));
+        assert_eq!(delay.calls_ns, vec![25_000_000]);
+        // At least four output periods of 2.5 ms.
+        assert!(u64::from(FIFO_FILL_WAIT_US) * u64::from(ODR_HZ) >= 4_000_000);
+        i2c.done();
+    }
+
+    #[test]
+    fn fifo_fill_check_fails_below_one_frame() {
+        for (bytes, level) in [([0u8, 0u8], 0u16), ([5, 0], 5)] {
+            let mut i2c = Mock::new(&[Transaction::write_read(A, vec![0x22], bytes.to_vec())]);
+            let mut delay = RecordingDelay::default();
+            let imu = Bmi160::new(A);
+            assert_eq!(
+                block_on(imu.check_fifo_fills(&mut i2c, &mut delay)),
+                Err(Error::FifoNotFilling(level))
+            );
+            i2c.done();
+        }
+        // Exactly one frame is enough.
+        let mut i2c = Mock::new(&[Transaction::write_read(A, vec![0x22], vec![6, 0])]);
+        let mut delay = RecordingDelay::default();
+        assert_eq!(
+            block_on(Bmi160::new(A).check_fifo_fills(&mut i2c, &mut delay)),
+            Ok(6)
+        );
+        i2c.done();
+    }
+
+    #[test]
+    fn fifo_fill_check_propagates_bus_errors() {
+        let mut i2c = Mock::new(&[
+            Transaction::write_read(A, vec![0x22], vec![0, 0]).with_error(ErrorKind::Other)
+        ]);
+        let mut delay = RecordingDelay::default();
+        assert_eq!(
+            block_on(Bmi160::new(A).check_fifo_fills(&mut i2c, &mut delay)),
+            Err(Error::Bus(ErrorKind::Other))
+        );
+        i2c.done();
+    }
+
+    #[test]
+    fn diagnostics_read_status_before_the_data_registers() {
+        let mut i2c = Mock::new(&diagnostics_transactions(
+            [0x00, 0x10],
+            0x80,
+            [48, 0],
+            [0x2A, 0x0C],
+            [0x88, 0x80, 0x40],
+            [24, 0, 0xFA, 0xFF, 0x02, 0x08],
+        ));
+        let imu = Bmi160::new(A);
+        assert_eq!(block_on(imu.read_diagnostics(&mut i2c)), Ok(healthy()));
+        assert_eq!(healthy().finding(), Finding::NothingWrong);
+        i2c.done();
+    }
+
+    #[test]
+    fn diagnostics_line_for_an_enabled_fifo_that_stays_empty() {
+        let d = Diagnostics {
+            fifo_len: 0,
+            ..healthy()
+        };
+        assert_eq!(d.finding(), Finding::FifoStaysEmpty);
+        assert_eq!(
+            format!("{d}"),
+            "PMU_STATUS=0x10 (acc normal) ERR_REG=0x00 (no error) STATUS=0x80 (drdy_acc=1) \
+             ACC_CONF=0x2a (400 Hz, as written) ACC_RANGE=0x0c (+-16 g, as written) \
+             FIFO_DOWNS=0x88 (acc filtered, downs 2^0) FIFO_CONFIG_0=0x80 \
+             FIFO_CONFIG_1=0x40 (fifo_acc_en=1 fifo_header_en=0, as written) \
+             FIFO_LENGTH=0 bytes; sample x=11 y=-2 z=1000 mg => \
+             FIFO_LENGTH reads 0 although the FIFO is enabled and the accelerometer has data"
+        );
+    }
+
+    #[test]
+    fn diagnostics_line_for_a_chip_back_at_reset() {
+        let d = Diagnostics {
+            pmu_status: PmuStatus(0x00),
+            err_reg: ErrReg(0x40),
+            status: Status(0x10),
+            acc_conf: 0x28,
+            acc_range: 0x03,
+            fifo_config_1: 0x10,
+            fifo_len: 0,
+            accel: Accel::new(0, 0, 0),
+            ..healthy()
+        };
+        assert_eq!(d.finding(), Finding::BackAtReset);
+        assert_eq!(
+            format!("{d}"),
+            "PMU_STATUS=0x00 (acc SUSPEND) \
+             ERR_REG=0x40 (fatal_err=0 error_code=0 drop_cmd_err=1) \
+             STATUS=0x10 (drdy_acc=0) ACC_CONF=0x28 (NOT as written, wrote 0x2a) \
+             ACC_RANGE=0x03 (NOT as written, wrote 0x0c) \
+             FIFO_DOWNS=0x88 (acc filtered, downs 2^0) FIFO_CONFIG_0=0x80 \
+             FIFO_CONFIG_1=0x10 (fifo_acc_en=0 fifo_header_en=1, NOT as written) \
+             FIFO_LENGTH=0 bytes; sample x=0 y=0 z=0 mg => \
+             chip is back at its reset values: it was reset or lost power after configuration"
+        );
+    }
+
+    #[test]
+    fn diagnostics_findings_in_order_of_cause() {
+        let empty = Diagnostics {
+            fifo_len: 0,
+            ..healthy()
+        };
+        let with = |f: fn(&mut Diagnostics)| {
+            let mut d = empty;
+            f(&mut d);
+            d.finding()
+        };
+        assert_eq!(
+            with(|d| d.pmu_status = PmuStatus(0x00)),
+            Finding::NotNormalMode
+        );
+        assert_eq!(
+            with(|d| d.pmu_status = PmuStatus(0x20)),
+            Finding::NotNormalMode
+        );
+        assert_eq!(with(|d| d.fifo_config_1 = 0x00), Finding::FifoNotEnabled);
+        // Enabled, but still in header mode.
+        assert_eq!(with(|d| d.fifo_config_1 = 0x50), Finding::FifoConfigDiffers);
+        assert_eq!(with(|d| d.acc_conf = 0x28), Finding::AccConfigDiffers);
+        assert_eq!(with(|d| d.acc_range = 0x03), Finding::AccConfigDiffers);
+        // error_code 6.
+        assert_eq!(with(|d| d.err_reg = ErrReg(0x0C)), Finding::DeviceError);
+        assert_eq!(with(|d| d.status = Status(0x10)), Finding::NoAccelData);
+        // acc_fifo_downs = 7: every 128th sample.
+        assert_eq!(with(|d| d.fifo_downs = 0xF8), Finding::FifoDownsampled);
+        assert_eq!(with(|_| {}), Finding::FifoStaysEmpty);
+        // The enable bit outranks what follows from it.
+        assert_eq!(
+            with(|d| {
+                d.fifo_config_1 = 0x10;
+                d.status = Status(0x00);
+            }),
+            Finding::FifoNotEnabled
+        );
     }
 
     #[test]

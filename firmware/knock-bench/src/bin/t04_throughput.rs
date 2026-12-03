@@ -18,8 +18,13 @@
 //! - frames received per sensor against 400 Hz × elapsed time;
 //! - I2C errors per sensor.
 //!
-//! Pass: all nine sensors configured, no FIFO overflow, maximum loop time
-//! below 20 ms, no I2C error.
+//! Pass: all nine sensors configured (which includes: configuration read
+//! back, FIFO seen to fill), no FIFO overflow, maximum loop time below 20 ms,
+//! no I2C error, and **every configured sensor's frame count within ±4 % of
+//! 400 Hz × time** (`imu::RATE_TOLERANCE_PERCENT`, which says why it is wider
+//! than the datasheet's ±1 %). A sensor that delivers no frames (0 frames, −100 %) fails
+//! the test like any other count outside the tolerance; for each such sensor
+//! one `DIAG` line with its registers follows the table.
 //!
 //! Nothing to do while it runs; leave the plate alone. Build with
 //! `--features knock-bench/quick` for a 10 s smoke run. Ends with the RESULT
@@ -36,7 +41,7 @@ use knock_bench::drivers::bmi160;
 use knock_bench::drivers::health::ErrorCounters;
 use knock_bench::drivers::rate::{self, OverflowDetector, RateMeter};
 use knock_bench::drivers::running::MinMaxMean;
-use knock_bench::imu::{self, ROUND_PERIOD, SENSORS};
+use knock_bench::imu::{self, RATE_TOLERANCE_PERCENT, ROUND_PERIOD, SENSORS};
 use knock_bench::report::{self, Report};
 use knock_bench::{check, fail, note, row};
 
@@ -54,9 +59,6 @@ const SUMMARY_EVERY: Duration = if cfg!(feature = "quick") {
 };
 /// Give up after this many bus recoveries: the bus is not usable.
 const MAX_RECOVERIES: u32 = 20;
-/// Frame counts further than this from 400 Hz × time are pointed out
-/// (BMI160 output data rate accuracy ±1 % plus the MCU's HSI16 clock ±1 %).
-const RATE_TOLERANCE_PERCENT: f32 = 2.0;
 
 /// What is tracked per sensor.
 #[derive(Clone, Copy)]
@@ -73,6 +75,23 @@ impl SensorStats {
             overflow: OverflowDetector::new(bmi160::ODR_HZ),
             rate: RateMeter::new(),
         }
+    }
+}
+
+impl SensorStats {
+    /// Measured frame rate in Hz; 0 if fewer than two bursts were seen.
+    fn rate_hz(&self) -> f32 {
+        self.rate.rate_hz().unwrap_or(0.0)
+    }
+
+    /// True if the frame count is within the tolerance of 400 Hz × time.
+    /// False for a sensor that delivered no frames.
+    fn rate_ok(&self) -> bool {
+        rate::within_percent(
+            self.rate_hz(),
+            bmi160::ODR_HZ as f32,
+            RATE_TOLERANCE_PERCENT,
+        )
     }
 }
 
@@ -204,8 +223,7 @@ async fn main(_spawner: Spawner) {
             continue;
         }
         let expected = rate::expected_frames(s.rate.span_us(), bmi160::ODR_HZ);
-        let hz = s.rate.rate_hz().unwrap_or(0.0);
-        let dev = rate::deviation_percent(hz, bmi160::ODR_HZ as f32);
+        let dev = rate::deviation_percent(s.rate_hz(), bmi160::ODR_HZ as f32);
         row!(
             "   I{}  | {:>6} | {:>8} | {:>+6.2} | {:>9} | {:>9} | {:>10}{}",
             k,
@@ -215,12 +233,28 @@ async fn main(_spawner: Spawner) {
             s.overflow.max_level_frames(),
             s.overflow.overflows(),
             s.errors.errors(),
-            if rate::within_percent(hz, bmi160::ODR_HZ as f32, RATE_TOLERANCE_PERCENT) {
+            // The limit itself is in this sensor's PASS/FAIL line below.
+            if s.rate_ok() {
                 ""
             } else {
-                "  <- frame count outside +-2 %"
+                "  <- frame count outside the rate limit"
             }
         );
+    }
+    // What does the chip say about a sensor that was configured, answered
+    // every readout and still did not deliver its frames?
+    if !gave_up {
+        let mut i2c = TimeoutI2c::new(port.bus());
+        for (k, s) in stats.iter().enumerate() {
+            if array.is_ready(k)
+                && !s.rate_ok()
+                && let Err(fault) = array.log_diagnostics(&mut i2c, k).await
+                && fault.is_timeout()
+            {
+                break;
+            }
+        }
+        array.park(&mut i2c).await;
     }
     note!(
         "loop time min/avg/max = {}/{}/{} us over {} rounds",
@@ -250,6 +284,27 @@ async fn main(_spawner: Spawner) {
         total_errors(&stats),
         recoveries
     );
+    for (k, s) in stats.iter().enumerate() {
+        if !array.is_ready(k) {
+            // Already failed by the "sensors configured" check.
+            continue;
+        }
+        check!(
+            report,
+            s.rate_ok(),
+            "I{}: {} frames, {} expected ({:+.2} %; limit +-{} %){}",
+            k,
+            s.rate.frames(),
+            rate::expected_frames(s.rate.span_us(), bmi160::ODR_HZ),
+            rate::deviation_percent(s.rate_hz(), bmi160::ODR_HZ as f32),
+            RATE_TOLERANCE_PERCENT,
+            if s.rate.frames() == 0 {
+                ": NO FRAMES, see its DIAG line"
+            } else {
+                ""
+            }
+        );
+    }
     if gave_up {
         fail!(
             report,
