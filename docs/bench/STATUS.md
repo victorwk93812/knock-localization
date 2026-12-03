@@ -95,12 +95,39 @@ about 0.2 s longer.
 Paste the whole line when reporting a fault. The full bit-by-bit table is in
 `firmware/README.md`, section "Sensor diagnostics".
 
-**Open from the first bench run:** module 2 answered and passed set-up but gave
-0 frames in t04 and t05; the fault moved with the module when it was swapped to
-another channel. Its `DIAG` line has not been read yet. That t04 run printed
-`RESULT: PASS`, which was a fault in the test: t04 now fails on a frame count
-outside ±2 %. Module 4 runs 2.9 % slow, so it also fails that limit until the
-limit is decided.
+## Modules after the first bench run
+
+- **Module 2 is out of the array.** It answered and passed set-up but gave 0
+  frames in t04 and t05, and the fault moved with the module to another
+  channel. The cause is not known: its `DIAG` line was never read.
+- **The spare, module 9, is in its place.** Its CS and SAO links are not
+  soldered yet; they are wired on the breadboard for now (see
+  [t02](tests/t02_mux_scan.md)). It runs a little slow, inside ±4 %.
+- **There is no spare left.** T8 (mounting comparison) needs one. Buy one or
+  two more modules.
+- **Module 4 stays in use.** It runs 2.9 % slow, which is inside the limit.
+- **The rate limit in t04 and t05 is ±4 %** (it was ±2 %). The measured rates
+  were −2.9 %, −1.9 % and +1.2 %, and they follow the module. The reasons are
+  on the [t04](tests/t04_throughput.md) page. Write each sensor's measured
+  rate into the checklist: the host needs it.
+- That t04 run printed `RESULT: PASS` with a sensor at 0 frames. This was a
+  fault in the test; t04 now fails on any frame count outside the limit.
+
+## Notes on t13 (silent sensors)
+
+- **Not run on hardware yet.** A sensor that answers but gives no frames for
+  more than 1 s is now reset and set up again during the run, at most once
+  per second per sensor. This is the fault module 2 showed, if its cause was
+  a chip reset after set-up.
+- **One such re-initialisation holds the loop for about 42 ms.** The other
+  sensors are read about 46 ms after their previous readout that one time
+  (about 19 of the 170 frames their buffers hold), so the `longest gap` of a
+  run with a re-initialisation is about 46 ms, not 20 ms.
+- **A re-initialisation that worked does not fail t13,** but the report lists
+  it. Without a pulled wire it means the chip reset by itself: look at that
+  module's supply.
+- **It cannot be provoked reliably by hand,** see the
+  [t13](tests/t13_recovery.md) page.
 
 ## First-guess thresholds (all tests)
 

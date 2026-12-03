@@ -64,7 +64,15 @@ Date started: ________  Tested by: ________  Computer (OS): ________
 - [ ] **T4 (t04):** 10 min, FIFO overflows: ______ (must be 0) ·
       loop time max: ______ ms (< 20) · max FIFO level: ______ frames
 - [ ] **T14:** total 3.3 V current with everything running: ______ mA
-- [ ] **T5 (t05), rate:** every sensor within 400 ± 2 %. Range: ______ – ______ /s
+- [ ] **T5 (t05), rate:** every sensor within 400 ± 4 % (384–416 /s), and
+      within ± 4 % in T4 as well. Measured rate per sensor, from the t05 log
+      (the host uses these values later):
+
+  | Sensor | I0 | I1 | I2 | I3 | I4 | I5 | I6 | I7 | I8 |
+  |---|---|---|---|---|---|---|---|---|---|
+  | Module | | | | | | | | | |
+  | Rate (frames/s) | | | | | | | | | |
+  | T4 deviation (%) | | | | | | | | | |
 - [ ] **T6 (t06), breadboard:** noise RMS typical: ______ mg ·
       noisiest sensor: I__ at ______ mg
 
@@ -119,7 +127,8 @@ Date started: ________  Tested by: ________  Computer (OS): ________
 ## M6 — Rehearsal
 
 - [ ] **T13 (t13):** 30 min run; SDA pulled and restored: recovered in ______ s ·
-      power wire pulled and restored: recovered in ______ s · bus recoveries: ______ · no watchdog reset
+      power wire pulled and restored: recovered in ______ s · bus recoveries: ______ · no watchdog reset ·
+      sensors re-initialised after falling silent: ______ (which: ______ · wire pulled then? ______)
 - [ ] **T12 latency** (needs the acquisition firmware and avatar): ______ ms (≤ 100)
 - [ ] **T12 false triggers per 10 min:** idle ______ · typing on the table ______ ·
       table bumps rejected ______ / ______
