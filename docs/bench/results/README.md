@@ -15,6 +15,10 @@ cargo run --release --bin t05_odr_sat | tee ../docs/bench/results/2026-12-04_t05
 
 - Pipe standard output only (no `2>&1`). The build lines, which contain paths
   on your machine, then stay out of the file.
+- Every test page has this `tee` part in its run command already.
+- If the file comes out empty although the log was on the screen, your
+  `probe-rs` writes the log to standard error: add `2>&1` before the `|` and
+  delete the build lines from the top of the file afterwards.
 - Name: `<date>_<test>_<setup>.log`, with the date as year-month-day. The setup
   is one or two words that say what differed: `breadboard`, `soldered`,
   `mounted`, `quick`.

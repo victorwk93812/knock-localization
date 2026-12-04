@@ -27,8 +27,12 @@ Same as t02, plus:
 2. Full run, 10 minutes:
 
    ```sh
-   cargo run --release --bin t04_throughput
+   cargo run --release --bin t04_throughput | tee ../docs/bench/results/2026-12-04_t04_breadboard.log
    ```
+
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 
    Leave the sensors alone. A summary line appears every 60 s.
 3. **T14:** read the meter while it runs and write the value down.

@@ -29,8 +29,12 @@ ignores them.
 2. Terminal 2, from `firmware/`:
 
    ```sh
-   cargo run --release --bin t10_piezo_time
+   cargo run --release --bin t10_piezo_time | tee ../docs/bench/results/2026-12-04_t10_mounted.log
    ```
+
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 3. LED2 on = armed. Knock **on the plate right beside P0**, 3 times. After each
    knock wait for LED2 to come back on (about 0.4 s). Then P1, P2, P3, in that
    order, so you know which knock numbers belong to which disc.
@@ -55,7 +59,7 @@ ignores them.
 # terminal 1, host/ — first
 uv run bench/capture.py --port /dev/ttyACM0 --out ../data/bench
 # terminal 2, firmware/
-cargo run --release --bin t10_piezo_time --features knock-bench/long-window
+cargo run --release --bin t10_piezo_time --features knock-bench/long-window | tee ../docs/bench/results/2026-12-04_t10_ringdown.log
 ```
 
 Knock a few times at different places, including a hard knock. Each capture now

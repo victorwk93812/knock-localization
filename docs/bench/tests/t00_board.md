@@ -14,8 +14,12 @@ soldered, nothing wired. Lay the board flat and still on the table.
 1. Terminal 1, from `firmware/`:
 
    ```sh
-   cargo run --release --bin t00_board
+   cargo run --release --bin t00_board | tee ../docs/bench/results/2026-12-04_t00_board.log
    ```
+
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 2. Watch LED2 (green): it blinks three times at the start.
 3. Read the log (below).
 4. Terminal 2, from `host/`, the serial echo check:

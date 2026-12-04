@@ -62,8 +62,12 @@ against the same reference:
    # terminal 1, host/
    uv run bench/capture.py --port /dev/ttyACM0 --out ../data/bench
    # terminal 2, firmware/
-   cargo run --release --bin t07_capture
+   cargo run --release --bin t07_capture | tee ../docs/bench/results/2026-12-04_t07_check.log
    ```
+
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 
    Knock 20 times, press the blue button. Note the mean peak of I0 and of I8 and
    their ratio I0 / I8.
@@ -104,7 +108,7 @@ The full array as in [t02](t02_mux_scan.md).
    # terminal 1, host/
    uv run bench/capture.py --port /dev/ttyACM0 --out ../data/bench --mode gain --sensor K
    # terminal 2, firmware/
-   cargo run --release --bin t07_capture
+   cargo run --release --bin t07_capture | tee ../docs/bench/results/2026-12-04_t07_gain-IK.log
    ```
 
    Knock **20 times, 2 cm from sensor K, on the side toward the plate center**.

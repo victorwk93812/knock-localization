@@ -71,8 +71,12 @@ on the breadboard:
    one known-good module on channel 0. Run:
 
    ```sh
-   cargo run --release --bin t02_mux_scan
+   cargo run --release --bin t02_mux_scan | tee ../docs/bench/results/2026-12-04_t02_breadboard.log
    ```
+
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 
    Channel 0 must be `ok`, channels 1–7 `FAIL` (nothing there yet). Move the
    module to channel 1, 2 … 7 and re-run each time if you want to prove every
