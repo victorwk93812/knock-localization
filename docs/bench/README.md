@@ -9,6 +9,7 @@ This page gets a new tester from an empty laptop to the first passing test.
 | [materials.md](materials.md) | Checks with the multimeter only; soldering and preparing the modules and piezo discs |
 | [tests/](tests/) | One page per test binary: wiring, steps, expected output, pass criteria, faults |
 | [CHECKLIST.md](CHECKLIST.md) | Tick boxes and blanks for measured values, by milestone |
+| [results/](results/README.md) | Saved logs of the runs, and how to save one |
 | [STATUS.md](STATUS.md) | What has not been proven yet: first-guess thresholds, unverified values, known limits |
 
 > **Nothing here has run on the board yet.** The test binaries compile and their
