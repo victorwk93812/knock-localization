@@ -21,8 +21,11 @@ will pull, and pull them **at the breadboard end**, so nothing tugs on the plate
 2. Full run:
 
    ```sh
-   cargo run --release --bin t13_recovery
+   cargo run --release --bin t13_recovery | tee ../docs/bench/results/2026-12-04_t13_mounted.log
    ```
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 3. Let it run undisturbed for a few minutes. A summary appears regularly.
 4. **Pull one sensor's SDA wire.** Wait about 5 s. Plug it back. Watch the log:
    the sensor is reported as stopped, then as back, with the outage time.

@@ -92,8 +92,11 @@ Do these with the four wires to A0–A3 **not yet plugged in**.
 2. Terminal 2, from `firmware/`:
 
    ```sh
-   cargo run --release --bin t09_piezo_dc
+   cargo run --release --bin t09_piezo_dc | tee ../docs/bench/results/2026-12-04_t09_breadboard.log
    ```
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 3. **Phase 1, 5 s: touch nothing.** Idle level, noise and sample rate are
    measured.
 4. **Phase 2 starts when LED2 turns on** (LED2 on = armed). Tap disc 0, wait for

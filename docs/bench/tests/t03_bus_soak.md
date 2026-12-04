@@ -20,12 +20,15 @@ bundle, not coiled.
 1. Smoke run, about 10 s (20 000 transfers):
 
    ```sh
-   cargo run --release --bin t03_bus_soak --features knock-bench/quick
+   cargo run --release --bin t03_bus_soak --features knock-bench/quick | tee ../docs/bench/results/2026-12-04_t03_quick.log
    ```
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 2. Full run:
 
    ```sh
-   cargo run --release --bin t03_bus_soak
+   cargo run --release --bin t03_bus_soak | tee ../docs/bench/results/2026-12-04_t03_breadboard.log
    ```
 
    **Do not touch the wiring while it runs.** A progress line appears every
@@ -65,7 +68,7 @@ Total errors (must be 0); which fallback was needed, if any.
 **Fallback, 100 kHz:**
 
 ```sh
-cargo run --release --bin t03_bus_soak --features knock-bench/i2c-100k
+cargo run --release --bin t03_bus_soak --features knock-bench/i2c-100k | tee ../docs/bench/results/2026-12-04_t03_breadboard-100k.log
 ```
 
 If only 100 kHz is clean, tell the team: at 100 kHz the bus is too slow to read

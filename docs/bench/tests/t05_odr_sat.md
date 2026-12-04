@@ -19,8 +19,11 @@ Same as [t02](t02_mux_scan.md).
 1. From `firmware/`:
 
    ```sh
-   cargo run --release --bin t05_odr_sat
+   cargo run --release --bin t05_odr_sat | tee ../docs/bench/results/2026-12-04_t05_breadboard.log
    ```
+
+   `tee` shows the log and saves it. Use today's date and a word for your
+   set-up in the file name; see [results](../results/README.md).
 2. **Phase 1, 10 s: don't touch anything.** The firmware counts the samples each
    sensor delivers.
 3. **Phase 2 starts when LED2 turns on.** Knock right next to each module, as
