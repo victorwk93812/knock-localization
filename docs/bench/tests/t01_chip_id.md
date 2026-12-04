@@ -39,7 +39,6 @@ its end, next to AREF and GND).
    cargo run --release --bin t01_chip_id | tee ../docs/bench/results/2026-12-04_t01_modules.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 3. Read the lines for `module 0`. While the firmware waits, LED2 is **steady on**

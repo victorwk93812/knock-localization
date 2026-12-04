@@ -74,7 +74,6 @@ on the breadboard:
    cargo run --release --bin t02_mux_scan | tee ../docs/bench/results/2026-12-04_t02_breadboard.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 

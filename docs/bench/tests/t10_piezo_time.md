@@ -32,7 +32,6 @@ ignores them.
    cargo run --release --bin t10_piezo_time | tee ../docs/bench/results/2026-12-04_t10_mounted.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 3. LED2 on = armed. Knock **on the plate right beside P0**, 3 times. After each

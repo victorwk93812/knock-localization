@@ -22,7 +22,6 @@ Same as [t02](t02_mux_scan.md).
    cargo run --release --bin t05_odr_sat | tee ../docs/bench/results/2026-12-04_t05_breadboard.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 2. **Phase 1, 10 s: don't touch anything.** The firmware counts the samples each

@@ -29,7 +29,6 @@ table reference; the Discovery board must sit on the same table as the plate.
    cargo run --release --bin t06_noise | tee ../docs/bench/results/2026-12-04_t06_breadboard.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 

@@ -95,7 +95,6 @@ Do these with the four wires to A0–A3 **not yet plugged in**.
    cargo run --release --bin t09_piezo_dc | tee ../docs/bench/results/2026-12-04_t09_breadboard.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 3. **Phase 1, 5 s: touch nothing.** Idle level, noise and sample rate are

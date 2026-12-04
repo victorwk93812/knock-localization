@@ -30,7 +30,6 @@ Same as t02, plus:
    cargo run --release --bin t04_throughput | tee ../docs/bench/results/2026-12-04_t04_breadboard.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 

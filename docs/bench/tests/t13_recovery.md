@@ -24,7 +24,6 @@ will pull, and pull them **at the breadboard end**, so nothing tugs on the plate
    cargo run --release --bin t13_recovery | tee ../docs/bench/results/2026-12-04_t13_mounted.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 3. Let it run undisturbed for a few minutes. A summary appears regularly.

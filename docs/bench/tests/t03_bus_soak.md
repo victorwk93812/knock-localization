@@ -23,7 +23,6 @@ bundle, not coiled.
    cargo run --release --bin t03_bus_soak --features knock-bench/quick | tee ../docs/bench/results/2026-12-04_t03_quick.log
    ```
 
-
    `tee` shows the log and saves it. Use today's date and a word for your
    set-up in the file name; see [results](../results/README.md).
 2. Full run:
