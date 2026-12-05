@@ -27,11 +27,17 @@ Same as t02, plus:
 2. Full run, 10 minutes:
 
    ```sh
-   cargo run --release --bin t04_throughput | tee ../docs/bench/results/2026-12-04_t04_breadboard.log
+   cargo run --release --bin t04_throughput   # plain test
+   cargo run --release --bin t04_throughput | tee ../docs/bench/results/$(date +%F_%H%M%S)_t04.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   Options for this test go after the binary name, before any `|`:
+
+   - `--features knock-bench/quick` (short run for a first check)
+   - `--features knock-bench/i2c-100k` (sensor bus at 100 kHz instead of 400 kHz)
+   - Several at once, separated by commas: `--features knock-bench/quick,knock-bench/i2c-100k`
 
    Leave the sensors alone. A summary line appears every 60 s.
 3. **T14:** read the meter while it runs and write the value down.

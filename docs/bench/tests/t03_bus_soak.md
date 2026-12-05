@@ -20,15 +20,23 @@ bundle, not coiled.
 1. Smoke run, about 10 s (20 000 transfers):
 
    ```sh
-   cargo run --release --bin t03_bus_soak --features knock-bench/quick | tee ../docs/bench/results/2026-12-04_t03_quick.log
+   cargo run --release --bin t03_bus_soak --features knock-bench/quick   # plain test
+   cargo run --release --bin t03_bus_soak --features knock-bench/quick | tee ../docs/bench/results/$(date +%F_%H%M%S)_t03_quick.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   Options for this test go after the binary name, before any `|`:
+
+   - `--features knock-bench/quick` (short run for a first check)
+   - `--features knock-bench/i2c-100k` (sensor bus at 100 kHz instead of 400 kHz)
+   - Several at once, separated by commas: `--features knock-bench/quick,knock-bench/i2c-100k`
+
 2. Full run:
 
    ```sh
-   cargo run --release --bin t03_bus_soak | tee ../docs/bench/results/2026-12-04_t03_breadboard.log
+   cargo run --release --bin t03_bus_soak   # plain test
+   cargo run --release --bin t03_bus_soak | tee ../docs/bench/results/$(date +%F_%H%M%S)_t03.log   # same test, log saved
    ```
 
    **Do not touch the wiring while it runs.** A progress line appears every
@@ -68,7 +76,8 @@ Total errors (must be 0); which fallback was needed, if any.
 **Fallback, 100 kHz:**
 
 ```sh
-cargo run --release --bin t03_bus_soak --features knock-bench/i2c-100k | tee ../docs/bench/results/2026-12-04_t03_breadboard-100k.log
+cargo run --release --bin t03_bus_soak --features knock-bench/i2c-100k   # plain test
+cargo run --release --bin t03_bus_soak --features knock-bench/i2c-100k | tee ../docs/bench/results/$(date +%F_%H%M%S)_t03_i2c-100k.log   # same test, log saved
 ```
 
 If only 100 kHz is clean, tell the team: at 100 kHz the bus is too slow to read

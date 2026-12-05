@@ -14,11 +14,14 @@ soldered, nothing wired. Lay the board flat and still on the table.
 1. Terminal 1, from `firmware/`:
 
    ```sh
-   cargo run --release --bin t00_board | tee ../docs/bench/results/2026-12-04_t00_board.log
+   cargo run --release --bin t00_board   # plain test
+   cargo run --release --bin t00_board | tee ../docs/bench/results/$(date +%F_%H%M%S)_t00.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   This test has no build options.
+
 2. Watch LED2 (green): it blinks three times at the start.
 3. Read the log (below).
 4. Terminal 2, from `host/`, the serial echo check:

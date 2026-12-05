@@ -21,11 +21,18 @@ will pull, and pull them **at the breadboard end**, so nothing tugs on the plate
 2. Full run:
 
    ```sh
-   cargo run --release --bin t13_recovery | tee ../docs/bench/results/2026-12-04_t13_mounted.log
+   cargo run --release --bin t13_recovery   # plain test
+   cargo run --release --bin t13_recovery | tee ../docs/bench/results/$(date +%F_%H%M%S)_t13.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   Options for this test go after the binary name, before any `|`:
+
+   - `--features knock-bench/quick` (short run for a first check)
+   - `--features knock-bench/i2c-100k` (sensor bus at 100 kHz instead of 400 kHz)
+   - Several at once, separated by commas: `--features knock-bench/quick,knock-bench/i2c-100k`
+
 3. Let it run undisturbed for a few minutes. A summary appears regularly.
 4. **Pull one sensor's SDA wire.** Wait about 5 s. Plug it back. Watch the log:
    the sensor is reported as stopped, then as back, with the outage time.

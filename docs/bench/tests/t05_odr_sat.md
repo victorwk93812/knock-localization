@@ -21,17 +21,25 @@ Same as [t02](t02_mux_scan.md).
 1. From `firmware/`:
 
    ```sh
-   cargo run --release --bin t05_odr_sat | tee ../docs/bench/results/2026-12-04_t05_breadboard.log
+   cargo run --release --bin t05_odr_sat   # plain test
+   cargo run --release --bin t05_odr_sat | tee ../docs/bench/results/$(date +%F_%H%M%S)_t05.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   Options for this test go after the binary name, before any `|`:
+
+   - `--features knock-bench/quick` (short run for a first check)
+   - `--features knock-bench/verbose` (print each I2C error when it happens)
+   - `--features knock-bench/i2c-100k` (sensor bus at 100 kHz instead of 400 kHz)
+   - Several at once, separated by commas: `--features knock-bench/quick,knock-bench/i2c-100k`
 
    To see every I2C error at the moment it happens, add the `verbose`
    feature (see "Verbose" below):
 
    ```sh
-   cargo run --release --bin t05_odr_sat --features knock-bench/verbose | tee ../docs/bench/results/2026-12-04_t05_breadboard_verbose.log
+   cargo run --release --bin t05_odr_sat --features knock-bench/verbose   # plain test
+   cargo run --release --bin t05_odr_sat --features knock-bench/verbose | tee ../docs/bench/results/$(date +%F_%H%M%S)_t05_verbose.log   # same test, log saved
    ```
 2. **Phase 1, 10 s: don't touch anything.** The firmware counts the samples each
    sensor delivers.

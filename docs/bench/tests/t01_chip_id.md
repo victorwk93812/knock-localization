@@ -36,11 +36,16 @@ its end, next to AREF and GND).
 2. From `firmware/`:
 
    ```sh
-   cargo run --release --bin t01_chip_id | tee ../docs/bench/results/2026-12-04_t01_modules.log
+   cargo run --release --bin t01_chip_id   # plain test
+   cargo run --release --bin t01_chip_id | tee ../docs/bench/results/$(date +%F_%H%M%S)_t01.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   Options for this test go after the binary name, before any `|`:
+
+   - `--features knock-bench/i2c-100k` (sensor bus at 100 kHz instead of 400 kHz)
+
 3. Read the lines for `module 0`. While the firmware waits, LED2 is **steady on**
    if that module passed and **blinks fast** if it failed.
 4. Unplug the module's wires at the module, plug in the next module, press the
