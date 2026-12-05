@@ -9,6 +9,7 @@ This page gets a new tester from an empty laptop to the first passing test.
 | [materials.md](materials.md) | Checks with the multimeter only; soldering and preparing the modules and piezo discs |
 | [tests/](tests/) | One page per test binary: wiring, steps, expected output, pass criteria, faults |
 | [CHECKLIST.md](CHECKLIST.md) | Tick boxes and blanks for measured values, by milestone |
+| [assembly.md](assembly.md) | How the plate, sensors, feet, base and wires go together |
 | [results/](results/README.md) | Saved logs of the runs, and how to save one |
 | [STATUS.md](STATUS.md) | What has not been proven yet: first-guess thresholds, unverified values, known limits |
 
@@ -334,7 +335,7 @@ Add one thing at a time. When a test fails, the fault is in the thing just added
 | 9 | [t06_noise](tests/t06_noise.md) (T6) | same; repeat after mounting |
 | 10 | [materials.md](materials.md) §5: solder the piezo leads; [t09_piezo_dc](tests/t09_piezo_dc.md) (T9) | piezo front end on the breadboard |
 | 11 | [t07_capture](tests/t07_capture.md) as T8 | two modules on an acrylic offcut |
-| 12 | Glue everything to the plate (proposal §3.4), re-run t02 and t06 | |
+| 12 | [assembly.md](assembly.md): glue everything to the plate, build the base and the feet; re-run t02 and t06 | |
 | 13 | [t07_capture](tests/t07_capture.md) as T7 | assembled plate |
 | 14 | [t10_piezo_time](tests/t10_piezo_time.md) (T10, T11) | assembled plate |
 | 15 | [t13_recovery](tests/t13_recovery.md) (T13) | assembled plate |
