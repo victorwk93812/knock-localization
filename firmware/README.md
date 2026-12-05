@@ -124,8 +124,8 @@ for sample in fifo::frames(&buf[..n]) {
 
 | Module | Contents |
 |---|---|
-| `board` | `Board::init()` → `Board { i2c1, i2c2, vcp, led2, button, piezo, probe, iwdg }`; `Irqs`; `wait_for_press`; constants `I2C1_HZ`, `VCP_BAUD`, `SYSCLK_HZ`. Pin map, DMA channels and clock set-up are documented at the top of `board.rs`. |
-| `bus` | `TimeoutI2c::new(bus)`: wraps a bus so a hung transfer returns `BusError::Timeout` (200 ms by default). |
+| `board` | `Board::init()` → `Board { i2c1, i2c2, vcp, led2, button, piezo, probe, iwdg }`; `Irqs`; `wait_for_press`; constants `I2C1_HZ`, `I2C1_TIMEOUT`, `VCP_BAUD`, `SYSCLK_HZ`. Pin map, DMA channels and clock set-up are documented at the top of `board.rs`. |
+| `bus` | `TimeoutI2c::new(bus)`: wraps a bus so a hung transfer returns `BusError::Timeout`, whether its own timer (200 ms by default; I2C2) or the HAL's transfer timeout (I2C1) noticed. `transfer_time(bytes, hz)`. |
 | `recovery` | `recover_pins(scl, sda)`; normally reached through `I2c1Port::recover()`. |
 | `report` | `Report` (`begin`, `check`, `pass`, `fail`, `finish`), macros `check!` `pass!` `fail!` `note!` `row!`, `Verdict`, `idle_blink`, `CsvWriter`. |
 | `scan`, `drivers` | Re-exports of `knock_drivers::scan` and `knock_drivers`. |
@@ -194,6 +194,15 @@ if outcome.is_err() {
     let state = port.recover().await;
 }
 ```
+
+A stuck bus on I2C1 ends a transfer after `board::I2C1_TIMEOUT`: 100 ms at
+400 kHz, 250 ms with `i2c-100k` (the longest transfer, a full FIFO burst, takes
+about 28 ms and 97 ms). The HAL reports it as its own `Error::Timeout`;
+`TimeoutI2c` turns that into `BusError::Timeout`, so `Fault::is_timeout()` is
+true, `drain_round` stops the round (`Round::aborted`) and the test runs
+`port.recover()`. `TimeoutI2c::set_timeout` does not change this limit: a
+blocking transfer cannot be interrupted. `t13_recovery` checks at compile time
+that its watchdog period covers its worst round (`WORST_ROUND`).
 
 `Board::i2c2` (onboard sensors) is a plain `I2c<'static>`.
 
