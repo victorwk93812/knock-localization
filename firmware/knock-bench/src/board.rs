@@ -100,7 +100,38 @@ pub const I2C2_HZ: u32 = 400_000;
 /// Baud rate of the ST-LINK virtual COM port (8N1).
 pub const VCP_BAUD: u32 = 921_600;
 
-/// Timeout of the I2C driver's own transfer guard (see [`crate::bus`]).
+/// Time limit of one transfer on I2C1: the HAL gives up after this long and
+/// the transfer ends as [`crate::bus::BusError::Timeout`]. A stuck bus costs
+/// this much per attempt, so it is kept well below 250 ms where the bus speed
+/// allows.
+///
+/// The HAL takes the deadline once per transfer (one `write_read` shares one
+/// deadline), so the limit has to cover the longest legitimate transfer: a
+/// full FIFO burst of 1020 bytes plus 3 address and register bytes, nominally
+/// 23.0 ms at 400 kHz and 92.1 ms at 100 kHz, and measured about 20 % slower
+/// than nominal at 400 kHz (see [`crate::bus::transfer_time`]).
+///
+/// - 400 kHz: **100 ms**, 4.3 times the nominal burst (about 3.6 times the
+///   expected real one, 28 ms).
+/// - 100 kHz (`i2c-100k`): **250 ms**, 2.7 times the nominal burst (about 2.6
+///   times the expected real one, 97 ms).
+///
+/// Two things rely on these values, each checked at compile time where it is
+/// used: the limit is at least twice the nominal burst (`imu.rs`), and
+/// `t13_recovery`'s watchdog period covers its worst round, which is
+/// computed from this limit.
+#[cfg(not(feature = "i2c-100k"))]
+pub const I2C1_TIMEOUT: Duration = Duration::from_millis(100);
+/// Time limit of one transfer on I2C1 (see the 400 kHz variant of this
+/// constant for the reasoning): 250 ms at 100 kHz.
+#[cfg(feature = "i2c-100k")]
+pub const I2C1_TIMEOUT: Duration = Duration::from_millis(250);
+
+/// Timeout of the HAL's own transfer guard on I2C2. It is above
+/// [`crate::bus::DEFAULT_TIMEOUT`] on purpose: a DMA transfer that waits is
+/// ended by the wrapper's timer first, and this one only ends the HAL's
+/// busy-waits (for a free bus, at the start of a transfer). Both end as
+/// [`crate::bus::BusError::Timeout`].
 pub const I2C_HAL_TIMEOUT: Duration = Duration::from_millis(250);
 
 /// An async I2C master as handed out by this module.
@@ -180,9 +211,11 @@ pub struct I2c1Port {
 /// Consequences:
 /// - Each transfer runs to completion inside one poll, so no other task runs
 ///   during it (a 9-sensor FIFO round takes a few milliseconds).
-/// - [`crate::bus::TimeoutI2c`] cannot interrupt a transfer here. A stuck bus
-///   is bounded by the HAL's own timeout, [`I2C_HAL_TIMEOUT`], and reported
-///   as [`i2c::Error::Timeout`].
+/// - [`crate::bus::TimeoutI2c`]'s timer cannot interrupt a transfer here, so
+///   `TimeoutI2c::set_timeout` has no effect on this bus. A stuck bus is
+///   bounded by the HAL's own timeout, [`I2C1_TIMEOUT`] per transfer, and
+///   reported as [`i2c::Error::Timeout`], which `TimeoutI2c` turns into
+///   [`crate::bus::BusError::Timeout`] like a timeout of its own.
 pub struct BlockingI2c1<'d>(I2c<'d, Blocking, i2c::Master>);
 
 impl embedded_hal::i2c::ErrorType for BlockingI2c1<'_> {
@@ -232,7 +265,7 @@ impl I2c1Port {
         config.frequency = Hertz(I2C1_HZ);
         config.scl_pullup = true;
         config.sda_pullup = true;
-        config.timeout = I2C_HAL_TIMEOUT;
+        config.timeout = I2C1_TIMEOUT;
         BlockingI2c1(I2c::new_blocking(
             self.peri.reborrow(),
             self.scl.reborrow(),

@@ -64,8 +64,26 @@ tests on synthetic data.
   wires. At 16 MHz the values fit (500 ns).
 - **Blocking transfers stay for now.** Whether the clock change alone would have
   been enough is not known; DMA transfers on this bus have not been retried.
-- **Effect on the tests:** nothing else runs during a transfer. A stuck bus still
-  ends as a timeout after 250 ms, so no test can hang on it.
+- **Effect on the tests:** nothing else runs during a transfer. A stuck bus ends
+  as a timeout, so no test can hang on it.
+- **A stuck bus now triggers bus recovery.** Before, the timeout was counted as an
+  ordinary error: the round went on, every sensor cost 250 ms (2.25 s for nine,
+  more than t13's 2 s watchdog) and the bus was never recovered. Now the round
+  stops at the first timeout, the bus is recovered, and t05 and t13 treat that
+  sensor as disconnected. Not yet tried on the board.
+- **Time limit per transfer: 100 ms at 400 kHz, 250 ms at 100 kHz.** The longest
+  transfer (a full sensor buffer) takes about 28 ms and 97 ms. One stuck transfer
+  costs the other sensors one time limit, well inside their 425 ms buffers.
+- **Changed log text:** t00, t01 and t02 print a stuck bus as `I2C error Timeout`
+  (before: `I2c(Timeout)`). In the other tests it shows as `Bus(Timeout)` or
+  `Mux(Timeout)` and in the `timeout` column, followed by a `bus recovery` line.
+- **t04, t06 and t07 stop after 20 bus recoveries** ("run abandoned"). A wire that
+  stays shorted ends these tests after a few seconds instead of slowing them down.
+- **To try it:** during t13, connect one sensor's SDA to GND for a few seconds.
+  Expected: `I<k> stopped answering (Bus(Timeout))` or `(Mux(Timeout))`, then
+  `bus hung; recovery 1: ...`. While the wire is in place the other sensors may
+  be reported down as well; all must come back after it is removed. No
+  `reset by watchdog`.
 - **The onboard sensor bus (I2C2) has the same clock change**, for the same
   reason. It still uses DMA transfers. It passed t00 before the change; t00 has
   not been re-run since.

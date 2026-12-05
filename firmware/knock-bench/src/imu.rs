@@ -73,6 +73,14 @@
 //! unknown: [`ImuArray::drain_round`] stops the round at once and reports it
 //! in [`Round::aborted`]; the caller must drop the bus, run
 //! `I2c1Port::recover` and build a new bus before continuing.
+//!
+//! On I2C1 a stuck bus is noticed by the HAL, after
+//! [`crate::board::I2C1_TIMEOUT`] per transfer; [`TimeoutI2c`] reports that
+//! as [`BusError::Timeout`], so [`classify`] gives [`ErrorClass::Timeout`]
+//! and [`Fault::is_timeout`] is true. Every function here stops at the first
+//! transfer that fails, so one call costs at most one time limit. (Two in
+//! one case: the HAL can take the whole limit to report a NACK whose STOP
+//! never appears on the bus; the next transfer then times out.)
 
 use embassy_stm32::gpio::{Level, Output, Speed};
 use embassy_stm32::wdg::IndependentWatchdog;
@@ -84,8 +92,8 @@ use knock_drivers::fifo;
 use knock_drivers::health::{self, ErrorClass};
 use knock_drivers::tca9548a::{self, Tca9548a};
 
-use crate::board::I2c1Port;
-use crate::bus::{BusError, TimeoutI2c};
+use crate::board::{I2C1_HZ, I2C1_TIMEOUT, I2c1Port};
+use crate::bus::{self, BusError, TimeoutI2c};
 
 /// Number of BMI160 sensors in the array.
 pub const SENSORS: usize = 9;
@@ -98,6 +106,17 @@ pub const MUX: Tca9548a = Tca9548a::new(tca9548a::DEFAULT_ADDRESS);
 
 /// Size of the FIFO read buffer: 170 whole frames, all a 1024-byte FIFO holds.
 pub const DRAIN_BUF_LEN: usize = 170 * fifo::FRAME_LEN;
+
+/// Nominal duration of the longest transfer on I2C1: a full FIFO burst
+/// ([`DRAIN_BUF_LEN`] bytes plus address, register and address again). 23.0 ms
+/// at 400 kHz, 92.1 ms at 100 kHz; the real bus is somewhat slower, see
+/// [`bus::transfer_time`].
+pub const LONGEST_TRANSFER: Duration = bus::transfer_time(DRAIN_BUF_LEN as u32 + 3, I2C1_HZ);
+
+// A FIFO burst must never be cut off by the time limit: keep the limit at
+// least twice the nominal burst. `t13_recovery`'s watchdog arithmetic uses
+// the other side of this: a transfer that works takes at most half the limit.
+const _: () = assert!(I2C1_TIMEOUT.as_micros() >= 2 * LONGEST_TRANSFER.as_micros());
 
 /// The readout period all acquisition tests use.
 pub const ROUND_PERIOD: Duration = Duration::from_millis(20);

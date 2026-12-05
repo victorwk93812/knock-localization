@@ -10,7 +10,8 @@
 //!
 //! - A sensor whose readout fails is logged ("I3 stopped answering"), taken
 //!   out of the round-robin and probed every 500 ms (CHIP_ID through its
-//!   channel, with a short 20 ms timeout). The other sensors keep being read.
+//!   channel; every 2 s after a probe that hung the bus). The other sensors
+//!   keep being read.
 //! - When it answers again it is re-initialised (soft reset + configuration)
 //!   and put back; the outage duration is logged.
 //! - A sensor that still answers but has delivered no frames for more than
@@ -30,15 +31,20 @@
 //!   transfers), so the other sensors are next read about 46 ms after their
 //!   previous readout instead of 20 ms: about 19 frames in a FIFO that holds
 //!   170 (425 ms at 400 Hz). That round shows up in "longest gap". If a
-//!   transfer of the re-initialisation hangs, the HAL gives up after 250 ms
-//!   and the attempt ends there: at most about 300 ms (120 frames), still
-//!   inside the FIFO and far inside the watchdog time.
-//! - A transfer that times out means the bus is stuck: the bus is dropped,
+//!   transfer of the re-initialisation hangs, the HAL gives up after
+//!   `board::I2C1_TIMEOUT` (100 ms; 250 ms at 100 kHz) and the attempt ends
+//!   there: at most about 150 ms (300 ms at 100 kHz), still inside the FIFO
+//!   and far inside the watchdog time.
+//! - A transfer that times out means the bus is stuck: the round stops there
+//!   (one time limit, not one per sensor), the bus is dropped,
 //!   `port.recover()` sends 9 SCL pulses + STOP, a new bus is built and the
-//!   acquisition continues.
-//! - The independent watchdog (IWDG, 2 s) is fed once per round. If the
-//!   firmware ever hangs, the MCU resets, the test starts again and its banner
-//!   is followed by "reset by watchdog", which fails the test.
+//!   acquisition continues. The sensor whose transfer hung is treated like
+//!   one that stopped answering.
+//! - The independent watchdog (IWDG, 2 s) is fed once per round, before a
+//!   re-initialisation and after a bus recovery; `WORST_ROUND` is the
+//!   longest time between two feeds. If the firmware ever hangs, the MCU
+//!   resets, the test starts again and its banner is followed by "reset by
+//!   watchdog", which fails the test.
 //!
 //! Reported: outages and recoveries per sensor, longest outage, re-init
 //! failures, bus recoveries, the longest gap between two successful
@@ -96,15 +102,41 @@ const SUMMARY_EVERY: Duration = if cfg!(feature = "quick") {
 } else {
     Duration::from_secs(60)
 };
-/// Watchdog timeout. Must exceed the longest stretch without a round: a few
-/// 200 ms transfer timeouts in a row plus a bus recovery.
+/// Watchdog timeout. Must exceed [`WORST_ROUND`]; checked below.
 const WATCHDOG_TIMEOUT: Duration = Duration::from_secs(2);
+/// Upper bound of the time between two `watchdog.pet()` calls, with
+/// T = `board::I2C1_TIMEOUT`:
+///
+/// ```text
+///   9 x T/2    a round in which all nine FIFOs are full and none hangs
+///              (a transfer that works takes at most T/2: `imu.rs` checks
+///              that for the nominal burst; expected 28 of 50 ms at 400 kHz
+///              and 97 of 125 ms at 100 kHz)
+/// + 50 ms      probe and re-initialisation of one sensor (about 43 ms), bus
+///              recovery (2.3 ms)
+/// + 2 x T      the re-initialisation's last transfer hangs; twice, for a
+///              NACK that the HAL reports only after the whole time limit
+///              followed by the timeout itself
+/// = 6.5 T + 50 ms = 700 ms at 400 kHz, 1675 ms at 100 kHz
+/// ```
+///
+/// A round that hangs is shorter: it stops at the first timeout (at most
+/// 8 x T/2 + 2 T). The IWDG runs from the LSI oscillator, which may be
+/// several percent fast; 1675 ms leaves 16 % for that.
+const WORST_ROUND: Duration =
+    Duration::from_micros(13 * board::I2C1_TIMEOUT.as_micros() / 2 + 50_000);
+const _: () = assert!(WORST_ROUND.as_micros() * 100 <= WATCHDOG_TIMEOUT.as_micros() * 85);
 /// How often a sensor that is down is probed.
 const PROBE_INTERVAL: Duration = Duration::from_millis(500);
 /// Probe interval after a probe that hung the bus.
 const PROBE_BACKOFF: Duration = Duration::from_secs(2);
 /// Transfer timeout while probing a sensor that is down, so a dead branch
 /// costs the healthy sensors as little time as possible.
+///
+/// Only effective on a bus whose transfers wait (DMA). With I2C1's blocking
+/// transfers the wrapper's timer cannot fire and a probe that hangs costs
+/// `board::I2C1_TIMEOUT` like any other transfer; [`PROBE_BACKOFF`] is what
+/// keeps a dead branch cheap then.
 const PROBE_TIMEOUT: Duration = Duration::from_millis(20);
 
 /// What is tracked per sensor.
@@ -285,6 +317,9 @@ async fn main(_spawner: Spawner) {
                                 Err(fault) => {
                                     reinit_failures += 1;
                                     hung = fault.is_timeout();
+                                    if hung {
+                                        sensors[k].next_probe = now + PROBE_BACKOFF;
+                                    }
                                     defmt::warn!(
                                         "t = {=u64} s: I{=usize} answers but re-initialisation failed: {}",
                                         elapsed.as_secs(),
@@ -341,8 +376,8 @@ async fn main(_spawner: Spawner) {
                                 attempt
                             );
                             // The attempt takes about 42 ms, or up to about
-                            // 300 ms if a transfer hangs; start it with a
-                            // full watchdog period.
+                            // 42 ms + 2 x `I2C1_TIMEOUT` if a transfer hangs;
+                            // start it with a full watchdog period.
                             watchdog.pet();
                             match array.init_sensor(&mut i2c, k).await {
                                 Ok(()) => {
