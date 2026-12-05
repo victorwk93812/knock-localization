@@ -32,7 +32,9 @@ cargo build --release --bins --features knock-bench/i2c-100k
 
 Other `knock-bench` features: `quick` shortens the long tests to about 10 s for
 a first smoke run; `long-window` switches `t10_piezo_time` to the 500 ms
-ring-down capture (T11).
+ring-down capture (T11); `verbose` makes `t05_odr_sat` print each I2C error
+when it happens (time, sensor, phase, kind; at most 10 lines per second, the
+rest summed up in one line).
 
 Flashing uses the runner in `.cargo/config.toml`
 (`cargo run --release --bin t00_board` → `probe-rs run --chip STM32L475VG`).
@@ -48,7 +50,7 @@ file).
 | `t02_mux_scan` | T2 | TCA9548A + I0..I7 + I8 | mux at 0x70, per-channel readback / scan / CHIP_ID, 0x68 absent with all channels off, I8 at 0x69 |
 | `t03_bus_soak` | T3 | full array | 1 000 000 transfers round-robin (mux select, CHIP_ID, 6 data bytes); per-sensor NACK / timeout / wrong-ID / other counters; pass = 0 errors. Also with `--features knock-bench/i2c-100k` |
 | `t04_throughput` | T4 (load for T14) | full array; logic analyzer on Arduino D2 (PD14) optional | drain all FIFOs every 20 ms for 10 min: loop time min/avg/max, max FIFO level, overflows, I2C errors; frames per sensor within ±4 % of 400 Hz × time (0 frames fails), `DIAG` line for each sensor outside |
-| `t05_odr_sat` | T5 | full array on the plate | 10 s still: frames/s per sensor within 400 ± 4 % (`DIAG` line for each sensor outside); then knock hard until the user button: peak \|a\| per sensor in g, any axis ≥ 15.5 g flagged |
+| `t05_odr_sat` | T5 | full array on the plate | 10 s still: frames/s per sensor within 400 ± 4 % (`DIAG` line for each sensor outside); then knock hard until the user button: peak \|a\| per sensor in g (`--` = no data in that knock's window), any axis ≥ 15.5 g flagged; a sensor that gives no frames for 1 s is re-initialised as in `t13`, and fails the test if it is still silent or not answering at the end; I2C errors per sensor at the end (reported, not a failure). With `--features knock-bench/verbose`: one line per I2C error as it happens |
 | `t06_noise` | T6 | full array on the plate + onboard LSM6DSL | 60 s still: samples, mean / RMS per sensor and axis in mg; suggested trigger threshold = 5 × the median dynamic RMS, with the noisiest sensor's figure for comparison; sensors > 3× median flagged; CSV summary |
 | `t07_capture` | T7, T8 | full array, or any subset (no mux: 0x68 and 0x69 on the trunk) | knock capture at 300 mg: −4…+15 samples per sensor as CSV (header repeated before every knock), peak A_i per sensor (`nan` = absent); user button ends the run. Absent sensors are skipped; a sensor that answers but is not usable, or is configured and delivers no frames, fails |
 | `t13_recovery` | T13 | full array | 30 min acquisition while sensors are unplugged / replugged: outage log, re-init, bus recovery, IWDG watchdog; frames per sensor, a sensor that answers but gives no frames for 1 s is re-initialised, and fails the test if it is still silent at the end |

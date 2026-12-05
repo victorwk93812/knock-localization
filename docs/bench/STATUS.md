@@ -132,6 +132,22 @@ Paste the whole line when reporting a fault. The full bit-by-bit table is in
 - **It cannot be provoked reliably by hand,** see the
   [t13](tests/t13_recovery.md) page.
 
+## Notes on t05 (I2C errors, silent sensors)
+
+- **Not run on hardware yet in this form.** After the breadboard run of
+  2026-12-04 (I5 printed `0.00` from knock 18 on, 57 I2C errors, `PASS`), t05
+  now lists I2C errors per sensor, prints `--` for a sensor with no data in a
+  knock's window, and resets and sets up again a sensor that gives no data
+  for more than 1 s in phase 2, as t13 does. A sensor still silent or not
+  answering at the end fails the test; I2C errors alone do not.
+- **`--features knock-bench/verbose`** prints each I2C error when it happens,
+  at most 10 lines per second. Whether 10 lines per second leave the 20 ms
+  readout undisturbed has not been measured.
+- **The 100 ms pause after a re-initialisation is a guess.** That sensor is
+  left out of the knock detection for that time, so its start-up samples do
+  not count as a knock. If a `knock` line appears right after `back in
+  service` with nobody knocking, the pause is too short.
+
 ## First-guess thresholds (all tests)
 
 | Test | Value | Set it from |

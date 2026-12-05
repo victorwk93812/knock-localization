@@ -60,8 +60,11 @@
 //! example if it resets on a supply dip: it then answers every transfer with
 //! FIFO_LENGTH = 0). Tests that count frames must therefore check the count
 //! at the end; [`ImuArray::log_diagnostics`] prints the same `DIAG` line for a
-//! sensor that fell silent. `t13_recovery` goes further and calls
-//! [`ImuArray::init_sensor`] again for such a sensor during the run.
+//! sensor that fell silent. `t13_recovery` and `t05_odr_sat` go further and
+//! call [`ImuArray::init_sensor`] again for such a sensor during the run;
+//! [`Silence`] is the bookkeeping they share for that (when frames last
+//! arrived, the open silent episode, the back-off between attempts and the
+//! counters for the report).
 //!
 //! # Errors and recovery
 //!
@@ -110,6 +113,206 @@ pub const ROUND_PERIOD: Duration = Duration::from_millis(20);
 /// the host uses each sensor's measured rate), so the limit only has to flag
 /// a broken module.
 pub const RATE_TOLERANCE_PERCENT: f32 = 4.0;
+
+/// A sensor that has delivered no frames for longer than this is silent (50
+/// readout rounds; a working sensor delivers 8 frames per round). `t13` and
+/// `t05` re-initialise it during the run; if it is still silent at the end
+/// of the run it fails the test.
+pub const SILENT_LIMIT: Duration = Duration::from_secs(1);
+
+/// A silent sensor is re-initialised at most once per this period, so one
+/// that will not come back costs the others about 42 ms of loop time per
+/// second and no more.
+pub const REINIT_BACKOFF: Duration = Duration::from_secs(1);
+
+/// Bookkeeping for one sensor that may fall silent: when it last delivered
+/// frames, the silent episode that is open, when the next re-initialisation
+/// is due, and the counters for the report.
+///
+/// It holds no bus logic. The test's loop decides which sensors are
+/// candidates and does the transfers; the order of calls is:
+///
+/// ```text
+/// frames(at)                      every readout that returned frames
+/// resumed()                       after each round: did data come back by itself?
+/// due(now, started)               is a re-initialisation due?
+///   schedule(now, started)        yes: arm the back-off; true = new episode
+///   attempt(now)                  count the attempt that is about to start
+///   reinitialised(back)           `init_sensor` worked
+/// end(now)                        the episode ends for another reason
+/// silent_for(end, started)        at the end of the run: still silent?
+/// ```
+///
+/// All `*_us` arguments are MCU time in microseconds; `started_us` is the
+/// start of the run and stands in for "last frames" for a sensor that has not
+/// delivered any yet.
+#[derive(Debug, Clone, Copy)]
+pub struct Silence {
+    /// When frames were last received (or the FIFO was last seen to fill by
+    /// a re-initialisation).
+    last_frames_us: Option<u64>,
+    /// `Some` while a silent episode is open: when the silence began (the
+    /// value `last_frames_us` had when the episode was opened, or the start
+    /// of the run).
+    since_us: Option<u64>,
+    /// Earliest time of the next re-initialisation while the sensor is silent.
+    next_reinit: Instant,
+    /// Re-initialisation attempts in the episode that is open (or, when none
+    /// is open, in the last one).
+    episode_attempts: u32,
+    /// Silent episodes over the whole run.
+    episodes: u32,
+    /// Re-initialisations attempted over the whole run.
+    attempts: u32,
+    /// Those that put the sensor back in service.
+    reinits: u32,
+    /// Longest finished silent episode.
+    longest_us: u64,
+}
+
+impl Silence {
+    /// A sensor with no history.
+    pub const fn new() -> Self {
+        Self {
+            last_frames_us: None,
+            since_us: None,
+            next_reinit: Instant::MIN,
+            episode_attempts: 0,
+            episodes: 0,
+            attempts: 0,
+            reinits: 0,
+            longest_us: 0,
+        }
+    }
+
+    /// The sensor delivered frames at `at_us`. An answer with an empty FIFO
+    /// is not data: do not call this for it.
+    pub const fn frames(&mut self, at_us: u64) {
+        self.last_frames_us = Some(at_us);
+    }
+
+    /// True while a silent episode is open.
+    pub const fn is_open(&self) -> bool {
+        self.since_us.is_some()
+    }
+
+    /// If an episode is open and frames have arrived since it began (without
+    /// a re-initialisation), close it and return how long the sensor was
+    /// silent, in microseconds.
+    pub fn resumed(&mut self) -> Option<u64> {
+        match (self.since_us, self.last_frames_us) {
+            (Some(since_us), Some(last_us)) if last_us > since_us => self.end(last_us),
+            _ => None,
+        }
+    }
+
+    /// Close the open episode at `now_us`, if there is one, and return how
+    /// long the sensor was silent, in microseconds.
+    pub fn end(&mut self, now_us: u64) -> Option<u64> {
+        let since = self.since_us.take()?;
+        let silent_us = now_us.saturating_sub(since);
+        self.longest_us = self.longest_us.max(silent_us);
+        Some(silent_us)
+    }
+
+    /// True if the sensor has delivered no frames for longer than
+    /// [`SILENT_LIMIT`] and the back-off since the last attempt is over.
+    pub fn due(&self, now: Instant, started_us: u64) -> bool {
+        let quiet_us = now
+            .as_micros()
+            .saturating_sub(self.last_frames_us.unwrap_or(started_us));
+        quiet_us > SILENT_LIMIT.as_micros() && now >= self.next_reinit
+    }
+
+    /// Arm the back-off ([`REINIT_BACKOFF`] from `now`) and open an episode
+    /// if none is open. Returns true if this opened a new episode: the
+    /// moment to log the sensor's registers, once per episode.
+    pub fn schedule(&mut self, now: Instant, started_us: u64) -> bool {
+        self.next_reinit = now + REINIT_BACKOFF;
+        if self.since_us.is_some() {
+            return false;
+        }
+        self.since_us = Some(self.last_frames_us.unwrap_or(started_us));
+        self.episodes += 1;
+        self.episode_attempts = 0;
+        true
+    }
+
+    /// Do not try again before `at` (for a longer wait than
+    /// [`REINIT_BACKOFF`], for example after an attempt that hung the bus).
+    pub const fn retry_at(&mut self, at: Instant) {
+        self.next_reinit = at;
+    }
+
+    /// Count a re-initialisation attempt that starts at `now_us`. Returns
+    /// how long the sensor has been silent so far, in microseconds, and the
+    /// number of this attempt within the episode (from 1).
+    pub fn attempt(&mut self, now_us: u64) -> (u64, u32) {
+        self.episode_attempts += 1;
+        self.attempts += 1;
+        let since_us = self.since_us.unwrap_or(now_us);
+        (now_us.saturating_sub(since_us), self.episode_attempts)
+    }
+
+    /// The re-initialisation worked and the sensor is back in service at
+    /// `back_us` (`init_sensor` has just seen its FIFO fill). Closes the
+    /// episode and returns how long the sensor was silent, in microseconds.
+    pub fn reinitialised(&mut self, back_us: u64) -> u64 {
+        let silent_us = self.end(back_us).unwrap_or(0);
+        self.last_frames_us = Some(back_us);
+        self.reinits += 1;
+        silent_us
+    }
+
+    /// How long the sensor has been delivering no frames at `end_us`, if
+    /// that is longer than [`SILENT_LIMIT`].
+    pub fn silent_for(&self, end_us: u64, started_us: u64) -> Option<u64> {
+        let since = end_us.saturating_sub(self.last_frames_us.unwrap_or(started_us));
+        (since > SILENT_LIMIT.as_micros()).then_some(since)
+    }
+
+    /// Re-initialisation attempts in the episode that is open (or in the
+    /// last one, when none is open).
+    pub const fn episode_attempts(&self) -> u32 {
+        self.episode_attempts
+    }
+
+    /// Silent episodes over the whole run.
+    pub const fn episodes(&self) -> u32 {
+        self.episodes
+    }
+
+    /// Re-initialisations attempted over the whole run.
+    pub const fn attempts(&self) -> u32 {
+        self.attempts
+    }
+
+    /// Re-initialisations that put the sensor back in service.
+    pub const fn reinits(&self) -> u32 {
+        self.reinits
+    }
+
+    /// Longest finished silent episode in microseconds.
+    pub const fn longest_us(&self) -> u64 {
+        self.longest_us
+    }
+}
+
+impl Default for Silence {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A duration in microseconds, printed as seconds with two decimals (`1.02`).
+pub struct Secs(pub u64);
+
+impl core::fmt::Display for Secs {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        let centis = self.0 / 10_000;
+        write!(f, "{}.{:02}", centis / 100, centis % 100)
+    }
+}
 
 /// Driver handle for sensor `k` (0x69 for I8, 0x68 for the others).
 pub const fn sensor(k: usize) -> Bmi160 {

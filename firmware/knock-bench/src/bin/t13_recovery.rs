@@ -80,7 +80,7 @@ use embassy_time::{Duration, Instant, Ticker, Timer};
 use knock_bench::board::{self, Board};
 use knock_bench::bus::{self, TimeoutI2c};
 use knock_bench::drivers::health::{ErrorCounters, GapTracker, OutageTracker};
-use knock_bench::imu::{self, Fault, ROUND_PERIOD, SENSORS};
+use knock_bench::imu::{self, Fault, REINIT_BACKOFF, ROUND_PERIOD, SENSORS, Secs, Silence};
 use knock_bench::report::{self, Report};
 use knock_bench::{check, fail, note, row};
 
@@ -107,16 +107,6 @@ const PROBE_BACKOFF: Duration = Duration::from_secs(2);
 /// costs the healthy sensors as little time as possible.
 const PROBE_TIMEOUT: Duration = Duration::from_millis(20);
 
-/// A sensor that answers but has delivered no frames for longer than this is
-/// silent (50 readout rounds; a working sensor delivers 8 frames per round).
-/// During the run it is re-initialised; at the end of the run it fails the
-/// test.
-const SILENT_LIMIT: Duration = Duration::from_secs(1);
-/// A silent sensor is re-initialised at most once per this period, so one
-/// that will not come back costs the others about 42 ms of loop time per
-/// second and no more.
-const REINIT_BACKOFF: Duration = Duration::from_secs(1);
-
 /// What is tracked per sensor.
 #[derive(Clone, Copy)]
 struct SensorState {
@@ -126,26 +116,9 @@ struct SensorState {
     next_probe: Instant,
     /// Frames received over the whole run.
     frames: u64,
-    /// When frames were last received (or the FIFO was last seen to fill by
-    /// a re-initialisation), in microseconds of MCU time.
-    last_frames_us: Option<u64>,
-    /// `Some` while a silent episode is open: when the silence began (the
-    /// value `last_frames_us` had when the episode was opened, or the start
-    /// of the run), in microseconds of MCU time.
-    silent_since_us: Option<u64>,
-    /// Earliest time of the next re-initialisation of this sensor while it
-    /// is silent.
-    next_reinit: Instant,
-    /// Re-initialisation attempts in the silent episode that is open.
-    episode_attempts: u32,
-    /// Silent episodes over the whole run.
-    silent_episodes: u32,
-    /// Re-initialisations of the silent sensor that were attempted.
-    reinit_attempts: u32,
-    /// Those that put it back in service.
-    reinits: u32,
-    /// Longest finished silent episode in microseconds.
-    longest_silent_us: u64,
+    /// Silent episodes ("answers but delivers no frames": `imu::SILENT_LIMIT`,
+    /// `imu::REINIT_BACKOFF`) and the re-initialisations that answer them.
+    silence: Silence,
 }
 
 impl SensorState {
@@ -156,34 +129,8 @@ impl SensorState {
             gap: GapTracker::new(),
             next_probe: Instant::MIN,
             frames: 0,
-            last_frames_us: None,
-            silent_since_us: None,
-            next_reinit: Instant::MIN,
-            episode_attempts: 0,
-            silent_episodes: 0,
-            reinit_attempts: 0,
-            reinits: 0,
-            longest_silent_us: 0,
+            silence: Silence::new(),
         }
-    }
-
-    /// Close the open silent episode at `now_us`, if there is one, and
-    /// return how long the sensor was silent, in microseconds.
-    fn end_silence(&mut self, now_us: u64) -> Option<u64> {
-        let since = self.silent_since_us.take()?;
-        let silent_us = now_us.saturating_sub(since);
-        self.longest_silent_us = self.longest_silent_us.max(silent_us);
-        Some(silent_us)
-    }
-}
-
-/// A duration in microseconds, printed as seconds with two decimals (`1.02`).
-struct Secs(u64);
-
-impl core::fmt::Display for Secs {
-    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
-        let centis = self.0 / 10_000;
-        write!(f, "{}.{:02}", centis / 100, centis % 100)
     }
 }
 
@@ -267,7 +214,7 @@ async fn main(_spawner: Spawner) {
                             if n != 0 {
                                 let at_us = drain.at.as_micros();
                                 sensors[k].frames += n;
-                                sensors[k].last_frames_us = Some(at_us);
+                                sensors[k].silence.frames(at_us);
                                 sensors[k].gap.data(at_us);
                             }
                         }
@@ -281,10 +228,7 @@ async fn main(_spawner: Spawner) {
                 // A silent sensor that delivers frames again without having
                 // been re-initialised: the episode is over.
                 for (k, s) in sensors.iter_mut().enumerate() {
-                    if let (Some(since_us), Some(last_us)) = (s.silent_since_us, s.last_frames_us)
-                        && last_us > since_us
-                        && let Some(silent_us) = s.end_silence(last_us)
-                    {
+                    if let Some(silent_us) = s.silence.resumed() {
                         note!(
                             "t = {} s: I{}: delivers frames again after {} s, without a re-initialisation",
                             elapsed.as_secs(),
@@ -298,7 +242,7 @@ async fn main(_spawner: Spawner) {
                     array.set_ready(k, false);
                     sensors[k].gap.reset();
                     // No longer "answers but silent": from here on an outage.
-                    sensors[k].end_silence(now.as_micros());
+                    sensors[k].silence.end(now.as_micros());
                     sensors[k].next_probe = now + PROBE_INTERVAL;
                     if sensors[k].outage.fail(now.as_micros()) {
                         defmt::warn!(
@@ -330,7 +274,7 @@ async fn main(_spawner: Spawner) {
                                     let back = Instant::now().as_micros();
                                     let outage_us = sensors[k].outage.recover(back).unwrap_or(0);
                                     // `init_sensor` has just seen the FIFO fill.
-                                    sensors[k].last_frames_us = Some(back);
+                                    sensors[k].silence.frames(back);
                                     note!(
                                         "t = {} s: I{} answers again and is re-initialised; outage lasted {} ms",
                                         elapsed.as_secs(),
@@ -369,22 +313,15 @@ async fn main(_spawner: Spawner) {
                         .map(|i| (reinit_cursor + i) % SENSORS)
                         .find(|&k| {
                             let s = &sensors[k];
-                            let quiet_us =
-                                now_us.saturating_sub(s.last_frames_us.unwrap_or(started_us));
                             // Being read, or waiting for another attempt.
-                            (array.is_ready(k) || s.silent_since_us.is_some())
+                            (array.is_ready(k) || s.silence.is_open())
                                 && !s.outage.is_down()
-                                && quiet_us > SILENT_LIMIT.as_micros()
-                                && now >= s.next_reinit
+                                && s.silence.due(now, started_us)
                         });
                     if let Some(k) = due {
                         reinit_cursor = (k + 1) % SENSORS;
                         let s = &mut sensors[k];
-                        s.next_reinit = now + REINIT_BACKOFF;
-                        if s.silent_since_us.is_none() {
-                            s.silent_since_us = Some(s.last_frames_us.unwrap_or(started_us));
-                            s.silent_episodes += 1;
-                            s.episode_attempts = 0;
+                        if s.silence.schedule(now, started_us) {
                             // The silence is not a gap in a healthy sensor's data.
                             s.gap.reset();
                             // Once per episode: what the chip says before it
@@ -394,16 +331,14 @@ async fn main(_spawner: Spawner) {
                             }
                         }
                         if !hung {
-                            s.episode_attempts += 1;
-                            s.reinit_attempts += 1;
-                            let since_us = s.silent_since_us.unwrap_or(now_us);
+                            let (silent_us, attempt) = s.silence.attempt(now_us);
                             note!(
                                 "t = {} s: I{} ({}): silent {} s, re-initialising (attempt {})",
                                 elapsed.as_secs(),
                                 k,
                                 imu::place(&array, k),
-                                Secs(now_us.saturating_sub(since_us)),
-                                s.episode_attempts
+                                Secs(silent_us),
+                                attempt
                             );
                             // The attempt takes about 42 ms, or up to about
                             // 300 ms if a transfer hangs; start it with a
@@ -412,10 +347,8 @@ async fn main(_spawner: Spawner) {
                             match array.init_sensor(&mut i2c, k).await {
                                 Ok(()) => {
                                     let back = Instant::now().as_micros();
-                                    let silent_us = s.end_silence(back).unwrap_or(0);
                                     // `init_sensor` has just seen the FIFO fill.
-                                    s.last_frames_us = Some(back);
-                                    s.reinits += 1;
+                                    let silent_us = s.silence.reinitialised(back);
                                     note!(
                                         "t = {} s: I{}: back in service after {} s",
                                         elapsed.as_secs(),
@@ -442,7 +375,7 @@ async fn main(_spawner: Spawner) {
                                 Err(fault) => {
                                     hung = fault.is_timeout();
                                     s.errors.record(fault.class());
-                                    s.end_silence(now_us);
+                                    s.silence.end(now_us);
                                     s.next_probe = now + PROBE_INTERVAL;
                                     if s.outage.fail(now_us) {
                                         defmt::warn!(
@@ -462,10 +395,7 @@ async fn main(_spawner: Spawner) {
                     next_summary += SUMMARY_EVERY;
                     led2.toggle();
                     let down = sensors.iter().filter(|s| s.outage.is_down()).count();
-                    let silent = sensors
-                        .iter()
-                        .filter(|s| s.silent_since_us.is_some())
-                        .count();
+                    let silent = sensors.iter().filter(|s| s.silence.is_open()).count();
                     note!(
                         "t = {} s: {} sensors down, {} outages, {} recovered, {} bus recoveries; {} silent, {} re-initialised after falling silent",
                         elapsed.as_secs(),
@@ -474,7 +404,7 @@ async fn main(_spawner: Spawner) {
                         sensors.iter().map(|s| s.outage.recoveries()).sum::<u32>(),
                         bus_recoveries,
                         silent,
-                        sensors.iter().map(|s| s.reinits).sum::<u32>()
+                        sensors.iter().map(|s| s.silence.reinits()).sum::<u32>()
                     );
                 }
                 if hung {
@@ -509,11 +439,10 @@ async fn main(_spawner: Spawner) {
         if s.outage.is_down() {
             return None;
         }
-        let since = end_us.saturating_sub(s.last_frames_us.unwrap_or(started_us));
-        (since > SILENT_LIMIT.as_micros()).then_some(since)
+        s.silence.silent_for(end_us, started_us)
     };
     // Longest silent time of a sensor, the silence still open included.
-    let longest_silent_us = |s: &SensorState| s.longest_silent_us.max(silent_us(s).unwrap_or(0));
+    let longest_silent_us = |s: &SensorState| s.silence.longest_us().max(silent_us(s).unwrap_or(0));
     row!(
         "sensor | outages | recovered | longest outage ms | longest gap ms | read errors |   frames | re-inits | longest silent ms | state"
     );
@@ -527,7 +456,7 @@ async fn main(_spawner: Spawner) {
             s.gap.longest_us() / 1000,
             s.errors.errors(),
             s.frames,
-            s.reinits,
+            s.silence.reinits(),
             longest_silent_us(s) / 1000,
             match (s.outage.open_outage_us(end_us), silent_us(s)) {
                 (Some(_), _) => "DOWN",
@@ -586,19 +515,19 @@ async fn main(_spawner: Spawner) {
     // Sensors that answered but fell silent. Printed even when every
     // re-initialisation worked, because that alone does not fail the test.
     for (k, s) in sensors.iter().enumerate() {
-        if s.silent_episodes != 0 {
+        if s.silence.episodes() != 0 {
             note!(
                 "I{} ({}): fell silent {} times; {} re-initialisation attempts, {} put it back in service; longest silent time {} ms",
                 k,
                 imu::place(&array, k),
-                s.silent_episodes,
-                s.reinit_attempts,
-                s.reinits,
+                s.silence.episodes(),
+                s.silence.attempts(),
+                s.silence.reinits(),
                 longest_silent_us(s) / 1000
             );
         }
     }
-    if sensors.iter().any(|s| s.silent_episodes != 0) {
+    if sensors.iter().any(|s| s.silence.episodes() != 0) {
         note!(
             "a sensor that answers but stops delivering frames has usually reset itself: if no wire was pulled, check that module's supply (3V3 and GND wires, sockets)"
         );
@@ -625,7 +554,7 @@ async fn main(_spawner: Spawner) {
                 k,
                 since_us / 1000,
                 s.frames,
-                s.episode_attempts
+                s.silence.episode_attempts()
             );
         }
     }

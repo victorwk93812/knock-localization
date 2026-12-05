@@ -17,6 +17,8 @@ i2c-100k = []
 quick = []
 # t10_piezo_time: capture about 500 ms per knock (decimated) to measure ring-down.
 long-window = []
+# t05_odr_sat: print each I2C error when it happens (at most 10 lines per second).
+verbose = []
 
 [dependencies]
 knock-drivers = { workspace = true, features = ["defmt"] }
