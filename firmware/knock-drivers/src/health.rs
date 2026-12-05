@@ -22,8 +22,11 @@ pub enum ErrorClass {
 
 /// Map an `embedded-hal` error kind to an [`ErrorClass`].
 ///
-/// Only [`ErrorKind::NoAcknowledge`] is recognisable this way; a timeout is
-/// detected by the bus wrapper and never reaches this function.
+/// Only [`ErrorKind::NoAcknowledge`] is recognisable this way. A timeout is
+/// not: `embedded-hal` has no kind for it, and a HAL that reports its own
+/// transfer timeout describes it as [`ErrorKind::Other`]. The bus wrapper
+/// must therefore recognise a timeout from the concrete error and classify
+/// it as [`ErrorClass::Timeout`] itself, before this function is asked.
 pub const fn classify_kind(kind: ErrorKind) -> ErrorClass {
     match kind {
         ErrorKind::NoAcknowledge(_) => ErrorClass::Nack,
@@ -245,6 +248,24 @@ mod tests {
         assert_eq!(classify_kind(ErrorKind::Bus), ErrorClass::Other);
         assert_eq!(classify_kind(ErrorKind::ArbitrationLoss), ErrorClass::Other);
         assert_eq!(classify_kind(ErrorKind::Other), ErrorClass::Other);
+    }
+
+    /// The kind alone can never say "timeout": whatever kind a HAL uses for
+    /// its own transfer timeout, it comes out as something else here. The
+    /// bus wrapper has to map it before asking (`knock_bench::bus`).
+    #[test]
+    fn classify_kind_never_yields_timeout() {
+        for kind in [
+            ErrorKind::Bus,
+            ErrorKind::ArbitrationLoss,
+            ErrorKind::NoAcknowledge(NoAcknowledgeSource::Address),
+            ErrorKind::NoAcknowledge(NoAcknowledgeSource::Data),
+            ErrorKind::NoAcknowledge(NoAcknowledgeSource::Unknown),
+            ErrorKind::Overrun,
+            ErrorKind::Other,
+        ] {
+            assert_ne!(classify_kind(kind), ErrorClass::Timeout);
+        }
     }
 
     #[test]

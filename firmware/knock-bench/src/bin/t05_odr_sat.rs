@@ -40,7 +40,8 @@
 //!   readout fails with a NACK or bus error stays in the readout for that
 //!   first second (a contact that only bounces comes back by itself), then
 //!   it is handled as above.
-//! - A readout that times out (stuck bus) costs 250 ms and the bus recovery,
+//! - A readout that times out (stuck bus) ends the round there and costs
+//!   `board::I2C1_TIMEOUT` (100 ms; 250 ms at 100 kHz) and the bus recovery,
 //!   during which the sensors after it are not read. That sensor is
 //!   therefore taken out of the readout at once and probed every 2 s, so it
 //!   cannot starve the others into looking silent.
@@ -622,8 +623,8 @@ async fn main(_spawner: Spawner) {
                                     Secs(silent_us),
                                     attempt
                                 );
-                                // About 42 ms, or up to about 300 ms if a
-                                // transfer hangs.
+                                // About 42 ms, or up to about 42 ms + 2 x
+                                // `I2C1_TIMEOUT` if a transfer hangs.
                                 match array.init_sensor(&mut i2c, k).await {
                                     Ok(()) => {
                                         let back = Instant::now();
