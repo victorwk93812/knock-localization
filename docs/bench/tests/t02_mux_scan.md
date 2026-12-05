@@ -71,11 +71,15 @@ on the breadboard:
    one known-good module on channel 0. Run:
 
    ```sh
-   cargo run --release --bin t02_mux_scan | tee ../docs/bench/results/2026-12-04_t02_breadboard.log
+   cargo run --release --bin t02_mux_scan   # plain test
+   cargo run --release --bin t02_mux_scan | tee ../docs/bench/results/$(date +%F_%H%M%S)_t02.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   Options for this test go after the binary name, before any `|`:
+
+   - `--features knock-bench/i2c-100k` (sensor bus at 100 kHz instead of 400 kHz)
 
    Channel 0 must be `ok`, channels 1–7 `FAIL` (nothing there yet). Move the
    module to channel 1, 2 … 7 and re-run each time if you want to prove every

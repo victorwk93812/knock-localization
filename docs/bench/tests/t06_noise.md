@@ -26,13 +26,18 @@ table reference; the Discovery board must sit on the same table as the plate.
 2. Terminal 2, from `firmware/`:
 
    ```sh
-   cargo run --release --bin t06_noise | tee ../docs/bench/results/2026-12-04_t06_breadboard.log
+   cargo run --release --bin t06_noise   # plain test
+   cargo run --release --bin t06_noise | tee ../docs/bench/results/$(date +%F_%H%M%S)_t06.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   Options for this test go after the binary name, before any `|`:
 
-   (`--features knock-bench/quick` gives a 10 s run for a smoke test.)
+   - `--features knock-bench/quick` (short run for a first check)
+   - `--features knock-bench/i2c-100k` (sensor bus at 100 kHz instead of 400 kHz)
+   - Several at once, separated by commas: `--features knock-bench/quick,knock-bench/i2c-100k`
+
 3. **Hands off the table for 60 s.**
 4. When `RESULT` appears, the script prints its table and the file name. Stop the
    script with Ctrl-C.

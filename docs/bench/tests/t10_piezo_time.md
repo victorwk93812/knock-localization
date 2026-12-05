@@ -29,11 +29,18 @@ ignores them.
 2. Terminal 2, from `firmware/`:
 
    ```sh
-   cargo run --release --bin t10_piezo_time | tee ../docs/bench/results/2026-12-04_t10_mounted.log
+   cargo run --release --bin t10_piezo_time   # plain test
+   cargo run --release --bin t10_piezo_time | tee ../docs/bench/results/$(date +%F_%H%M%S)_t10.log   # same test, log saved
    ```
 
-   `tee` shows the log and saves it. Use today's date and a word for your
-   set-up in the file name; see [results](../results/README.md).
+   The second line also saves the log; `date` puts the time, to the second, in
+   the file name (see [results](../results/README.md)).
+   Options for this test go after the binary name, before any `|`:
+
+   - `--features knock-bench/quick` (short run for a first check)
+   - `--features knock-bench/long-window` (about 500 ms per knock, for ring-down)
+   - Several at once, separated by commas, in one `--features`
+
 3. LED2 on = armed. Knock **on the plate right beside P0**, 3 times. After each
    knock wait for LED2 to come back on (about 0.4 s). Then P1, P2, P3, in that
    order, so you know which knock numbers belong to which disc.
@@ -58,7 +65,8 @@ ignores them.
 # terminal 1, host/ — first
 uv run bench/capture.py --port /dev/ttyACM0 --out ../data/bench
 # terminal 2, firmware/
-cargo run --release --bin t10_piezo_time --features knock-bench/long-window | tee ../docs/bench/results/2026-12-04_t10_ringdown.log
+cargo run --release --bin t10_piezo_time --features knock-bench/long-window   # plain test
+cargo run --release --bin t10_piezo_time --features knock-bench/long-window | tee ../docs/bench/results/$(date +%F_%H%M%S)_t10_long-window.log   # same test, log saved
 ```
 
 Knock a few times at different places, including a hard knock. Each capture now
