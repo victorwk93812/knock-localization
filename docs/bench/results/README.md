@@ -36,3 +36,12 @@ cargo run --release --bin t05_odr_sat | tee ../docs/bench/results/$(date +%F_%H%
 | File | Hardware and firmware at the time | Status |
 |---|---|---|
 | `2026-12-03_t04_full.log` | Breadboard; CS and SAO links on the rails, not soldered; module 2 on channel 2. Firmware before the frame-count check | **Superseded.** Prints `RESULT: PASS` although I2 delivered 0 frames (a fault in the test, fixed since). Loop time, overflows and I2C errors are still valid. Run t04 again |
+| `2026-12-04_t02_soldered.log` | Breadboard; all modules soldered and trimmed; just after the unused CS and SAO wires were pulled out | **FAIL, kept as a record.** The bus hangs when channel 2 is switched on (SDA and SCL both low); the other failures follow from that. Fixed by re-seating the wiring; cause not recorded |
+| `2026-12-04_t04_breadboard.log` | Breadboard, soldered modules, firmware with the ±4 % limit | PASS. 0 I2C errors; loop max 19 357 µs |
+| `2026-12-04_t05_breadboard.log` | Same | Rates valid. Knock part: I5 dropped out after hard knocks next to it (prints 0.00 from knock 18; 57 I2C errors) and the test still passed. A fault in the test, fixed since |
+| `2026-12-04_t06_breadboard.log` | Same | PASS. Median 4.66 mg |
+| `2026-12-05_131612_t02.log` | Breadboard, soldered modules, 4 wires per module | PASS |
+| `2026-12-05_131714_t03.log` | Same | PASS. 10⁶ transfers in 156 s, 0 errors |
+| `2026-12-05_132410_t04.log` | Same | PASS. 0 I2C errors; loop max 19 357 µs; rates −2.84 % to +1.28 % |
+| `2026-12-05_133609_t05_verbose.log` | Same; firmware with per-sensor errors and re-initialisation | Rates valid (388.5–405.0 /s). No I2C error, no sensor lost. `RESULT: FAIL` only because one knock saturated I6; the knock part is not valid with loose modules and is repeated on the plate |
+| `2026-12-05_165445_t06.log` | Same | PASS. Median 4.51 mg, noisiest I1 4.76 mg, suggested threshold 22.6 mg. **The breadboard reference for T6** |

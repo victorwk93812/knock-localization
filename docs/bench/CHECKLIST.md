@@ -97,6 +97,8 @@ Date started: ________  Tested by: ________  Computer (OS): ________
 
 - [ ] **T8 (t07, on an offcut):** ratio I0 / I8 with both on tape: ______ ·
       with I0 on cyanoacrylate: ______ · chosen mounting: ______
+Steps: [assembly.md](assembly.md).
+
 - [ ] Paper template printed 1:1 and taped under the plate
 - [ ] 9 modules glued at the cell centers, same orientation
 - [ ] 4 piezos glued at (±5, ±3.33) cm, brass face down
