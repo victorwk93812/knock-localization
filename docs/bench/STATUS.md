@@ -89,6 +89,20 @@ and the tests without a binary (T8, T11, T12, T14).
 - **The channels are sampled 2.5 µs apart**, one after the other. t10 corrects
   its onset times for this; raw CSV rows are not corrected.
 
+## Notes on t10 (arrival times)
+
+- **2026-12-10: the piezo discs moved to (±13, ±5) cm**, before anything was
+  glued (proposal §2 and §6). `capture.py` (the wave-speed fit), the synthetic
+  test data and the [t10](tests/t10_piezo_time.md) page use the new positions.
+  The firmware does not use the positions. Not run on hardware.
+- **The expected time differences on the t10 page are computed** from the
+  theoretical group speed for 2–8 kHz, not measured.
+- **The window starts 1 ms before the trigger.** The center is now 13.9 cm
+  from every disc. If a weak, spread-out wave front needs more than 1 ms to
+  grow from the onset level to the trigger level (60 counts), the onset lies
+  before the window. Not seen yet, because not run; the t10 page says what it
+  would look like.
+
 ## Notes on the sensor bus (I2C1)
 
 - **Changed after the first run of t01 on the board.** The sensor bus now uses
@@ -251,4 +265,8 @@ In the sources these places are marked `UNVERIFIED`.
   longer than 2 s resets the board.
 - **100 kHz fallback:** t04 and t13 cannot pass at 100 kHz (the bus is too slow
   to drain nine sensors every 20 ms).
-- **Grid points at (±4, ±4) cm lie on the piezo discs.** Knock 1 cm beside them.
+- **The test points (±12, ±4) cm are almost above a piezo disc.** The discs
+  are under the plate at (±13, ±5) cm, 1.4 cm from these points, and a disc's
+  radius is 1.35 cm. Knock them where they are drawn, like every other point,
+  and expect the largest piezo signals there (a hard knock may reach the ADC
+  limits on that channel).

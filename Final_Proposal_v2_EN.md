@@ -30,12 +30,12 @@ The plate is 30 cm (x) × 20 cm (y), divided into a 3 × 3 grid of **10 × 6.67 
   y
   ↑  ┌──────────────┬──────────────┬──────────────┐  +10
      │      I0      │      I1      │      I2      │       I0 (−10, 6.67)  I1 (0, 6.67)  I2 (10, 6.67)
-     │              │              │              │
-     ├───────────P0─┼──────────────┼─P1───────────┤ +3.33 P0..P3 at (±5, ±3.33)
+     │  P0          │              │          P1  │  +5   P0 (−13, 5)     P1 (13, 5)
+     ├──────────────┼──────────────┼──────────────┤ +3.33
      │      I7      │      I8      │      I3      │       I7 (−10, 0)     I8 (0, 0)     I3 (10, 0)
-     ├───────────P3─┼──────────────┼─P2───────────┤ −3.33
+     ├──────────────┼──────────────┼──────────────┤ −3.33
+     │  P3          │              │          P2  │  −5   P3 (−13, −5)    P2 (13, −5)
      │      I6      │      I5      │      I4      │       I6 (−10,−6.67)  I5 (0,−6.67)  I4 (10,−6.67)
-     │              │              │              │
      └──────────────┴──────────────┴──────────────┘  −10
    −15            −5               5             15 → x
 
@@ -43,7 +43,7 @@ The plate is 30 cm (x) × 20 cm (y), divided into a 3 × 3 grid of **10 × 6.67 
 ```
 
 - **I0–I8:** nine GY-BMI160 modules at the centers of the nine cells. **Zone ID = sensor ID** (0–8).
-- **P0–P3:** Φ27 piezo discs at the four inner grid intersections.
+- **P0–P3:** Φ27 piezo discs at **(±13, ±5) cm**, 2 cm in from the short edges and 5 cm in from the long edges: P0 (−13, +5) on A0, P1 (+13, +5) on A1, P2 (+13, −5) on A2, P3 (−13, −5) on A3. They were first planned at the four inner grid intersections, (±5, ±3.33) cm, and were moved on 10 December 2026, before anything was glued. The discs sit near the short edges because the arrival-time method (2c) locates a knock well only inside and close to the rectangle the discs span, and that rectangle now covers most of the plate (numbers in §6, 2c).
 - **Electronics off the plate.** The plate itself weighs only about **140 g**. The Discovery board plus breadboard would add a comparable mass, cover most of the center cell and dominate the plate's vibration modes. They sit on the table next to the plate instead, and all sensor cables leave from one edge.
 - **Table reference sensor (new):** the Discovery board's onboard LSM6DSL now sits on the table, so it measures **table-borne** vibration. It is used to reject false triggers (someone bumping the table), see §4.2.
 - **Grid marking:** print a 1:1 paper template (cell lines + the test grid of §7.1) and copy its cell lines, part positions and test points to the top face of the plate with a fine marker; the marks show through the transparent plate when the parts are glued to the underside. The same template provides the labeled knock points for the Benchmark 2 dataset.
@@ -122,7 +122,7 @@ Rule: **sensors rigidly coupled to the plate; plate isolated from the table; as 
 - **BMI160 modules:** thin layer of cyanoacrylate under the flush-trimmed PCB. No foam tape (it damps exactly what we measure). Cyanoacrylate may leave a white haze on acrylic; this is cosmetic only.
 - **Piezos:** brass face glued directly to the plate with a thin layer of cyanoacrylate. Solder the leads first: brass rim (black or yellow), silver ceramic (red, quick and light so the silver does not lift).
 - **Cables:** each bundle drops from its module to the base in a slack arc and is taped to the base; from there all bundles run on the base toward one long edge, tied with CV-150 ties on the base, with strain relief at the breadboard. No wire touches the plate and no arc is taut: a cable slapping the plate is a fake knock, and a taut one carries table vibration to the sensor.
-- **Feet:** four foam feet in the corners, clear of the corner modules, tall enough for the downward connectors and the wire bend plus 5 mm (about 30 mm).
+- **Feet:** four foam feet, 2.5 × 2.5 cm, in the corners with their outer edges about 5 mm inside the plate's edges, at least 5 mm clear of the corner modules and of the piezo discs, tall enough for the downward connectors and the wire bend plus 5 mm (about 30 mm).
 - **Handling:** 2 mm acrylic flexes and can crack; knock with fingertip or knuckle, and use pens only gently for the robustness set.
 
 ---
@@ -196,7 +196,9 @@ A ladder of methods, all evaluated on the same dataset; each step should beat th
 
 **2b. Physical amplitude model:** A_i = S · ρ_i^(−1/2) · e^(−α ρ_i), ρ_i = √(|r − r_i|² + ρ₀²). Unknowns (x, y, S); α, ρ₀ fitted once on calibration data; nonlinear least squares in log space (`scipy.optimize.least_squares`). S cancels in amplitude ratios.
 
-**2c. Piezo TDOA:** t_j = t₀ + |r − p_j| / v_eff, unknowns (x, y, t₀). Bending waves are dispersive (c ∝ √f). For 2 mm acrylic, estimated c ≈ 25 m/s at 100 Hz, ≈ 80 m/s at 1 kHz, ≈ 180 m/s at 5 kHz. Across 10 cm of piezo spacing that is ~0.5–1 ms of delay; at 100 kS/s one sample (10 µs) corresponds to roughly 1–2 mm, so the ADC timing is not the limit. Piezo signals are band-pass filtered to a fixed band (e.g. 2–8 kHz) and v_eff is calibrated from knocks at known positions.
+**2c. Piezo TDOA:** t_j = t₀ + |r − p_j| / v_eff, unknowns (x, y, t₀). Bending waves are dispersive (c ∝ √f). For 2 mm acrylic, the estimated phase speed is ≈ 25 m/s at 100 Hz, ≈ 80 m/s at 1 kHz, ≈ 180 m/s at 5 kHz. The front of a knock travels at the group speed, which for bending waves is twice the phase speed: ≈ 225 m/s at 2 kHz and ≈ 450 m/s at 8 kHz. The delays here use the group speed. The discs are 26 cm apart along x and 10 cm along y, so two discs differ by at most ~0.6–1.2 ms along x and ~0.2–0.4 ms along y; at 100 kS/s one sample (10 µs) corresponds to roughly 2–5 mm of path, so the ADC timing is not the limit. Piezo signals are band-pass filtered to a fixed band (e.g. 2–8 kHz) and v_eff is calibrated from knocks at known positions.
+
+*Why the discs are near the edges.* The position error of 2c is (wave speed × timing error) times a factor that depends only on where the knock is relative to the discs, and that factor grows quickly outside the rectangle the discs span. Computed over the 35 test points of §7.1: with the discs at the inner grid intersections, (±5, ±3.33) cm, the median factor is 8.2 and the worst 16.8, and only 9 points are at 2 or below; at (±13, ±5) cm the median is 1.55 and the worst 4.9 (the four corner points), with 21 points at 2 or below. At the plate center it rises from 1.08 to 1.49. This is computed geometry, not a measurement. Corner positions, (±13, ±8.3) cm, would be better still (median 1.16, worst 1.4) but collide with the feet. The price of the move: each disc is 2 cm from a short edge, so the reflection from that edge follows the direct wave after a detour of only 4 cm (~0.1–0.2 ms), and the onset must be taken from the first arrival.
 
 **2d. Data-driven regression:** log-amplitude ratios log(A_i/ΣA), piezo time differences and amplitudes → (x, y) with k-NN, Gaussian-process regression or a small MLP (`scikit-learn`), trained on labeled grid knocks.
 
@@ -259,7 +261,7 @@ In the accelerometer band (≲ 200 Hz at 400 Hz ODR) the wavelength is comparabl
 | T7 | **Gain calibration:** 20 knocks 2 cm from each sensor toward the plate center → c_i; symmetry check with center knocks (I1 = I5, I3 = I7, four corners equal; the plate is rectangular, so I1 ≠ I3 is expected) | Spread after calibration < 10 % |
 | T8 | **Mounting comparison** on an acrylic offcut (same 2 mm sheet if possible): cyanoacrylate vs. thin tape | Pick the higher, more repeatable amplitude |
 | T9 | **Piezo front end:** VMID with the multimeter; idle ADC level; hardest knock with a scope/ADC log | VMID = 1.65 ± 0.05 V; idle ≈ 1900 counts (1.54 V) while sampling; clamps hold; pin stays within injected-current limits |
-| T10 | **Piezo timing sanity:** knock on a piezo, then at the center | Nearest piezo fires first; center knock gives symmetric arrivals; v_eff estimated |
+| T10 | **Piezo timing sanity:** knock beside each piezo, then at the center | Nearest piezo fires first; center knock gives symmetric arrivals; v_eff estimated |
 | T11 | **Ring-down:** record knock tails | Sets the refractory period |
 | T12 | **Latency, false triggers and table-bump rejection** | ≤ 100 ms; ~0 false triggers / 10 min; table bumps rejected |
 | T13 | **Soak and recovery:** 30 min continuous; unplug/replug one sensor cable | No hang; I2C bus recovery (9 SCL pulses + re-init) restores operation |

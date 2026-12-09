@@ -10,10 +10,29 @@ sets the minimum time between knocks.
 - t09 passing.
 - The four discs **glued to the underside of the plate** at their positions, brass face
   against the plate, and
-  the plate on its feet. Positions in cm from the plate center:
-  P0 (−5, +3.33), P1 (+5, +3.33), P2 (+5, −3.33), P3 (−5, −3.33); P0 on A0, P1
-  on A1, and so on.
+  the plate on its feet. Positions in cm from the plate center, x along the
+  30 cm edge, as seen from above:
+  P0 (−13, +5), P1 (+13, +5), P2 (+13, −5), P3 (−13, −5); P0 on A0, P1
+  on A1, and so on. Each disc is 2 cm from a short edge; P0 and P3 share the
+  left short edge, P1 and P2 the right one.
 - The disc positions and the center marked on the top face.
+
+## Geometry and what it predicts
+
+The distances that matter, and the time a wave front needs for them at the
+group speed the theory gives for 2–8 kHz (225–451 m/s). These times are
+computed, not measured: the test is what measures the speed, and the raw
+onset may travel slower than this band.
+
+| Knock | Path differences between discs | Expected time difference |
+|---|---|---|
+| Beside P*k* | The disc on the same short edge is 10 cm away; the two on the other short edge 26 cm and 27.9 cm | Same edge: 0.2–0.4 ms after P*k*. Other edge: 0.6–1.2 ms after P*k*, the two of them within about 0.1 ms of each other |
+| Center | All four discs are 13.9 cm away | Near 0. A knock 1 cm off the mark changes two paths by up to 2 cm between them: 45–90 µs |
+| (−8, +4) | P0 5.1 cm, P3 10.3 cm, P1 21.0 cm, P2 22.8 cm | P3 0.1–0.2 ms, P1 0.35–0.7 ms, P2 0.4–0.8 ms after P0 |
+
+So for a knock beside P*k* the order is: P*k*, then its neighbor on the same
+short edge, then the two discs on the other short edge (their order between
+themselves may vary).
 
 ## Wiring
 
@@ -42,23 +61,31 @@ ignores them.
    - `--features knock-bench/long-window` (about 500 ms per knock, for ring-down)
    - Several at once, separated by commas, in one `--features`
 
-3. LED2 on = armed. Knock **on the plate right beside P0**, 3 times. After each
+3. LED2 on = armed. Knock **on the top face right beside P0's mark**, on the
+   side toward the plate center (the short edge is only 2 cm from the mark),
+   3 times. After each
    knock wait for LED2 to come back on (about 0.4 s). Then P1, P2, P3, in that
    order, so you know which knock numbers belong to which disc.
 4. Hold the blue button half a second. Stop the script. This is file 1.
 5. Start script and test again; knock **at the plate center** 10 times; finish
    the same way. This is file 2. (I8 hangs under the center: knock on the center
-   mark, always on the same spot.)
+   mark, always on the same spot, within about 1 cm.)
 6. **Wave speed, file 3.** A center knock is equally far from all four discs, so
    it cannot give a speed. Record one more file with 10 knocks at a single marked
-   off-center point, for example (−10, 0) cm, then:
+   off-center point whose four distances to the discs all differ, for example
+   the test-grid point (−8, +4) cm, then:
 
    ```sh
-   uv run bench/capture.py --replay ../data/bench/<file3>.csv --known-pos=-10,0
+   uv run bench/capture.py --replay ../data/bench/<file3>.csv --known-pos=-8,4
    ```
 
    Write negative coordinates with `=` as shown. Every knock in the file must be
-   at that one point; the script applies the position to all of them.
+   at that one point; the script applies the position to all of them. The
+   script fits a straight line through the four (distance, onset time) pairs.
+   At (−8, +4) the distances run from 5.1 to 22.8 cm, so the line is well
+   determined and its residual says whether one speed describes all four
+   paths. A point on an axis of the plate, such as (−10, 0), gives only two
+   different distances (5.8 cm twice, 23.5 cm twice): a speed, but no check.
 
 ## Steps — T11 (ring-down)
 
@@ -80,11 +107,16 @@ Per knock, in the log and from the script:
 ```text
 onset times [us] relative to the trigger, and relative to the earliest channel
 knock   src    t0   t1    t2    t3   dt0  dt1   dt2   dt3        order
-    1    fw  76.6  5.0  34.4  93.6  71.6  0.0  29.4  88.6  P1 P2 P0 P3
+    1    fw  81.4  5.0  21.5  94.0  76.4  0.0  16.5  89.0  P1 P2 P0 P3
 ```
 
+(The numbers are from the synthetic sample `host/tests/data/t10_piezo_time.csv`,
+a knock at (2, 1) cm with a speed of 500 m/s; they show the format, not what
+the plate will give.)
+
 `order` lists the discs from first to last arrival. With `--known-pos` the script
-adds `median v_eff = … m/s`. In long-window mode it prints the ring-down per
+adds the four distances, per knock the speed and the `fit residual` in µs, and
+`median v_eff = … m/s`. In long-window mode it prints the ring-down per
 channel in ms and `longest ring-down … ms: refractory period must be longer`.
 
 The onset of a channel is the first sample that leaves that channel's own
@@ -95,8 +127,15 @@ corrected for the 2.5 µs between channels.
 
 **T10** (you judge these; the firmware cannot know where you knocked):
 
-- Knocks beside P*k*: P*k* is first in `order`, every time.
-- Center knocks: the four onsets lie within about 100 µs of each other.
+- Knocks beside P*k*: P*k* is first in `order`, every time. (The disc on the
+  same short edge should be second; this is not a pass criterion, but if a
+  disc on the other short edge is second, look for crossed wires.)
+- Center knocks: the four onsets lie within about 100 µs of each other. The
+  center is equally far from the four discs by symmetry, so this limit does
+  not depend on where the discs are; it does depend on hitting the mark (see
+  the table above) and on four equally good glue joints, because the wave now
+  travels 13.9 cm to each disc and arrives weaker and more spread out than
+  over a short path.
 - A wave-speed estimate that is stable from knock to knock.
 
 The firmware's own `RESULT` only checks that at least one knock was captured,
@@ -107,16 +146,20 @@ period is the longest ring-down plus a margin.
 
 ## Write down
 
-Arrival order per disc; center spread in µs; v_eff; longest ring-down; file names.
+Arrival order per disc (first and second); center spread in µs; v_eff, the
+knock position it was measured at and the fit residual; longest ring-down; file names.
 
 ## If it fails
 
 | Symptom | Likely cause |
 |---|---|
 | The wrong disc is first | Wires to A0–A3 crossed, or the discs are not at the positions listed. Tap each disc and watch which channel peaks (t09) |
+| The right disc is first, but a disc on the other short edge is second | The two channels of one short edge are crossed with those of the other, or the knock was nearer the middle of the plate than the disc |
 | One channel has no onset (`nan`) | Weak signal on that disc: poor glue joint or cracked disc. Compare peaks between channels |
 | One channel always late by a similar amount | That disc is poorly coupled (thick glue, air bubble) |
 | Center knocks are not symmetric | You are not knocking at the center (a knock 1–2 cm off already shifts the arrivals measurably), or one disc is misplaced |
 | Speed estimates scatter widely | Knock position not repeatable, or onsets found on noise: look at the saved plots |
+| Speed is steady but the fit residual is large (a good fraction of the time differences) | The onsets of the far discs are not travelling at the speed of the near ones (dispersion: the far discs see a weaker, more spread-out front), or `--known-pos` is not where you knocked |
+| Center knocks: onsets at the very start of the window, or the plots show the signal already moving before −1000 µs | The wave reached the discs more than 1 ms before any channel crossed the trigger threshold, so the start of the knock is outside the window. Knock harder or with a knuckle; if it stays, report it (the 1 ms before the trigger is a constant in the firmware) |
 | Ring-down `inf` | Still ringing after 500 ms: check that the plate stands on all four feet and no cable rests on it |
 | `samples lost while armed` | Report it; the firmware could not keep up |
