@@ -121,8 +121,14 @@ and is the face that gets glued to the plate.
    under 2 s and keep the blob small.** Too much heat lifts the silver or
    depolarises the ceramic, and a heavy blob changes the disc's response.
 4. Twist the two leads together along their length (less pickup).
-5. Tin the free ends, or solder them to header pins, so they hold in the
-   breadboard.
+5. Make the free ends fit the breadboard. Leave the last 3–4 cm untwisted: the
+   two ends go to different places (the channel's row and the VMID rail).
+   - **Best:** solder each end along the short side of a male header pin and
+     cover the joint with heat-shrink or polyimide tape.
+   - **Otherwise:** strip 7 mm, twist the strands tightly, and tin them thinly:
+     the solder should soak in and leave the strands visible. A blob will not
+     fit the hole. If the end sits loosely, fold the strands back on themselves
+     once before twisting. Cut off any stray strand; it can reach the next row.
 6. Label the discs 0–5.
 
 ### 5.2 Checks

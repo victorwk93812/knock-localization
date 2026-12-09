@@ -56,10 +56,58 @@ In words, per channel:
 
 Channel j is piezo Pj: A0 = P0, A1 = P1, A2 = P2, A3 = P3.
 
-**Breadboard layout that avoids mistakes:** give VMID its own rail (the second
-power rail on one side). Build each channel in its own block of three rows (Pj,
-ADCj, and nothing else), leaving an empty row between channels. Build channel 0
-completely, check it, then copy it three times.
+## Breadboard layout
+
+Every part lies flat and straight, and each channel needs one short jumper. The
+layout assumes the **3V3 and GND rails on one side** of the breadboard and the
+**VMID rail on the other side** (the `+` rail there). If your rails sit the other
+way round, mirror the drawing.
+
+One channel takes four rows; leave the fifth row empty. Seen from above:
+
+```
+         3V3  GND                                              VMID
+          +    −     a   b   c   d   e     f   g   h   i   j     +
+row 1     ○▌─D1──────○   ○   ○   ○   ○─[10 kΩ]─○   ·   ○   ○─1MΩ─○
+                         ▬   │
+row 2     ·    ·     ·   D2  C   ·   ·     ·   ·   ·   ·   ·     ·
+row 3     ·    ·     ·   │   │   ·   ·     ·   ·   ·   ·   ·     ·
+row 4     ·    ○─────○   ○   ○   ·   ·     ·   ·   ·   ·   ·     ·
+row 5     (empty; the next channel starts at row 6)
+```
+
+`○` is a used hole, `▌` and `▬` are the diode bands, `C` is the 1 nF capacitor.
+
+- Row 1, left half (a–e), is the node **ADCj**.
+- Row 1, right half (f–j), is the node **Pj**.
+- Row 4, left half, is this channel's **ground row**.
+
+| Part | From | To | Note |
+|---|---|---|---|
+| 10 kΩ | 1e | 1g | Lies across the centre gap |
+| 1 MΩ | 1j | VMID rail, same height | If it is too short to lie flat, land one or two holes further along the rail |
+| D1 (1N4148) | 1a | 3V3 rail | **Band at the rail.** It passes over the GND rail |
+| D2 (1N4148) | 1b | 4b | **Band at row 1** |
+| 1 nF | 1c | 4c | Spread the legs to span three rows |
+| Ground jumper | 4a | GND rail | Short solid wire, flat |
+| Wire to A*j* | 1d | Arduino pin A*j* | The only wire that leaves the breadboard |
+| Piezo red (ceramic) | 1i | | |
+| Piezo black (brass) | VMID rail, next to row 1 | | |
+
+ADCj never connects to VMID; only Pj does, through the 1 MΩ.
+
+Four channels take rows 1–4, 6–9, 11–14 and 16–19. Build channel 0 completely,
+check it, then copy it three times.
+
+Fitting the parts:
+
+- Hold each part over its two holes, bend both leads straight down at that
+  spacing, and cut them 6–7 mm below the bend, so the body sits on the board.
+- Bend diode leads at least 1.5 mm from the glass body, holding the lead with
+  pliers between body and bend. A bend right at the glass can crack it.
+- Jumpers: solid 22 AWG wire, cut to the span plus 6–7 mm of bare wire per end.
+- Many breadboards split each rail in the middle. Check the 3V3, GND and VMID
+  rails end to end with the meter and bridge the gap if there is one.
 
 ## Before connecting A0–A3
 
