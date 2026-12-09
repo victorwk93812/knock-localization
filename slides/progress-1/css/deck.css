@@ -1,0 +1,173 @@
+/* deck.css: theme of the progress deck.
+ *
+ * One palette with fixed meanings, shared with the TikZ figures
+ * (figures/knockfig.sty uses the same hex values):
+ *   accent  (coral)  : what matters now: a finding, an open point
+ *   accel   (purple) : the accelerometer path (I2C)
+ *   piezo   (teal)   : the piezo path (analog)
+ *   muted   (grey)   : background structure
+ * Never use a colour for a second meaning anywhere in the deck.
+ * Slides are laid out on a 1600 × 900 canvas; no body text below 20 px. */
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../vendor/inter/inter-latin-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: block;
+  src: url("../vendor/inter/inter-greek-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0370-0377, U+037A-037F, U+0384-038A, U+038C, U+038E-03A1, U+03A3-03FF;
+}
+
+:root {
+  --ink: #1f1e1c;        --ink-2: #5f5e5a;
+  --muted: #b4b2a9;      --muted-2: #888780;
+  --surface: #f6f5f1;    --bg: #ffffff;
+  --accent: #d85a30;     --accent-ink: #993c1d;  --accent-soft: #faece7;
+  --accel: #7f77dd;      --accel-ink: #534ab7;   --accel-soft: #eeedfe;
+  --piezo: #1d9e75;      --piezo-ink: #0f6e56;   --piezo-soft: #e1f5ee;
+  --font: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+/* ---- reveal.js base ------------------------------------------------------ */
+html, body, .reveal-viewport { background: var(--bg); }
+.reveal { font-family: var(--font); color: var(--ink); font-size: 32px; font-weight: 400; }
+.reveal .slides { text-align: left; }
+.reveal .slides section { box-sizing: border-box; padding: 0 20px; height: 100%; }
+.reveal h1, .reveal h2, .reveal h3 {
+  font-family: var(--font); font-weight: 600; color: var(--ink);
+  text-transform: none; letter-spacing: -0.01em; margin: 0;
+}
+.reveal h1 { font-size: 2.3em; line-height: 1.1; }
+.reveal h2 { font-size: 1.28em; line-height: 1.18; margin-bottom: 26px; min-height: 2.36em;
+             display: flex; align-items: flex-end; }
+.reveal p { margin: 0; line-height: 1.3; }
+.reveal ul, .reveal ol { margin: 0; padding-left: 1.1em; }
+.reveal li { margin: 0 0 0.45em; line-height: 1.28; }
+.reveal .lead { color: var(--ink-2); font-size: 0.8em; }
+.reveal .small { font-size: 0.69em; }       /* 22 px */
+.reveal .tiny { font-size: 0.625em; }       /* 20 px: the floor */
+.reveal .dim { color: var(--ink-2); }
+.reveal .accent { color: var(--accent-ink); }
+.reveal code { font-family: var(--mono); font-size: 0.92em; }
+.reveal b, .reveal strong { font-weight: 600; }
+.reveal .slide-number { font-family: var(--font); font-size: 16px; color: var(--ink-2); background: transparent; }
+.reveal .slide-number a { color: inherit; text-decoration: none; }
+.reveal .progress { color: var(--muted); height: 3px; }
+.reveal .fragment { transition-duration: 0.15s; }
+
+/* picture first, formula last */
+.reveal .math-anchor {
+  margin-top: 22px; padding: 12px 20px; border-left: 3px solid var(--accent);
+  background: var(--surface); font-size: 0.72em; line-height: 1.35;
+}
+.reveal .math-anchor .name { font-weight: 600; color: var(--accent-ink); }
+.reveal .katex { font-size: 1.05em; }
+
+/* ---- title, section and demo slides -------------------------------------- */
+.reveal section.title, .reveal section.big { display: flex !important; flex-direction: column; justify-content: center; }
+.reveal section.title .kicker { color: var(--accent-ink); font-weight: 600; font-size: 0.8em; margin-bottom: 18px; }
+.reveal section.title .sub { color: var(--ink-2); margin-top: 26px; font-size: 0.9em; }
+.reveal section.title .who { margin-top: 70px; font-size: 0.8em; }
+.reveal section.title .who .course { color: var(--ink-2); margin-top: 8px; }
+.reveal section.big h1 { font-size: 3.4em; }
+.reveal section.big ol { margin-top: 44px; font-size: 1.05em; color: var(--ink-2); }
+.reveal .demo-slot { margin-top: 30px; }
+.reveal .demo-slot video { height: 330px; border-radius: 8px; background: #000; }
+
+/* ---- figure with step notes ---------------------------------------------- */
+.fig { display: grid; grid-template-columns: 980px 1fr; gap: 36px; align-items: start; }
+.fig.wide { grid-template-columns: 1040px 1fr; }
+.steps { display: grid; }
+.steps img { grid-area: 1 / 1; width: 100%; height: auto; background: var(--bg); display: block; margin: 0; }
+.reveal .steps img.fragment { transition: none; }
+.step-notes { list-style: none; padding: 0 !important; margin: 0; font-size: 0.72em; counter-reset: step; }
+.step-notes li { counter-increment: step; position: relative; padding-left: 44px; margin-bottom: 16px; line-height: 1.3; }
+.step-notes li::before {
+  content: counter(step); position: absolute; left: 0; top: 1px; width: 30px; height: 30px;
+  border-radius: 50%; background: var(--surface); color: var(--ink-2);
+  font-size: 0.8em; font-weight: 600; display: flex; align-items: center; justify-content: center;
+}
+.step-notes li.current-fragment::before { background: var(--accent); color: #fff; }
+.step-notes .katex-display { margin: 6px 0 0; text-align: left; }
+.step-notes .katex-display > .katex { text-align: left; }
+
+/* ---- tables --------------------------------------------------------------- */
+.reveal table { border-collapse: collapse; font-size: 0.69em; line-height: 1.28; margin: 0; width: 100%; }
+.reveal table th, .reveal table td { border: 0; border-bottom: 1px solid var(--surface); padding: 9px 14px 9px 0; text-align: left; vertical-align: top; }
+.reveal table th { font-weight: 600; color: var(--ink-2); border-bottom: 1.5px solid var(--muted); }
+.reveal table td:first-child, .reveal table th:first-child { white-space: nowrap; }
+.reveal table.tight { font-size: 0.625em; }
+.reveal table.tight th, .reveal table.tight td { padding: 6px 12px 6px 0; }
+.reveal table .num { font-variant-numeric: tabular-nums; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
+.split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 56px; align-items: start; }
+
+/* status chips: a state is never colour alone, the word is always there */
+.chip { display: inline-block; border-radius: 6px; padding: 0 10px; font-weight: 600; font-size: 1em; white-space: nowrap; }
+.chip.pass { background: var(--piezo-soft); color: var(--piezo-ink); }
+.chip.part { background: var(--surface); color: var(--ink-2); }
+.chip.todo { background: var(--accent-soft); color: var(--accent-ink); }
+.todo-slot { border: 2px dashed var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 10px 16px; font-weight: 600; background: var(--accent-soft); }
+
+/* ---- "what went wrong" rows ------------------------------------------------ */
+.fixes { display: grid; grid-template-columns: 1fr 1fr; column-gap: 40px; row-gap: 0; font-size: 0.72em; }
+.fixes .hd { font-weight: 600; color: var(--ink-2); border-bottom: 1.5px solid var(--muted); padding-bottom: 8px; }
+.fixes .row { display: contents; }
+.fixes .row > div { padding: 14px 0; border-bottom: 1px solid var(--surface); line-height: 1.3; }
+.fixes .row.open > div:last-child { color: var(--accent-ink); }
+
+/* ---- bus budget chart ----------------------------------------------------- */
+.bars { font-size: 22px; }
+.bars text { font-family: var(--font); fill: var(--ink); }
+.bars .lbl-2 { fill: var(--ink-2); }
+.bars .bar { fill: var(--accel); }
+.bars .bar.over { fill: var(--accent); }
+.bars .axis { stroke: var(--muted); stroke-width: 1; }
+.bars .limit { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+
+/* ---- photos ---------------------------------------------------------------- */
+.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.photo { margin: 0; }
+.photo .frame {
+  aspect-ratio: 3 / 2; border-radius: 8px; overflow: hidden; background: var(--surface);
+  border: 1.5px dashed var(--muted); display: flex; flex-direction: column;
+  align-items: center; justify-content: center; text-align: center; color: var(--ink-2);
+}
+.photo .frame.has-photo { border: 0; }
+.photo .frame img { width: 100%; height: 100%; object-fit: cover; margin: 0; display: block; }
+.photo .frame .what { font-size: 22px; font-weight: 600; padding: 0 14px; }
+.photo .frame .file { font-family: var(--mono); font-size: 20px; margin-top: 6px; }
+.photo figcaption { font-size: 20px; color: var(--ink-2); margin-top: 6px; line-height: 1.25; }
+.photo.single .frame { aspect-ratio: 4 / 3; }
+.photo-column { display: grid; gap: 18px; }
+/* an optional photo that is missing leaves no hole */
+.fig.side-photo { grid-template-columns: 1fr 380px; }
+.fig.side-photo.no-photo { grid-template-columns: 1fr; }
+
+.rules { display: grid; gap: 26px; font-size: 0.72em; line-height: 1.3; }
+.rules b { display: block; margin-bottom: 4px; }
+.rules > div { border-top: 3px solid var(--surface); padding-top: 12px; }
+.cols4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 56px; font-size: 0.75em; }
+.cols4 b { display: block; color: var(--ink); margin-bottom: 6px; }
+.cols4 > div { border-top: 3px solid var(--surface); padding-top: 14px; line-height: 1.3; }
+.cols4 > div.open { border-top-color: var(--accent); }
+
+/* ---- problems the presenter must see --------------------------------------- */
+#deck-error {
+  position: fixed; left: 0; right: 0; top: 0; z-index: 99; padding: 10px 18px;
+  background: var(--accent); color: #fff; font: 600 18px var(--font);
+}
+.missing-number { background: var(--accent); color: #fff; padding: 0 6px; border-radius: 4px; }
+
+/* ---- print (PDF export) ----------------------------------------------------- */
+html.reveal-print .reveal .slides section { padding: 36px 56px; }
+html.reveal-print .demo-slot video { display: none; }

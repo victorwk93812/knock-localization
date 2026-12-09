@@ -1,0 +1,484 @@
+<!doctype html>
+<!-- Progress demo 1. Serve from the repository root (the figures live in /figures):
+       python3 -m http.server 8000
+     and open http://localhost:8000/slides/progress-1/
+     Numbers written as {{key}} are filled from data/results.json by js/deck.js. -->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Knock localization: progress demo 1</title>
+  <link rel="stylesheet" href="vendor/reveal.js/dist/reset.css">
+  <link rel="stylesheet" href="vendor/reveal.js/dist/reveal.css">
+  <link rel="stylesheet" href="css/deck.css">
+</head>
+<body>
+<div class="reveal"><div class="slides">
+
+  <!-- 1 ------------------------------------------------------------------ -->
+  <section class="title" id="title">
+    <p class="kicker">Progress demo 1</p>
+    <h1>Knock localization<br>on an acrylic plate</h1>
+    <p class="sub">Where did the knock land? Nine accelerometers, four piezo discs, one STM32.</p>
+    <div class="who">
+      <p>AUTHOR 1 · AUTHOR 2</p>
+      <p class="course">COURSE</p>
+    </div>
+    <aside class="notes">
+      Replace AUTHOR 1, AUTHOR 2 and COURSE in index.html before presenting.
+      Plan: about 12 minutes of slides, then the live demo (slide 13), then next steps.
+      Every slide can be cut without breaking the next one.
+    </aside>
+  </section>
+
+  <!-- 2 ------------------------------------------------------------------ -->
+  <section id="goal">
+    <h2>One plate, two questions: which zone was knocked, and where exactly</h2>
+    <div class="fig side-photo">
+      <div>
+        <table data-table="overview"></table>
+        <p class="math-anchor fragment">
+          <span class="name">Targets, not yet measured.</span>
+          Benchmark 1: at least {{design.accuracy_pct}} % of knocks near cell centres in the right zone.
+          Benchmark 2: median error at most {{design.b2_target_cm}} cm.
+          Knock to screen: at most {{design.latency_ms}} ms.
+        </p>
+      </div>
+      <figure class="photo single" data-photo="knock.jpg" data-optional data-what="a knock in progress"></figure>
+    </div>
+    <aside class="notes">
+      Table: proposal §1, copied by build_numbers.py. Targets: proposal §7.4.
+      Both benchmarks share hardware, firmware pipeline and dataset, so Benchmark 1 is the baseline Benchmark 2 has to beat.
+      Nothing on this slide is a result.
+    </aside>
+  </section>
+
+  <!-- 3 ------------------------------------------------------------------ -->
+  <section id="plate">
+    <h2>Nine accelerometers at the cell centres, four piezo discs at the grid crossings</h2>
+    <div class="fig">
+      <div class="steps" data-figure="plate-layout" data-steps="4" data-alt="Plate layout"></div>
+      <div>
+        <ol class="step-notes">
+          <li>Plate {{plate.size}}, {{plate.thickness}} thick; 3 × 3 cells of {{plate.cell}}; four foam feet.</li>
+          <li class="fragment" data-fragment-index="0">I0–I8: one BMI160 per cell. Zone number = sensor number.</li>
+          <li class="fragment" data-fragment-index="1">P0–P3: piezo discs at (±5, ±3.33) cm.</li>
+          <li class="fragment" data-fragment-index="2">Electronics off the plate; every cable leaves over one long edge.</li>
+        </ol>
+        <p class="math-anchor fragment" data-fragment-index="3">
+          <span class="name">Why off the plate.</span>
+          The plate weighs about {{plate.mass_g}} g. Board and breadboard would add a comparable mass and change how it vibrates.
+        </p>
+      </div>
+    </div>
+    <aside class="notes">
+      Source: proposal §2 and docs/bench/assembly.md. Origin at the plate centre, coordinates in cm.
+      The Discovery board sits on the base without foam: its own accelerometer is the table reference.
+      A cable that slaps the plate is a false knock, hence taped flat and one exit edge.
+      Status: the plate is being assembled. The figure is the plan, not a photo.
+    </aside>
+  </section>
+
+  <!-- 4 ------------------------------------------------------------------ -->
+  <section id="system">
+    <h2>Two sensor paths meet in the microcontroller; one serial line goes to the laptop</h2>
+    <div class="fig">
+      <div class="steps" data-figure="system-blocks" data-steps="5" data-alt="System block diagram"></div>
+      <div>
+        <ol class="step-notes">
+          <li>Slow path: nine accelerometers. Fast path: four piezo discs.</li>
+          <li class="fragment" data-fragment-index="0">One I²C multiplexer; one analog front end per piezo.</li>
+          <li class="fragment" data-fragment-index="1">Embassy tasks: readout every {{design.period_ms}} ms; ADC by DMA at {{design.adc_ks}} kS/s per channel.</li>
+          <li class="fragment" data-fragment-index="2">ST-LINK virtual COM port, {{design.baud}} baud.</li>
+          <li class="fragment" data-fragment-index="3">Laptop: avatar, capture, analysis.</li>
+        </ol>
+        <p class="math-anchor fragment" data-fragment-index="4">
+          <span class="name">Today.</span>
+          Run on the board in bench tests: readout, ADC capture, serial capture.
+          Not yet run: zone decision, avatar, analysis.
+        </p>
+      </div>
+    </div>
+    <aside class="notes">
+      Source: proposal §4; bench tests t04 (readout), t09 (ADC capture and CSV over the serial port).
+      The table reference is the board's own LSM6DSL on I2C2: it sees the table, not the plate, and is meant to reject table bumps.
+      The diagram is the design. TODO after first run: update the "Today" line when the acquisition firmware and the avatar have run.
+    </aside>
+  </section>
+
+  <!-- 5 ------------------------------------------------------------------ -->
+  <section id="parts">
+    <h2>400 Hz is what one I²C bus can carry; the piezo discs cover the high band</h2>
+    <div class="fig" style="grid-template-columns: 900px 1fr;">
+      <svg class="bars" data-chart="bus"></svg>
+      <ul class="small">
+        <li class="fragment">Nine BMI160 modules, eight with the same address: one multiplexer, one bus.</li>
+        <li class="fragment">The multiplexer tops out at 400&nbsp;kHz, so the bus cannot go faster.</li>
+        <li class="fragment">Piezo discs at {{design.adc_ks}}&nbsp;kS/s per channel supply what 400&nbsp;Hz cannot.</li>
+      </ul>
+    </div>
+    <div class="math-anchor fragment">
+      <span class="name">Bus budget.</span>
+      \( 9 \times {{design.odr}}\ \text{frames/s} \times 6\ \text{B} = {{bus.payload_kb}}\ \text{kB/s} \)
+      &nbsp;of the&nbsp;
+      \( 400\ \text{kbit/s} \div 9\ \text{bit per byte} = {{bus.capacity_kb}}\ \text{kB/s} \)
+      &nbsp;that a 400&nbsp;kHz bus carries.
+    </div>
+    <aside class="notes">
+      Source: proposal §4.1. Sensor data alone is {{bus.payload_pct}} % of the bus; the proposal estimates {{design.bus_estimate}} % with multiplexer writes, FIFO-length reads and addressing.
+      Measured in t04: one readout round takes {{t04.loop_avg_ms}} ms on average, {{bus.loop_pct}} % of the {{design.period_ms}} ms period. That is time, not bytes, and the transfers are blocking, so the two figures are close but not the same thing.
+      Each sensor's FIFO holds {{bus.fifo_frames}} frames, {{bus.fifo_ms}} ms, so one late round loses nothing.
+      Why accelerometers at all if 400 Hz is slow: they are cheap, digital and give the amplitude near each cell, which is all Benchmark 1 needs.
+    </aside>
+  </section>
+
+  <!-- 6 ------------------------------------------------------------------ -->
+  <section id="bus">
+    <h2>One multiplexer puts eight modules with the same address on one bus</h2>
+    <div class="fig">
+      <div class="steps" data-figure="sensor-bus" data-steps="4" data-alt="Sensor bus"></div>
+      <div>
+        <ol class="step-notes">
+          <li>Trunk: I2C1 on D15 (SCL) and D14 (SDA), {{t03.khz}}&nbsp;kHz.</li>
+          <li class="fragment" data-fragment-index="0">TCA9548A at 0x70: writing bit \(k\) opens channel \(k\).</li>
+          <li class="fragment" data-fragment-index="1">Channel \(k\) reaches module I\(k\); all eight answer at 0x68.</li>
+          <li class="fragment" data-fragment-index="2">The ninth, I8, answers at 0x69 on the trunk, whatever channel is open.</li>
+        </ol>
+        <p class="math-anchor fragment" data-fragment-index="3">
+          <span class="name">Measured.</span>
+          Scan: {{t02.channels}} channels and I8 found.
+          Soak: {{t03.transfers}} transfers in {{t03.seconds}} s, {{t03.errors}} errors.
+        </p>
+      </div>
+    </div>
+    <aside class="notes">
+      Sources: proposal §3.2 and §3.3, t02 page, pin map in firmware/knock-bench/src/board.rs.
+      Logs: 2026-12-05_131612_t02.log, 2026-12-05_131714_t03.log.
+      CS to 3V3 is soldered on every module: a rising edge on CS switches a BMI160 to SPI until power is removed (datasheet §3.2.1). On the first bench run seven modules dropped out together with CS on a breadboard rail.
+      SAO selects the address: GND gives 0x68, 3V3 gives 0x69 (datasheet: SDO pin).
+      VERIFY: the D14/D15 to PB9/PB8 mapping comes from the Zephyr board files, not from ST's user manual UM2153.
+    </aside>
+  </section>
+
+  <!-- 7 ------------------------------------------------------------------ -->
+  <section id="frontend">
+    <h2>The front end centres the piezo signal and keeps the pin inside its limits</h2>
+    <div class="fig">
+      <div class="steps" data-figure="piezo-channel" data-steps="5" data-alt="Piezo channel schematic"></div>
+      <div>
+        <ol class="step-notes">
+          <li>Shared bias:
+            \[ V_\text{MID} = 3.3\ \text{V} \cdot \frac{10}{10 + 10} = {{fe.vmid}}\ \text{V} \]</li>
+          <li class="fragment" data-fragment-index="0">Disc and bias resistor form a high-pass:
+            \[ \frac{1}{2\pi R\,C_p} \approx {{fe.hp_lo}}\text{–}{{fe.hp_hi}}\ \text{Hz} \]</li>
+          <li class="fragment" data-fragment-index="1">Clamps hold the pin within {{fe.clamp_lo}}&nbsp;…&nbsp;{{fe.clamp_hi}}&nbsp;V. A {{fe.spike_v}}&nbsp;V spike drives
+            \[ \frac{ {{fe.spike_v}}\ \text{V} - {{fe.clamp_hi}}\ \text{V} }{10\ \text{k}\Omega} = {{fe.spike_ma}}\ \text{mA} \]</li>
+          <li class="fragment" data-fragment-index="2">Low-pass before the ADC:
+            \[ \frac{1}{2\pi \cdot 10\ \text{k}\Omega \cdot 1\ \text{nF}} \approx {{fe.lp_khz}}\ \text{kHz} \]</li>
+          <li class="fragment" data-fragment-index="3">Pins A0–A3, {{design.adc_ks}}&nbsp;kS/s per channel.</li>
+        </ol>
+      </div>
+    </div>
+    <aside class="notes">
+      Source: proposal §3.3 and the t09 page. One shared bias, four identical channels.
+      High-pass: R = 100 kΩ and a disc capacitance of {{fe.disc_nf}} nF.
+      VERIFY: the {{fe.disc_nf}} nF is the range the material check expects; our discs' capacitance is not recorded yet (checklist blank).
+      Clamp levels: 3.3 V plus one diode drop, and one diode drop below ground, with about 0.65 V per 1N4148.
+      VERIFY: the STM32L475 pin voltage and injected-current limits against the {{fe.clamp_hi}} V clamp level. Its datasheet is not in references/; the t09 page offers 22 kΩ and 470 pF as the cautious variant.
+      A hard knock reaches the ADC limits before the clamps act: by design, reported as a warning.
+    </aside>
+  </section>
+
+  <!-- 8 ------------------------------------------------------------------ -->
+  <section id="loading">
+    <h2>A finding: the running ADC loads the bias and pulls the idle level down</h2>
+    <div class="fig" style="grid-template-columns: 880px 1fr;">
+      <div class="steps" data-figure="adc-loading" data-steps="2" data-alt="ADC loading"></div>
+      <div>
+        <ol class="step-notes">
+          <li>1&nbsp;MΩ bias: the inputs idle at {{adc.before_mv_min}}–{{adc.before_mv_max}}&nbsp;mV while sampling. The same wiring reads {{adc.t00_mv}}&nbsp;mV when the ADC converts only a few times.</li>
+          <li class="fragment" data-fragment-index="0">100&nbsp;kΩ bias and a 10&nbsp;kΩ + 10&nbsp;kΩ divider: {{adc.after_mv_min}}–{{adc.after_mv_max}}&nbsp;mV, noise {{adc.after_rms}} counts RMS.</li>
+        </ol>
+      </div>
+    </div>
+    <div class="math-anchor fragment" data-fragment-index="1">
+      <span class="name">Model.</span>
+      \( R_\text{ADC} \approx \dfrac{1}{f\,C} = \dfrac{1}{ {{design.adc_ks}}\ \text{kS/s} \times {{adc.c_pf}}\ \text{pF} } \approx {{adc.r_mohm}}\ \text{M}\Omega \)
+      &emsp;
+      <span class="dim">\(C\) is fitted to the first measurement. The same \(C\) gives {{adc.after_model_v}}&nbsp;V for the new values.</span>
+    </div>
+    <aside class="notes">
+      Source: docs/bench/STATUS.md, notes on t09, measured 9 December 2026. No t09 log is committed; the values are quoted from STATUS.md.
+      Each conversion takes a little charge from the pin; at {{design.adc_ks}} kS/s that averages to a current, like a resistor to ground.
+      Honest reading of the model: {{adc.c_pf}} pF is not a datasheet value, it is fitted so that the 1 MΩ case gives {{adc.before_model_v}} V. The test of the model is the second case: predicted {{adc.after_model_v}} V, measured {{adc.after_mv_min}}–{{adc.after_mv_max}} mV.
+      Cost of the fix: the high-pass corner moves up to {{fe.hp_lo}}–{{fe.hp_hi}} Hz and the divider draws {{fe.divider_ua}} µA.
+      The test limit is now {{adc.limit}} counts. t09 has not been re-run with the new limit.
+    </aside>
+  </section>
+
+  <!-- 9 ------------------------------------------------------------------ -->
+  <section id="results">
+    <h2>Bring-up on the breadboard: bus, throughput and noise pass</h2>
+    <table>
+      <thead><tr><th>Test</th><th>What it proves</th><th>Result on the breadboard</th></tr></thead>
+      <tbody>
+        <tr><td>t00 board</td><td>Board, probe and serial port work</td>
+            <td><span class="chip part">run</span> No log kept</td></tr>
+        <tr><td>t01 chip ID</td><td>Each module is a BMI160 at the strapped address</td>
+            <td><span class="chip part">run</span> No log kept</td></tr>
+        <tr><td>t02 bus scan</td><td>Each channel reaches one sensor; I8 on the trunk</td>
+            <td><span class="chip pass">pass</span> {{t02.channels}} channels show 0x68; I8 at 0x69</td></tr>
+        <tr><td>t03 bus soak</td><td>The bus carries {{t03.transfers}} transfers without an error</td>
+            <td><span class="chip pass">pass</span> {{t03.errors}} errors in {{t03.seconds}} s at {{t03.khz}} kHz</td></tr>
+        <tr><td>t04 throughput</td><td>Firmware empties nine sensors every {{design.period_ms}} ms</td>
+            <td><span class="chip pass">pass</span> {{t04.minutes}} min, {{t04.overflows}} overflows; round {{t04.loop_avg_ms}} ms average, {{t04.loop_max_ms}} ms at most</td></tr>
+        <tr><td>t05 rate</td><td>Each sensor delivers {{design.odr}} samples/s</td>
+            <td><span class="chip part">partly</span> {{t05.rate_min}}–{{t05.rate_max}} /s, inside ±{{t05.limit_pct}} %. Knock part repeats on the plate</td></tr>
+        <tr><td>t06 noise</td><td>Noise floor, hence the trigger threshold</td>
+            <td><span class="chip pass">pass</span> median {{t06.median_mg}} mg RMS; threshold {{t06.threshold_mg}} mg (5 × median)</td></tr>
+        <tr><td>t09 piezo</td><td>Front end idles at the expected level</td>
+            <td><span class="chip part">partly</span> idle {{adc.after_counts_min}}–{{adc.after_counts_max}} counts (limit {{adc.limit}}); re-run pending</td></tr>
+      </tbody>
+    </table>
+    <aside class="notes">
+      Every number in the right column is read from a log in docs/bench/results/ (t02 to t06, runs of 5 December 2026) or, for t09, from STATUS.md.
+      t00 and t01 ran on the board but no log was saved: no numbers shown. VERIFY: save a t00 and a t01 log before the report.
+      t05: the log ends with RESULT: FAIL because one of {{t05.knocks}} knocks saturated {{t05.worst_sensor}} ({{t05.worst_g}} g) on a loose module. The rate part is valid; the knock part only means something on the plate.
+      t06 is the breadboard reference; the threshold the firmware uses comes from the run on the mounted plate. Noisiest sensor: {{t06.noisiest}} at {{t06.noisiest_mg}} mg.
+      t04: largest buffer level {{t04.max_level}} frames of {{bus.fifo_frames}}; {{t04.i2c_errors}} I2C errors.
+    </aside>
+  </section>
+
+  <!-- 10 ----------------------------------------------------------------- -->
+  <section id="faults">
+    <h2>Four faults found on the bench: what we changed, and what is still open</h2>
+    <div class="fixes">
+      <div class="hd">What we saw</div><div class="hd">What we changed</div>
+      <div class="row">
+        <div>One module delivered no frames, and the throughput test still printed {{first.t04_result}}.</div>
+        <div>The test now fails on any frame count outside the limit. The module is replaced by the spare.</div>
+      </div>
+      <div class="row fragment">
+        <div>Output rates differ by module: {{first.t04_dev_min}} % to {{first.t04_dev_max}} % from {{design.odr}} Hz.</div>
+        <div>Limit ±{{limit.old_pct}} % → ±{{limit.new_pct}} %. Batches carry the board's time; the host uses each sensor's measured rate.</div>
+      </div>
+      <div class="row fragment">
+        <div>A stuck bus counted as an ordinary error: {{busfix.old_ms}} ms per sensor, {{busfix.old_round_s}} s per round.</div>
+        <div>A stuck bus ends as a timeout after {{busfix.timeout_ms}} ms; the round stops and bus recovery runs. Recovery is not yet tried on the board.</div>
+      </div>
+      <div class="row open fragment">
+        <div>Laptop charger: 60 Hz on all four piezo inputs, {{hum.triggers}} false triggers in about {{hum.seconds}} s.</div>
+        <div><span class="chip todo">open</span> On battery: {{hum.battery_rms}} counts RMS, no false trigger. A trigger that ignores 60 Hz is not designed yet.</div>
+      </div>
+    </div>
+    <aside class="notes">
+      Sources: STATUS.md ("Modules after the first bench run", "Notes on the sensor bus", "Notes on t09"); logs 2026-12-03_t04_full.log and 2026-12-05_132410_t04.log.
+      Row 1: {{first.t04_silent}} gave 0 frames; the fault moved with the module to another channel. Cause unknown: its diagnostic line was never read. There is no spare left.
+      Row 2: the BMI160 datasheet gives the output rate ±1 %; our modules measure {{t04.dev_min}} % to {{t04.dev_max}} % in the latest run, against the board's own oscillator (another ±1 %).
+      Row 3: {{busfix.old_round_s}} s per round was longer than the {{busfix.watchdog_s}} s watchdog of the recovery test. Also: the bus clock moved to the 16 MHz oscillator, which raises the data set-up time from {{busfix.setup_before_ns}} ns to {{busfix.setup_after_ns}} ns.
+      Row 4: with the charger, idle noise is {{hum.rms_min}}–{{hum.rms_max}} counts RMS (limit {{hum.rms_limit}}) and the {{hum.trigger_counts}}-count trigger fires by itself. Ideas, not decided: threshold scaled from the idle noise, or trigger on the deviation from a short running mean.
+      Not on the slide: a hard knock next to a loose module shook its connector ({{first.t05_errors}} I2C errors, no data from knock {{first.t05_knock}} on) and that test also still passed; it now reports a silent sensor.
+    </aside>
+  </section>
+
+  <!-- 11 ----------------------------------------------------------------- -->
+  <section id="assembly">
+    <h2>Assembly: sensors rigid on the plate, plate isolated from the table</h2>
+    <div class="fig" style="grid-template-columns: 400px 1fr; gap: 44px;">
+      <div class="rules">
+        <div><b>Isolation</b>Four foam feet near the corners. The Discovery board stays on the base, without foam.</div>
+        <div><b>Glue</b>A thin layer of cyanoacrylate under each module and each brass face. No foam tape, no drilling.</div>
+        <div><b>Cables</b>Taped flat, shortest way to one long edge. Cable ties only off the plate.</div>
+      </div>
+      <div class="photos">
+        <figure class="photo" data-photo="module.jpg" data-what="soldered module"><figcaption>Module, straps soldered</figcaption></figure>
+        <figure class="photo" data-photo="plate-before.jpg" data-what="plate before gluing"><figcaption>Laid out, before gluing</figcaption></figure>
+        <figure class="photo" data-photo="plate-after.jpg" data-what="plate after gluing"><figcaption>Glued, wires routed</figcaption></figure>
+        <figure class="photo" data-photo="template.jpg" data-what="paper template"><figcaption>Paper template under the plate</figcaption></figure>
+        <figure class="photo" data-photo="base-feet.jpg" data-what="base with foam feet"><figcaption>Base and foam feet</figcaption></figure>
+        <figure class="photo" data-photo="setup.jpg" data-what="whole setup"><figcaption>The whole setup</figcaption></figure>
+      </div>
+    </div>
+    <aside class="notes">
+      Source: proposal §3.4 and docs/bench/assembly.md. Status: the plate is being assembled.
+      Photos: see media/photos/README.md for the shots and file names. A grey box means the photo is not there yet.
+      Foam tape under a sensor would damp exactly what we measure. 2 mm acrylic cracks, so nothing is drilled.
+      The calibration describes the plate as built: moving a foot, a cable or a module means calibrating again.
+      VERIFY: the mounting comparison (T8, tape against glue) has not been run; there is no spare module for it.
+    </aside>
+  </section>
+
+  <!-- 12 ----------------------------------------------------------------- -->
+  <section id="benchmark1">
+    <h2>Benchmark 1: the strongest calibrated accelerometer names the zone</h2>
+    <div class="split">
+      <div>
+        <ol class="step-notes">
+          <li>Decision on the board, from the peak amplitudes \(A_i\) and the gains \(c_i\):
+            \[ \text{zone} = \arg\max_{i = 0 \dots 8}\; c_i A_i \]</li>
+          <li class="fragment">Ratio guard: answer only if the largest value is at least \(r\) times the second; \(r\) ≈ {{design.guard_r}}, to be tuned.</li>
+          <li class="fragment">Floor: even a perfect answer, reported as the cell centre, is off by {{b1.floor_cm}}&nbsp;cm on average.</li>
+        </ol>
+        <p class="todo-slot small fragment">Zone accuracy: TODO after first run</p>
+      </div>
+      <div class="fragment">
+        <table class="tight">
+          <thead><tr><th>Knock to screen</th><th>ms</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Window after the trigger</td><td class="num">{{lat.window_ms}}</td><td class="dim">design</td></tr>
+            <tr><td>Wait for the next readout</td><td class="num">≤ {{lat.period_ms}}</td><td class="dim">design</td></tr>
+            <tr><td>Readout round</td><td class="num">≤ {{lat.loop_ms}}</td><td class="dim">measured, t04</td></tr>
+            <tr><td>Result line on the serial port</td><td class="num">{{lat.line_ms}}</td><td class="dim">computed</td></tr>
+            <tr><td>Laptop: read and draw</td><td colspan="2" class="accent">to be measured</td></tr>
+            <tr><td>End to end, target ≤ {{design.latency_ms}}</td><td colspan="2" class="accent">to be measured</td></tr>
+          </tbody>
+        </table>
+        <p class="todo-slot small" style="margin-top: 22px;">Latency: TODO after first run</p>
+      </div>
+    </div>
+    <aside class="notes">
+      Source: proposal §5.1, §4.2 (windows), §7.4 (floor and targets).
+      Benchmark 1 has not run on hardware. No accuracy, no latency, no claim that it works. TODO after first run: replace both dashed boxes.
+      Amplitude only: at {{design.odr}} Hz the arrival-time differences across the plate are below one sample period.
+      Floor: mean distance from a uniform point in a {{plate.cell}} cell to its centre, computed numerically in build_numbers.py; the proposal quotes the same value.
+      Budget: the known parts add up to about {{lat.known_ms}} ms in the worst case, which leaves about {{lat.left_ms}} ms for the laptop. It is a budget from design values and one measured loop time, not a measurement. The end-to-end number comes from T12: phone slow-motion video of knock and screen.
+      VERIFY: the {{lat.window_ms}} ms window after the trigger is the proposal's value; the Benchmark 1 firmware may use a shorter one.
+      Gains c_i come from T7 (20 knocks next to each sensor), which needs the assembled plate.
+    </aside>
+  </section>
+
+  <!-- 13 ----------------------------------------------------------------- -->
+  <section class="big" id="demo">
+    <h1>Live demo</h1>
+    <ol>
+      <li>A knock in each of the nine cells.</li>
+      <li>The board names the zone; the avatar on the laptop answers.</li>
+      <li>A knock on a border between two cells.</li>
+    </ol>
+    <p class="todo-slot" style="font-size: 22px; max-width: 760px; margin-top: 30px;">Planned script, not yet run: TODO after first run</p>
+    <div class="demo-slot" data-video="media/demo.mp4"></div>
+    <aside class="notes">
+      TODO after first run: adjust the three lines to what is actually shown, then delete the dashed box.
+      The three lines are the plan (proposal §5). Benchmark 1 has not run on hardware; do not present them as a result.
+      If the live system does not cooperate, put a recording at media/demo.mp4: a player then appears on this slide. Without the file the slide shows nothing there.
+      Run the laptop on battery: the charger puts 60 Hz on the piezo inputs.
+    </aside>
+  </section>
+
+  <!-- 14 ----------------------------------------------------------------- -->
+  <section id="next">
+    <h2>Next: finish the plate, record the dataset, then beat the {{b1.floor_cm}} cm floor</h2>
+    <div class="cols4">
+      <div><b>Plate</b>Finish the assembly. Repeat scan, noise and knock tests on it; then gain calibration and piezo timing.</div>
+      <div class="fragment"><b>Dataset</b>{{design.grid}} grid, {{design.knocks_per_point}} knocks per point, two people: about {{design.dataset_knocks}} knocks.</div>
+      <div class="fragment"><b>Benchmark 2</b>Four methods on the same recordings: weighted centroid, amplitude model, piezo arrival times, regression. Target: median error ≤ {{design.b2_target_cm}} cm.</div>
+      <div class="fragment open"><b>Open</b>A piezo trigger that ignores the charger's 60 Hz. Latency, false triggers and the 30-minute recovery test.</div>
+    </div>
+    <aside class="notes">
+      Source: proposal §6 (methods 2a to 2d), §7.1 (dataset), §8 (tests), STATUS.md (open items).
+      Remaining tests: T5 knock part, T6 on the plate, T7 gain calibration, T8 mounting comparison (needs a spare module), T10 and T11 piezo timing and ring-down, T12 latency and false triggers, T13 recovery, T14 supply current.
+      2a weighted centroid; 2b amplitude model fitted by least squares; 2c time differences of arrival on the piezos; 2d k-NN, Gaussian process or a small MLP on amplitude ratios and time differences.
+      Honest test of Benchmark 2: leave-points-out, positions never seen in training.
+    </aside>
+  </section>
+
+  <!-- backup -------------------------------------------------------------- -->
+  <section class="big" id="backup">
+    <h1>Backup</h1>
+    <ol style="list-style: none; padding: 0;">
+      <li>Pin map · bill of materials · test list · ratio guard · breadboard layout</li>
+    </ol>
+  </section>
+
+  <section id="pins">
+    <h2>Backup: pin map</h2>
+    <table data-table="pins"></table>
+    <aside class="notes">
+      Source: the pin map in firmware/knock-bench/src/board.rs, copied by build_numbers.py.
+      Piezo inputs in scan order: A0 = PC5 = ADC1_IN14, A1 = PC4 = ADC1_IN13, A2 = PC3 = ADC1_IN4, A3 = PC2 = ADC1_IN3.
+      VERIFY: the header-to-pin nets come from the Zephyr board files, not from ST's user manual UM2153.
+    </aside>
+  </section>
+
+  <section id="bom">
+    <h2>Backup: bill of materials</h2>
+    <div class="two-col">
+      <table class="tight" data-table="bom" data-part="1/2"></table>
+      <table class="tight" data-table="bom" data-part="2/2"></table>
+    </div>
+    <aside class="notes">
+      Source: proposal §3.1, copied by build_numbers.py (details in brackets left out).
+      The 1 MΩ resistors are no longer used. A spare BMI160 module is needed again: the spare replaced a faulty module.
+    </aside>
+  </section>
+
+  <section id="tests">
+    <h2>Backup: the fourteen tests of the plan and where each stands</h2>
+    <div class="two-col">
+      <table class="tight" data-table="tests" data-part="1/2"></table>
+      <table class="tight" data-table="tests" data-part="2/2"></table>
+    </div>
+    <aside class="notes">
+      Test names: proposal §8. Status: bench logs and STATUS.md; build_numbers.py keeps the source of each line.
+      "run" = ran on the board, no log kept. "partly" = part of the test is valid, the rest needs the plate or a re-run.
+    </aside>
+  </section>
+
+  <section id="guard">
+    <h2>Backup: what the ratio guard costs between two sensors</h2>
+    <div class="split">
+      <div>
+        <ol class="step-notes">
+          <li>Rule: answer only if \( c_1 A_1 \ge r \cdot c_2 A_2 \), with 1 and 2 the two largest.</li>
+          <li>Model, spreading only: \( A \propto \rho^{-1/2} \). On the line between two sensors a distance \(s\) apart, a knock at distance \(d\) from the nearer one passes when
+            \[ \sqrt{\frac{s - d}{d}} \ge r \;\Longleftrightarrow\; d \le \frac{s}{1 + r^2} \]</li>
+        </ol>
+      </div>
+      <div>
+        <table class="tight">
+          <thead><tr><th>\(r\)</th><th>Spacing \(s\)</th><th>Answered within \(d\)</th><th>Uncertain band</th></tr></thead>
+          <tbody>
+            <tr><td>{{guard.r_lo}}</td><td>{{guard.s_lo}} cm</td><td>{{guard.lo_short.reach}} cm</td><td>{{guard.lo_short.band}} cm</td></tr>
+            <tr><td>{{guard.r_lo}}</td><td>{{guard.s_hi}} cm</td><td>{{guard.lo_long.reach}} cm</td><td>{{guard.lo_long.band}} cm</td></tr>
+            <tr><td>{{guard.r_hi}}</td><td>{{guard.s_lo}} cm</td><td>{{guard.hi_short.reach}} cm</td><td>{{guard.hi_short.band}} cm</td></tr>
+            <tr><td>{{guard.r_hi}}</td><td>{{guard.s_hi}} cm</td><td>{{guard.hi_long.reach}} cm</td><td>{{guard.hi_long.band}} cm</td></tr>
+          </tbody>
+        </table>
+        <p class="math-anchor small">
+          <span class="name">A model, not a measurement.</span>
+          Below 200&nbsp;Hz the plate answers with a few modes, not an outgoing wave. \(r\) is tuned on recorded knocks.
+        </p>
+      </div>
+    </div>
+    <aside class="notes">
+      Rule and the range of r: proposal §5.1. Spacings: neighbouring sensors are {{design.spacing}} apart.
+      The spreading law is the proposal's amplitude model (method 2b) with damping and the near-field term left out; damping makes the ratio larger, so the band is an upper estimate within that model.
+      The proposal itself expects this model to be biased in the accelerometer band (§6.1): only about six plate modes lie below 200 Hz. The table shows the size of the effect to expect, nothing more.
+      VERIFY: none of these four values has been measured.
+    </aside>
+  </section>
+
+  <section id="breadboard">
+    <h2>Backup: one piezo channel on the breadboard</h2>
+    <div class="fig" style="grid-template-columns: 1040px 1fr;">
+      <div class="steps" data-figure="breadboard-layout" data-alt="Breadboard layout of one piezo channel"></div>
+      <div class="photo-column">
+        <figure class="photo" data-photo="breadboard.jpg" data-what="breadboard"><figcaption>Multiplexer and piezo front end, as built</figcaption></figure>
+        <figure class="photo" data-photo="piezo.jpg" data-optional data-what="piezo disc"><figcaption>A piezo disc with its leads</figcaption></figure>
+      </div>
+    </div>
+    <aside class="notes">
+      Source: the layout and the hole table in docs/bench/tests/t09_piezo_dc.md.
+      Row 1 left is the node ADCj, row 1 right the node Pj, row 4 left the ground row. One channel takes four rows; the fifth stays empty.
+      Diode bands: D1 at the 3V3 rail, D2 at row 1.
+    </aside>
+  </section>
+
+</div></div>
+
+<script src="vendor/reveal.js/dist/reveal.js"></script>
+<script src="vendor/reveal.js/dist/plugin/math.js"></script>
+<script src="vendor/reveal.js/dist/plugin/notes.js"></script>
+<script src="js/deck.js"></script>
+</body>
+</html>
