@@ -53,7 +53,7 @@ import numpy as np
 DEFAULT_BAUD = 921_600
 
 #: Piezo positions in cm, origin at the plate centre; channel k = Pk.
-PIEZO_POS_CM = np.array([[-5.0, 3.33], [5.0, 3.33], [5.0, -3.33], [-5.0, -3.33]])
+PIEZO_POS_CM = np.array([[-13.0, 5.0], [13.0, 5.0], [13.0, -5.0], [-13.0, -5.0]])
 
 #: Defaults used when a piezo stream carries no `# meta` line.
 PIEZO_RATE_HZ = 100_000.0
@@ -1361,7 +1361,7 @@ def _parse_pos(text: str) -> tuple[float, float]:
     try:
         x, y = (float(v) for v in text.split(","))
     except ValueError:
-        raise argparse.ArgumentTypeError("expected X,Y in cm, e.g. 0,0 or -5,3.33")
+        raise argparse.ArgumentTypeError("expected X,Y in cm, e.g. 0,0 or -8,4")
     return x, y
 
 
@@ -1369,7 +1369,7 @@ def build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(
         description="Record and analyse the knock-localization bench-test CSV streams.",
         epilog=(
-            "For a position with negative x write --known-pos=-5,3.33 "
+            "For a position with negative x write --known-pos=-8,4 "
             "(with '=') so it is not read as an option."
         ),
     )
