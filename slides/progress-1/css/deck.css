@@ -107,7 +107,7 @@ html, body, .reveal-viewport { background: var(--bg); }
 .reveal table td:first-child, .reveal table th:first-child { white-space: nowrap; }
 .reveal table.tight { font-size: 0.625em; }
 .reveal table.tight th, .reveal table.tight td { padding: 6px 12px 6px 0; }
-.reveal table .num { font-variant-numeric: tabular-nums; }
+.reveal table .num { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 48px; align-items: start; }
 .split { display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 56px; align-items: start; }
 

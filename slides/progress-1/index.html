@@ -55,29 +55,32 @@
 
   <!-- 3 ------------------------------------------------------------------ -->
   <section id="plate">
-    <h2>Nine accelerometers at the cell centres, four piezo discs at the grid crossings</h2>
+    <h2>Nine accelerometers at the cell centres, four piezo discs near the corners</h2>
     <div class="fig">
       <div class="steps" data-figure="plate-layout" data-steps="4" data-alt="Plate layout"></div>
       <div>
         <ol class="step-notes">
-          <li>Plate {{plate.size}}, {{plate.thickness}} thick; 3 × 3 cells of {{plate.cell}}; four foam feet.</li>
+          <li>Plate {{plate.size}}, {{plate.thickness}} thick; 3 × 3 cells of {{plate.cell}}; a foam foot in each corner.</li>
           <li class="fragment" data-fragment-index="0">I0–I8: one BMI160 per cell. Zone number = sensor number.</li>
-          <li class="fragment" data-fragment-index="1">P0–P3: piezo discs at {{plate.piezo_xy}}&nbsp;cm.</li>
-          <li class="fragment" data-fragment-index="2">Side view: every part is glued to the underside. The wires drop in a slack arc to the base and are fixed there.</li>
+          <li class="fragment" data-fragment-index="1">P0–P3: piezo discs at {{plate.piezo_xy}}&nbsp;cm, moved outwards from {{plate.piezo_xy_first}} before gluing.</li>
+          <li class="fragment" data-fragment-index="2">Every part is glued to the underside, so the whole top face is free for knocking. Each wire drops in a slack arc to the base.</li>
         </ol>
-        <p class="math-anchor fragment" data-fragment-index="3">
-          <span class="name">Why underneath.</span>
-          The whole top face stays free for knocking. Breadboards and Discovery board stay on the base: the plate weighs only about {{plate.mass_g}}&nbsp;g.
-        </p>
+        <div class="math-anchor fragment" data-fragment-index="3">
+          <span class="name">Why outwards.</span>
+          For the arrival-time method,
+          \( \sigma_\text{position} = D \cdot v\,\sigma_t \).
+          Median of the geometry factor \(D\) over the {{dop.points}} test points: {{dop.first}} before, {{dop.now}} now.
+          <span class="dim">Computed, not measured.</span>
+        </div>
       </div>
     </div>
     <aside class="notes">
-      Source: proposal §2 for the positions. Origin at the plate centre, coordinates in cm. The drawing is a top view through the transparent plate.
-      Mounting on the underside, wires in a slack arc and feet of about 30 mm are the decision of 10 December 2026.
-      VERIFY: docs/bench/assembly.md and proposal §3.4 still describe the earlier plan (parts on the top face, wires taped flat to one long edge, feet of 10 to 12 mm). Check the updated assembly page before presenting.
-      VERIFY: the piezo positions may still move outwards; the figure and this slide follow the proposal.
-      The Discovery board sits on the base without foam: its own accelerometer is the table reference.
-      Why the mass matters: board and breadboards would add a mass comparable to the plate's and change how it vibrates.
+      Source: proposal §2 for the grid and the sensors, docs/bench/assembly.md for the mounting. Origin at the plate centre, coordinates in cm. The drawing is a top view through the transparent plate; the side view is schematic.
+      Piezo positions: decided on 10 December 2026, defined in figures/plate-layout.tex. VERIFY: the proposal and assembly.md still give {{plate.piezo_xy_proposal}} cm. The channel mapping is unchanged: Pk on pin Ak.
+      Geometry factor: position error = D × wave speed × timing error, for independent timing errors on the four discs; D depends only on where the knock is relative to the discs (the dilution of precision of satellite navigation; formula in the report, section on Benchmark 2). Seen from far outside the disc rectangle the four discs lie in nearly the same direction, so the time differences fix the direction of the knock but not its distance. build_numbers.py computes both medians over the test grid of proposal §7.1.
+      Feet: {{plate.foot_cm}} cm squares of stacked foam, about 30 mm tall: tall enough for the downward connectors and the wire bend. VERIFY: assembly.md says 3 × 3 cm squares.
+      Wires: no wire touches the plate and no arc is taut. A wire slapping the plate is a fake knock; a taut one carries table vibration to the sensor.
+      Breadboards and Discovery board stay on the base: the plate weighs only about {{plate.mass_g}} g, and they would add a comparable mass. The Discovery board sits there without foam: its own accelerometer is the table reference.
       Status: nothing is glued yet. The figure is the plan, not a photo.
     </aside>
   </section>
@@ -130,6 +133,7 @@
     </div>
     <aside class="notes">
       Source: proposal §4.1. Sensor data alone is {{bus.payload_pct}} % of the bus; the proposal estimates {{design.bus_estimate}} % with multiplexer writes, FIFO-length reads and addressing.
+      At 800 Hz the sensor data alone would be {{bus.payload_pct_800}} % of the bus: no room for the addressing.
       Measured in t04: one readout round takes {{t04.loop_avg_ms}} ms on average, {{bus.loop_pct}} % of the {{design.period_ms}} ms period. That is time, not bytes, and the transfers are blocking, so the two figures are close but not the same thing.
       Each sensor's FIFO holds {{bus.fifo_frames}} frames, {{bus.fifo_ms}} ms, so one late round loses nothing.
       Why accelerometers at all if 400 Hz is slow: they are cheap, digital and give the amplitude near each cell, which is all Benchmark 1 needs.
@@ -201,7 +205,7 @@
       <div>
         <ol class="step-notes">
           <li>1&nbsp;MΩ bias: the inputs idle at {{adc.before_mv_min}}–{{adc.before_mv_max}}&nbsp;mV while sampling. The same wiring reads {{adc.t00_mv}}&nbsp;mV when the ADC converts only a few times.</li>
-          <li class="fragment" data-fragment-index="0">100&nbsp;kΩ bias and a 10&nbsp;kΩ + 10&nbsp;kΩ divider: {{adc.after_mv_min}}–{{adc.after_mv_max}}&nbsp;mV, noise {{adc.after_rms}} counts RMS.</li>
+          <li class="fragment" data-fragment-index="0">100&nbsp;kΩ bias and a 10&nbsp;kΩ + 10&nbsp;kΩ divider: <span style="white-space: nowrap">{{adc.after_mv_min}}–{{adc.after_mv_max}}&nbsp;mV</span>, noise {{adc.after_rms}} counts RMS.</li>
         </ol>
       </div>
     </div>
@@ -242,7 +246,7 @@
         <tr><td>t06 noise</td><td>Noise floor, hence the trigger threshold</td>
             <td><span class="chip pass">pass</span> median {{t06.median_mg}} mg RMS; threshold {{t06.threshold_mg}} mg (5 × median)</td></tr>
         <tr><td>t09 piezo</td><td>Front end idles at the expected level</td>
-            <td><span class="chip pass">pass</span> idle {{t09.idle_min}}–{{t09.idle_max}} counts (limit {{adc.limit}}), noise ≤ {{t09.rms_max}} counts RMS; on battery</td></tr>
+            <td><span class="chip pass">pass</span> idle {{t09.idle_min}}–{{t09.idle_max}} counts (limit {{adc.limit}}), noise ≤ {{t09.rms_max}} counts RMS</td></tr>
       </tbody>
     </table>
     <aside class="notes">
@@ -295,24 +299,25 @@
     <div class="rules across">
       <div><b>Underside</b>Modules, piezo discs and wires go under the plate. The whole top face is free for knocking.</div>
       <div><b>Glue</b>A thin layer of cyanoacrylate under each module and each brass face. No foam tape, no drilling.</div>
-      <div><b>Wires</b>Each module's wires drop in a slack arc to the base and are fixed there.</div>
-      <div><b>Feet</b>Four foam feet, about 30&nbsp;mm tall. Breadboards and Discovery board stay on the base.</div>
+      <div><b>Wires</b>Each bundle drops in a slack arc to the base and is taped there. No wire touches the plate.</div>
+      <div><b>Feet</b>A foam foot in each corner, about 30&nbsp;mm tall. Breadboards and Discovery board stay on the base.</div>
     </div>
     <div class="photos four">
       <figure class="photo" data-photo="module-forward.jpg" data-what="module, component side"><figcaption>Module: soldered CS link (red)</figcaption></figure>
       <figure class="photo" data-photo="module-backward.jpg" data-what="module, other side"><figcaption>Same module: SAO link (yellow)</figcaption></figure>
       <figure class="photo" data-photo="piezo.jpg" data-what="piezo disc"><figcaption>Piezo disc: red on the ceramic, yellow on the brass</figcaption></figure>
-      <figure class="photo" data-photo="plate-before.jpg" data-rotate="180" data-what="plate on its template"><figcaption>Plate on the paper template, before assembly</figcaption></figure>
+      <figure class="photo" data-photo="plate-before.jpg" data-rotate="180" data-what="plate on its template"><figcaption>Plate on the first paper template, before assembly</figcaption></figure>
       <figure class="photo" data-photo="setup.jpg" data-what="whole setup"><figcaption>Before assembly: parts still lying on top</figcaption></figure>
       <figure class="photo" data-photo="base-feet.jpg" data-what="plate on its feet"><figcaption>Plate on its foam feet, before assembly</figcaption></figure>
       <figure class="photo" data-photo="base-feet-single.jpg" data-what="one foam foot"><figcaption>One foot: five foam squares so far</figcaption></figure>
       <figure class="photo" data-photo="plate-after.jpg" data-what="plate after gluing"><figcaption>After gluing</figcaption></figure>
     </div>
     <aside class="notes">
-      Source for the glue: proposal §3.4 and docs/bench/assembly.md. Mounting on the underside, the slack arcs and the 30 mm feet are the decision of 10 December 2026.
-      VERIFY: assembly.md and proposal §3.4 still describe parts on the top face, wires taped flat to one long edge and feet of 10 to 12 mm. Check the updated pages before presenting.
-      VERIFY: why a slack arc. Presumably so that a wire neither pulls on the plate nor carries table vibration into it; the reason is not written down yet.
+      Source: proposal §3.4 and docs/bench/assembly.md.
+      Why underneath: every test point can be knocked where it is drawn, and nobody can hit a part or a wire. Why slack: a taut wire carries the table's vibration to the sensor and pulls on the glue joint; a wire that slaps the plate is a fake knock.
+      Feet: tall enough for the downward connectors and the wire bend plus 5 mm, about 30 mm, which is 15 layers of the 2 mm foam.
       Every photo shows the state before assembly: nothing is glued, the parts lie on top of the plate, and the feet in the photos are five foam squares, lower than the 30 mm planned. The last frame waits for plate-after.jpg.
+      The template in the photo is the first one: its circles mark the earlier piezo positions at the inner grid crossings. The marks will be copied to the top face of the plate with a fine marker and show through it.
       The plate photo is shown turned by 180° so that the labels I0 to I8 read upright.
       Foam tape under a sensor would damp exactly what we measure. 2 mm acrylic cracks, so nothing is drilled.
       The calibration describes the plate as built: moving a foot, a wire or a module means calibrating again.
@@ -355,7 +360,7 @@
       </div>
     </div>
     <aside class="notes">
-      Source: proposal §5.1 and §7.4 (floor and targets); docs/app/benchmark1.md (firmware knock_live: settings and latency budget); host/live/README.md on branch feat/b1-host (laptop program).
+      Source: proposal §5.1 and §7.4 (floor and targets); docs/app/benchmark1.md (firmware knock_live: settings and latency budget); host/live/README.md (laptop program).
       Benchmark 1 has not run on hardware. No accuracy, no measured latency, no claim that it works. TODO after first run: replace both dashed boxes.
       Status: the firmware builds and its decision and line formats are unit-tested on a PC; the laptop program (avatar, plate map, evaluation session) was developed with simulated and replayed lines only.
       VERIFY: 155 driver tests and 186 host tests pass, as reported by the people who wrote them; the counts are not written in a document.
