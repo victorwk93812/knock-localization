@@ -4,7 +4,10 @@
 //! The ADC scans the channels in a fixed order, so the sample stream is
 //! *interleaved*: `ch0, ch1, ch2, ch3, ch0, ch1, ...`. One group of
 //! [`CHANNELS`] samples is a [`Frame`]. Samples are raw 12-bit counts
-//! (0..=[`ADC_MAX`]); the front end idles at mid-scale ([`MID_SCALE`]).
+//! (0..=[`ADC_MAX`]). The front end is biased to mid-supply, but while the
+//! ADC scans the inputs idle at about 1900 counts (1.53 V), below mid-scale
+//! ([`MID_SCALE`], 2048): the sampling ADC loads the bias network. Nothing
+//! here relies on the absolute level; baselines are measured.
 //!
 //! - [`frames`], [`channel`], [`deinterleave`]: split the interleaved stream.
 //! - [`IdleStats`]: exact running mean / RMS noise / min / max per channel.
@@ -25,7 +28,10 @@ pub const CHANNELS: usize = 4;
 /// Largest 12-bit ADC code (the upper rail).
 pub const ADC_MAX: u16 = 4095;
 
-/// Nominal idle level of the mid-rail-biased front end, in counts.
+/// Mid-scale of the 12-bit range, in counts: the level of the mid-rail bias
+/// without sampling load, and the starting value of a baseline before one has
+/// been measured. While the ADC scans, the inputs idle lower, at about 1900
+/// counts (1.53 V).
 pub const MID_SCALE: u16 = 2048;
 
 /// One scan: one sample per channel, in channel order.

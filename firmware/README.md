@@ -10,7 +10,11 @@ kit (STM32L475VG), built on [Embassy](https://embassy.dev).
 | `knock-app` | The application firmware. One binary, `knock_live`: Benchmark 1 live (zone of each knock as `HIT` / `FEAT` lines on the virtual COM port). Uses the `knock-bench` library. See [`docs/app/benchmark1.md`](../docs/app/benchmark1.md). |
 
 Status: everything here compiles and the `knock-drivers` tests pass on the host.
-**Nothing has been run on hardware yet.**
+**On hardware,** `t00` to `t06` and `t09` have run, on the breadboard before
+the plate was assembled; the saved logs and what each is worth are listed in
+[`docs/bench/results/README.md`](../docs/bench/results/README.md), the notes
+in [`docs/bench/STATUS.md`](../docs/bench/STATUS.md). **Not run on hardware
+yet:** `t07`, `t10`, `t13` and the application `knock_live`.
 
 ## Build and test
 

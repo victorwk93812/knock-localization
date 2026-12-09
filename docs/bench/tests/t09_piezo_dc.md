@@ -209,17 +209,33 @@ and failed.
 
 - **The running ADC loads the input.** Each conversion takes a little charge
   from the pin. At 100 000 conversions per second per channel that adds up to
-  an average current, as if a resistor of about 1 / (f × C) hung from the pin to
-  ground: with about 5.7 pF, about 1.75 MΩ. (The 5.7 pF is fitted to our
-  measurement, not taken from the datasheet.)
-- **With 1 MΩ** this made a divider: 1.65 V × 1.75 / 2.75 = 1.05 V. Measured in
-  t09: 1048, 1050, 1010, 1032 mV. The four channels' current also pulled VMID
-  itself down through the 50 kΩ source resistance of the old divider. t00, which
-  converts only a few times, read 1594–1601 mV on the same wiring.
-- **With 100 kΩ and the 10 kΩ + 10 kΩ divider** the model gives about 1.54 V
-  (1907 counts). Measured: idle mean 1908.1, 1908.4, 1894.3, 1893.2 counts
+  an average current, as if a resistor R_adc = 1 / (f × C) hung from the pin to
+  ground. C is the ADC's sampling capacitance, 5–6 pF, so R_adc is 1.7–2 MΩ.
+  (C is fitted to our measurements, not taken from the datasheet; see the
+  last point.)
+- **Measured with 1 MΩ** in t09: 1048, 1050, 1010, 1032 mV, about 1.035 V on
+  average, instead of 1.65 V. t00, which converts only a few times, read
+  1594–1601 mV on the same wiring: the load is there only while sampling.
+- **First estimate.** The bias resistor alone against R_adc = 1.75 MΩ
+  (5.7 pF): 1.65 V × 1.75 / 2.75 = 1.05 V. This is the estimate from which
+  the 5.7 pF was taken. It leaves out two resistances that are also in the
+  path from VMID to the pin: the 10 kΩ series resistor, and the source
+  resistance of the VMID divider (50 kΩ for 100 kΩ + 100 kΩ), which the four
+  channels share, so that it counts four times for each of them.
+- **Full model.** Idle level = 1.65 V × R_adc / (R_adc + series resistor +
+  bias resistor + 4 × divider source resistance). For the first network that
+  is 1.65 V × 1.75 / (1.75 + 0.01 + 1 + 0.2) = 0.98 V with the same 1.75 MΩ:
+  6 % below the measured 1.035 V.
+- **With 100 kΩ and the 10 kΩ + 10 kΩ divider** the full model gives
+  1.65 V × 1.75 / (1.75 + 0.01 + 0.1 + 0.02) = 1.54 V (1907 counts).
+  Measured: idle mean 1908.1, 1908.4, 1894.3, 1893.2 counts
   (1538, 1538, 1526, 1525 mV), RMS 2.3–2.6 counts. That level is right for this
   design, so the test's limit is centred on 1900 counts, not on 2048.
+- **One capacitance does not fit both networks exactly.** Fitting the full
+  model to each measured mean gives R_adc = 2.04 MΩ (4.9 pF) for the first
+  network and 1.68 MΩ (5.9 pF) for the present one; 5.7 pF is neither. The
+  present network fixes the value poorly, because its level is only 0.12 V
+  below 1.65 V. Read the figures as "5 to 6 pF".
 
 What the smaller resistors cost:
 

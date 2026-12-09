@@ -103,7 +103,7 @@ Steps: [assembly.md](assembly.md).
 - [ ] Cell lines, part positions and the 35 test points copied from the 1:1 template to the top face
 - [ ] 9 modules glued to the underside at the cell centers, same orientation, on the marks seen through the plate
 - [ ] 4 piezos glued to the underside at (±13, ±5) cm (center 2 cm from the short edge, 5 cm from the long edge), brass face against the plate
-- [ ] Each bundle drops to the base in a slack arc and is taped there; nothing touches the plate; one exit edge; strain relief at the breadboard
+- [ ] Each bundle drops to the base in a slack arc and is taped there; nothing touches the plate; all bundles run on the base toward one long edge; strain relief at the breadboard
 - [ ] 4 foam feet in the corners, at least 5 mm clear of the corner modules and the discs, equally tall
 - [ ] t02 re-run on the assembled plate: all sensors still found
 - [ ] **T5 (t05), knocks, mounted:** hardest knock peak: ______ g on I__ (< 15.5)

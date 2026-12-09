@@ -44,7 +44,7 @@ The plate is 30 cm (x) × 20 cm (y), divided into a 3 × 3 grid of **10 × 6.67 
 
 - **I0–I8:** nine GY-BMI160 modules at the centers of the nine cells. **Zone ID = sensor ID** (0–8).
 - **P0–P3:** Φ27 piezo discs at **(±13, ±5) cm**, 2 cm in from the short edges and 5 cm in from the long edges: P0 (−13, +5) on A0, P1 (+13, +5) on A1, P2 (+13, −5) on A2, P3 (−13, −5) on A3. They were first planned at the four inner grid intersections, (±5, ±3.33) cm, and were moved on 10 December 2026, before anything was glued. The discs sit near the short edges because the arrival-time method (2c) locates a knock well only inside and close to the rectangle the discs span, and that rectangle now covers most of the plate (numbers in §6, 2c).
-- **Electronics off the plate.** The plate itself weighs only about **140 g**. The Discovery board plus breadboard would add a comparable mass, cover most of the center cell and dominate the plate's vibration modes. They sit on the table next to the plate instead, and all sensor cables leave from one edge.
+- **Electronics off the plate.** The plate itself weighs only about **140 g**. The Discovery board plus breadboard would add a comparable mass, cover most of the center cell and dominate the plate's vibration modes. They sit next to the plate instead, on the base board that lies on the table; each sensor bundle drops to the base under the plate, and all bundles run on the base toward one long edge (§3.4).
 - **Table reference sensor (new):** the Discovery board's onboard LSM6DSL now sits on the table, so it measures **table-borne** vibration. It is used to reject false triggers (someone bumping the table), see §4.2.
 - **Grid marking:** print a 1:1 paper template (cell lines + the test grid of §7.1) and copy its cell lines, part positions and test points to the top face of the plate with a fine marker; the marks show through the transparent plate when the parts are glued to the underside. The same template provides the labeled knock points for the Benchmark 2 dataset.
 - **Sensor orientation:** all nine modules glued with the same orientation (silkscreen axes pointing the same way).
@@ -109,9 +109,9 @@ Dropped from v1: M2.5 screws, standoffs and laser-cut holes (not usable on a 2 m
   - 1N4148 from ADCj to 3.3 V (**band toward 3.3 V**) and 1N4148 from GND to ADCj (**band toward ADCj**).
   - 1 nF from ADCj to GND (anti-alias, corner ≈ 16 kHz).
   - ADCj → Arduino **A0–A3**.
-- With 1N4148 the pin is clamped to about −0.65 V … 3.95 V. The 10 kΩ limits the injected current to a few mA even for a ~40 V spike, within the STM32's injected-current rating. If test T9 shows larger spikes, raise the series resistor to 22 kΩ and the filter capacitor drops to 470 pF to keep the same corner.
+- With 1N4148 the pin is clamped to about −0.65 V … 3.95 V. The 10 kΩ limits the injected current to a few mA even for a ~40 V spike (3.6 mA into the upper clamp, 3.9 mA into the lower one), within the STM32's injected-current rating. The 40 V is an assumed worst case, not a measured value. If test T9 shows larger spikes, raise the series resistor to 22 kΩ and the filter capacitor drops to 470 pF to keep the same corner.
 - 1N4148 leakage at 1.65 V is only a few nA, so the shift across the 100 kΩ is well under 1 mV (power Schottkys like 1N5819 would shift it far more).
-- The bias was first 1 MΩ with a 100 kΩ + 100 kΩ divider. At 100 kS/s per channel the ADC input draws an average current like a resistor of about 1.75 MΩ to ground, which pulled the idle level down to about 1.05 V; with 100 kΩ and the 10 kΩ divider it idles at about 1.54 V (about 1900 counts).
+- The bias was first 1 MΩ with a 100 kΩ + 100 kΩ divider. At 100 kS/s per channel the ADC input draws an average current like a resistor of roughly 1.7–2 MΩ to ground (1 / (f × C) with a sampling capacitance of 5–6 pF, fitted to our measurements). **Measured:** the inputs idled at about 1.035 V on average (1.01–1.05 V) instead of 1.65 V. **First estimate:** the bias resistor alone against 1.75 MΩ gives 1.65 V × 1.75 / 2.75 = 1.05 V; it leaves out the 10 kΩ series resistor and the divider's 50 kΩ source resistance, which the four channels share. **Full model:** with both included, 1.65 V × 1.75 / (1.75 + 0.01 + 1 + 4 × 0.05) = 0.98 V. With 100 kΩ and the 10 kΩ + 10 kΩ divider the full model gives 1.54 V, and the inputs idle at 1.53 V measured (about 1900 counts). Fitted to each network separately, the capacitance is 4.9 pF for the first and 5.9 pF for the present one.
 - Set the ADC sampling time long enough for the 10 kΩ source impedance.
 
 ### 3.4 Mounting
@@ -132,7 +132,7 @@ Rule: **sensors rigidly coupled to the plate; plate isolated from the table; as 
 ### 4.1 Sensor configuration and bus budget
 
 - **BMI160:** accelerometer only (gyroscope suspended), **±16 g**, **ODR 400 Hz** (normal filter mode), FIFO accelerometer-only and headerless (6 bytes/frame). Key registers (verify in the datasheet): CHIP_ID 0x00 = 0xD1; CMD 0x7E ← 0x11 (accel normal mode); ACC_CONF 0x40; ACC_RANGE 0x41 ← 0x0C (±16 g); FIFO_CONFIG_1 0x47; FIFO_LENGTH 0x22–0x23; FIFO_DATA 0x24; SENSORTIME 0x18–0x1A (39 µs resolution).
-- **Why 400 Hz:** all nine BMI160s share one 400 kHz I2C bus. 9 × 400 frames/s × 6 B ≈ 21.6 kB/s of data; with mux writes, FIFO-length reads and addressing it is ≈ 60–70 % bus load. 800 Hz would exceed it. The TCA9548A is limited to 400 kHz, so Fast-mode Plus is not an option. **High-frequency information comes from the piezos.**
+- **Why 400 Hz:** all nine BMI160s share one 400 kHz I2C bus. 9 × 400 frames/s × 6 B ≈ 21.6 kB/s of data; with mux writes, FIFO-length reads and addressing it is ≈ 60–70 % bus load (estimate). Measured in t04 over 10 minutes (`docs/bench/results/2026-12-05_132410_t04.log`): a readout round takes 14.4 ms on average, 72 % of the 20 ms period, and 19.4 ms, 97 %, in the slowest round. 800 Hz would exceed it. The TCA9548A is limited to 400 kHz, so Fast-mode Plus is not an option. **High-frequency information comes from the piezos.**
 - **Round-robin readout every 20 ms:** for k = 0…7 select mux channel k, read FIFO_LENGTH and burst-read ~8 frames; read I8 the same way. The 1 KB FIFO (~170 frames ≈ 425 ms) gives plenty of margin.
 - **Timestamps:** each burst is stamped with an MCU timer and the BMI160 sensor time; sample times are reconstructed from the ODR spacing.
 - **Table reference (LSM6DSL):** 416 Hz on I2C2, same windowing.
@@ -142,7 +142,7 @@ Rule: **sensors rigidly coupled to the plate; plate isolated from the table; as 
 
 - **Trigger:** any piezo deviating from VMID by more than a threshold; fallback without piezos: any BMI160 with |a| − 1 g above a threshold.
 - **Table-bump rejection:** if the table reference amplitude exceeds a fraction of the largest plate amplitude (tuned in T12), the event is rejected.
-- **Windows:** accelerometers −10 … +40 ms around the trigger; piezos −1 … +10 ms.
+- **Windows:** accelerometers −10 … +37.5 ms around the trigger (at 400 Hz: 4 samples before the trigger and 16 from it on); piezos −1 … +10 ms.
 - **Refractory period:** ~300 ms, tuned to the measured ring-down (T11).
 
 ### 4.3 Features per knock
@@ -260,7 +260,7 @@ In the accelerometer band (≲ 200 Hz at 400 Hz ODR) the wavelength is comparabl
 | T6 | **Noise floor:** each sensor stationary 60 s on the mounted plate; RMS | Thresholds ≥ 5σ |
 | T7 | **Gain calibration:** 20 knocks 2 cm from each sensor toward the plate center → c_i; symmetry check with center knocks (I1 = I5, I3 = I7, four corners equal; the plate is rectangular, so I1 ≠ I3 is expected) | Spread after calibration < 10 % |
 | T8 | **Mounting comparison** on an acrylic offcut (same 2 mm sheet if possible): cyanoacrylate vs. thin tape | Pick the higher, more repeatable amplitude |
-| T9 | **Piezo front end:** VMID with the multimeter; idle ADC level; hardest knock with a scope/ADC log | VMID = 1.65 ± 0.05 V; idle ≈ 1900 counts (1.54 V) while sampling; clamps hold; pin stays within injected-current limits |
+| T9 | **Piezo front end:** VMID with the multimeter; idle ADC level; hardest knock with a scope/ADC log | VMID = 1.65 ± 0.05 V; idle ≈ 1900 counts (1.53 V) while sampling; clamps hold; pin stays within injected-current limits |
 | T10 | **Piezo timing sanity:** knock beside each piezo, then at the center | Nearest piezo fires first; center knock gives symmetric arrivals; v_eff estimated |
 | T11 | **Ring-down:** record knock tails | Sets the refractory period |
 | T12 | **Latency, false triggers and table-bump rejection** | ≤ 100 ms; ~0 false triggers / 10 min; table bumps rejected |
@@ -287,7 +287,7 @@ In the accelerometer band (≲ 200 Hz at 400 Hz ODR) the wavelength is comparabl
 | Risk | Mitigation |
 |---|---|
 | I2C bandwidth caps the accelerometers at 400 Hz | Piezos supply high-frequency information; if needed, move some sensors to a second I2C peripheral on the Arduino header |
-| Thin plate: added mass (modules, glue, cables) perturbs modes | Electronics off-plate; flush-trimmed modules; one cable exit edge; per-channel calibration; modes handled by regression (2d) |
+| Thin plate: added mass (modules, glue, cables) perturbs modes | Electronics off-plate; flush-trimmed modules; cables dropped to the base instead of taped to the plate, running toward one long edge; per-channel calibration; modes handled by regression (2d) |
 | Neighbor sensors close together → zone confusion | Crosstalk guard; gain calibration; report Benchmark 1 confusion matrix honestly |
 | Fast edge reflections on a small plate corrupt TDOA | Short onset windows, band-pass filtering, first-arrival detection; regression as fallback |
 | 2 mm acrylic cracks | No drilling; finger/knuckle knocks; spare sheet if available |
