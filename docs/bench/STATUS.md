@@ -2,9 +2,10 @@
 
 Read this before trusting a number. Update it as tests are run on the board.
 
-**As of 2026-11-24: no test has run on hardware.** All binaries compile, the
-driver logic passes its unit tests on a PC, and the capture script passes its
-tests on synthetic data.
+**As of 2026-12-09:** t00 to t06 and t09 have run on hardware, on the
+breadboard, before the plate is assembled; the logs and their status are in
+[results/README.md](results/README.md). Not yet run on hardware: t07, t10, t13,
+and the tests without a binary (T8, T11, T12, T14).
 
 ## Notes on t07 (knock capture)
 
@@ -42,8 +43,10 @@ tests on synthetic data.
   2.3–2.6 counts. The idle limit is now **1900 ± 150 counts**.
   - t09 idle checks pass on hardware with the new values except the old limit
     (A2 and A3 were 4 counts below 2048 − 150); knock response seen on all four
-    channels; hard direct knocks reach the ADC limits as expected. t09 has not
-    yet been run with the new limit.
+    channels; hard direct knocks reach the ADC limits as expected. With the
+    new limit, on battery, all idle checks pass (log
+    `results/2026-12-09_163206_t09.log`): mean 1908.2, 1908.5, 1894.3, 1893.3
+    counts, RMS 2.47, 2.48, 1.03, 2.43.
   - Side effects: high-pass corner with a 10–30 nF disc about 53–160 Hz (was
     5–16 Hz); the divider draws 165 µA (was 16.5 µA).
   - **Run t09 on battery for now.** A laptop charger puts 60 Hz interference
