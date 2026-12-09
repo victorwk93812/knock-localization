@@ -1,0 +1,29 @@
+[package]
+name = "knock-app"
+description = "Application firmware for the knock-localization plate: Benchmark 1 live (knock_live)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "knock_live"
+path = "src/main.rs"
+test = false
+bench = false
+
+[dependencies]
+# Board support, the sensor array and the line writer. Linking it also brings
+# in the defmt RTT logger and the panic handler.
+knock-bench = { path = "../knock-bench" }
+knock-drivers = { workspace = true, features = ["defmt"] }
+
+embassy-executor = { workspace = true }
+embassy-time = { workspace = true }
+
+# The entry point that `#[embassy_executor::main]` expands to.
+cortex-m-rt = { workspace = true }
+
+defmt = { workspace = true }
+
+embedded-io-async = { workspace = true }

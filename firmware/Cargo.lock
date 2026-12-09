@@ -656,6 +656,19 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b9e0384b61958566e926dc50660321d12159025e767c18e043daf26b70104c39"
 
 [[package]]
+name = "knock-app"
+version = "0.1.0"
+dependencies = [
+ "cortex-m-rt",
+ "defmt 1.2.0",
+ "embassy-executor",
+ "embassy-time",
+ "embedded-io-async 0.7.0",
+ "knock-bench",
+ "knock-drivers",
+]
+
+[[package]]
 name = "knock-bench"
 version = "0.1.0"
 dependencies = [
