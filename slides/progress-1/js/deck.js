@@ -194,7 +194,10 @@
     const frame = el("div", { class: "frame" });
     if (await exists(url)) {
       frame.classList.add("has-photo");
-      frame.appendChild(el("img", { src: url, alt: fig.dataset.what }));
+      const img = el("img", { src: url, alt: fig.dataset.what });
+      // data-rotate="180": a photo taken upside down is shown turned
+      if (fig.dataset.rotate === "180") img.classList.add("rot180");
+      frame.appendChild(img);
     } else if ("optional" in fig.dataset) {
       // An optional photo that is missing is left out, and its column closes.
       const parent = fig.parentElement;

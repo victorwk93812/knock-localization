@@ -136,14 +136,17 @@ html, body, .reveal-viewport { background: var(--bg); }
 
 /* ---- photos ---------------------------------------------------------------- */
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.photos.four { grid-template-columns: repeat(4, 1fr); gap: 20px 18px; }
 .photo { margin: 0; }
+/* The photos are 16 : 9 (2048 × 1152); another shape is cropped around its centre. */
 .photo .frame {
-  aspect-ratio: 3 / 2; border-radius: 8px; overflow: hidden; background: var(--surface);
+  aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: var(--surface);
   border: 1.5px dashed var(--muted); display: flex; flex-direction: column;
   align-items: center; justify-content: center; text-align: center; color: var(--ink-2);
 }
 .photo .frame.has-photo { border: 0; }
 .photo .frame img { width: 100%; height: 100%; object-fit: cover; margin: 0; display: block; }
+.photo .frame img.rot180 { transform: rotate(180deg); }
 .photo .frame .what { font-size: 22px; font-weight: 600; padding: 0 14px; }
 .photo .frame .file { font-family: var(--mono); font-size: 20px; margin-top: 6px; }
 .photo figcaption { font-size: 20px; color: var(--ink-2); margin-top: 6px; line-height: 1.25; }
@@ -156,6 +159,7 @@ html, body, .reveal-viewport { background: var(--bg); }
 .rules { display: grid; gap: 26px; font-size: 0.72em; line-height: 1.3; }
 .rules b { display: block; margin-bottom: 4px; }
 .rules > div { border-top: 3px solid var(--surface); padding-top: 12px; }
+.rules.across { grid-template-columns: repeat(4, 1fr); gap: 18px; font-size: 0.69em; margin-bottom: 26px; }
 .cols4 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 28px 56px; font-size: 0.75em; }
 .cols4 b { display: block; color: var(--ink); margin-bottom: 6px; }
 .cols4 > div { border-top: 3px solid var(--surface); padding-top: 14px; line-height: 1.3; }

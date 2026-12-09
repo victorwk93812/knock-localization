@@ -5,7 +5,9 @@
       "docs/bench/results/*.log",
       "docs/bench/STATUS.md",
       "Final_Proposal_v2_EN.md",
-      "firmware/knock-bench/src/board.rs (pin map)"
+      "firmware/knock-bench/src/board.rs (pin map)",
+      "docs/app/benchmark1.md",
+      "host/live/README.md (on branch feat/b1-host until it is merged)"
     ]
   },
   "logs": {
@@ -71,6 +73,8 @@
       "sensors_with_no_frames": []
     },
     "t05": {
+      "bus_recoveries": 0,
+      "back_in_service": {},
       "log": "2026-12-05_133609_t05_verbose.log",
       "result": "FAIL",
       "rates": {
@@ -104,6 +108,70 @@
       "noisiest_mg": 4.76,
       "threshold_mg": 22.6,
       "table_reference_mg": 3.23
+    },
+    "t09": {
+      "log": "2026-12-09_163206_t09.log",
+      "result": null,
+      "sample_rate": 100006,
+      "idle_counts": [
+        1908.2,
+        1908.5,
+        1894.3,
+        1893.3
+      ],
+      "idle_mv": [
+        1538,
+        1538,
+        1526,
+        1525
+      ],
+      "idle_rms": [
+        2.47,
+        2.48,
+        1.03,
+        2.43
+      ],
+      "idle_limit_counts": [
+        1900,
+        150
+      ],
+      "rms_limit_counts": 8,
+      "idle_checks_passed": 8,
+      "idle_checks": 8,
+      "knocks": 13,
+      "knocks_at_adc_rail": 3
+    },
+    "t09_pass": {
+      "log": "2026-12-09_164852_t09.log",
+      "result": "PASS",
+      "sample_rate": 100006,
+      "idle_counts": [
+        1908.0,
+        1908.3,
+        1894.2,
+        1893.1
+      ],
+      "idle_mv": [
+        1538,
+        1538,
+        1526,
+        1525
+      ],
+      "idle_rms": [
+        2.52,
+        2.52,
+        1.44,
+        2.43
+      ],
+      "idle_limit_counts": [
+        1900,
+        150
+      ],
+      "rms_limit_counts": 8,
+      "idle_checks_passed": 8,
+      "idle_checks": 8,
+      "knocks": 7,
+      "knocks_at_adc_rail": 3
     },
     "t04_first": {
       "log": "2026-12-03_t04_full.log",
@@ -146,6 +214,8 @@
       ]
     },
     "t05_first": {
+      "bus_recoveries": 0,
+      "back_in_service": {},
       "log": "2026-12-04_t05_breadboard.log",
       "result": "PASS",
       "rates": {
@@ -168,11 +238,40 @@
       "worst_sensor": "I8",
       "i2c_errors": 57,
       "first_knock_without_data": 18
+    },
+    "t05_last": {
+      "bus_recoveries": 1,
+      "back_in_service": {
+        "I4": 1.05,
+        "I3": 2.35
+      },
+      "log": "2026-12-09_164726_t05_verbose.log",
+      "result": "PASS",
+      "rates": {
+        "I0": 397.0,
+        "I1": 396.5,
+        "I2": 388.6,
+        "I3": 394.5,
+        "I4": 388.7,
+        "I5": 405.3,
+        "I6": 397.7,
+        "I7": 392.5,
+        "I8": 395.8
+      },
+      "rate_min": 388.6,
+      "rate_max": 405.3,
+      "limit_pct": 4,
+      "knocks": 9,
+      "saturated_knocks": 0,
+      "worst_peak_g": 18.82,
+      "worst_sensor": "I1",
+      "i2c_errors": 3,
+      "first_knock_without_data": 2
     }
   },
   "status": {
     "t09": {
-      "source": "docs/bench/STATUS.md, notes on t09 (9 December 2026); no t09 log is committed",
+      "source": "docs/bench/STATUS.md, notes on t09 (9 December 2026): the measurements before the t09 logs were kept",
       "before_mv": [
         1048,
         1050,
@@ -256,7 +355,6 @@
       "old_cost_per_sensor_ms": 250,
       "old_round_s": 2.25,
       "watchdog_s": 2,
-      "recovery_untested": true,
       "setup_ns_80mhz": 100,
       "setup_ns_16mhz": 500
     }
@@ -272,6 +370,10 @@
       6.67
     ],
     "plate_mass_g": 140,
+    "piezo_xy_cm": [
+      "5",
+      "3.33"
+    ],
     "sensors": 9,
     "odr_hz": 400,
     "frame_bytes": 6,
@@ -336,6 +438,37 @@
     "supply_v": 3.3,
     "adc_bits": 12
   },
+  "benchmark1": {
+    "firmware": {
+      "source": "docs/app/benchmark1.md",
+      "run_on_hardware": false,
+      "trigger_mg": 300.0,
+      "guard_ratio": 1.3,
+      "refractory_ms": 300,
+      "window_after_ms": 37.5,
+      "latency_quoted_ms": {
+        "rest_of_window": 37.5,
+        "rest_of_window_samples": 15,
+        "sensor_skew_max": 2.5,
+        "wait_for_round_max": 20,
+        "hit_line": 0.07,
+        "hit_line_bytes": 6,
+        "best": 51,
+        "typical": 65,
+        "worst": 80
+      }
+    },
+    "host": {
+      "source": "host/live/README.md (on branch feat/b1-host until it is merged)",
+      "run_on_hardware": false,
+      "latency_median_ms": [
+        4,
+        5
+      ],
+      "latency_max_ms": 9,
+      "latency_measured_with_display": false
+    }
+  },
   "calc": {
     "bus_payload_bytes_per_s": 21600,
     "bus_capacity_bytes_per_s": 44444.444444444445,
@@ -368,12 +501,15 @@
     "mv_per_count": 0.8058608058608059,
     "floor_cm": 3.227571038198187,
     "latency": {
-      "window_after_ms": 40,
-      "period_ms": 20,
+      "rest_of_window_ms": 37.5,
+      "sensor_skew_max_ms": 2.5,
+      "wait_for_round_max_ms": 20,
+      "loop_min_ms": 13.208,
       "loop_max_ms": 19.357,
       "hit_line_ms": 0.06510416666666667,
-      "known_ms": 79.42210416666667,
-      "left_for_host_ms": 20.57789583333333
+      "firmware_best_ms": 50.77310416666666,
+      "firmware_worst_ms": 79.42210416666667,
+      "left_after_firmware_worst_ms": 20.57789583333333
     },
     "guard": {
       "r1.2_s6.7": {
@@ -684,9 +820,9 @@
       "source": "STATUS.md, modules"
     },
     "T9": {
-      "state": "part",
-      "text": "Idle level and noise measured; re-run with the new limit pending",
-      "source": "STATUS.md, notes on t09"
+      "state": "pass",
+      "text": "Idle 1893–1908 counts, noise at most 2.5 counts RMS; on battery",
+      "source": "2026-12-09_163206_t09.log, 2026-12-09_164852_t09.log, CHECKLIST.md"
     },
     "T10": {
       "state": "todo",
@@ -700,8 +836,8 @@
     },
     "T12": {
       "state": "todo",
-      "text": "No test yet: needs the acquisition firmware and the avatar",
-      "source": "docs/bench/README.md §4"
+      "text": "Not run: firmware and avatar are written, not yet on the board",
+      "source": "docs/app/benchmark1.md, host/live/README.md"
     },
     "T13": {
       "state": "todo",
@@ -719,6 +855,7 @@
     "plate.thickness": "2 mm",
     "plate.cell": "10 × 6.67 cm",
     "plate.mass_g": "140",
+    "plate.piezo_xy": "(±5, ±3.33)",
     "design.odr": "400",
     "design.period_ms": "20",
     "design.adc_ks": "100",
@@ -776,6 +913,19 @@
     "first.t05_errors": "57",
     "first.t05_knock": "18",
     "first.t05_result": "PASS",
+    "last.t05_result": "PASS",
+    "last.t05_errors": "3",
+    "last.t05_recoveries": "1",
+    "last.t05_reinit": "2",
+    "last.t05_sensors": "I4 and I3",
+    "last.t05_back_s": "1.05 and 2.35",
+    "t09.result": "PASS",
+    "t09.rate": "100 006",
+    "t09.idle_min": "1893",
+    "t09.idle_max": "1908",
+    "t09.rms_max": "2.5",
+    "t09.rms_limit": "8",
+    "t09.knocks": "13",
     "limit.old_pct": "2",
     "limit.new_pct": "4",
     "busfix.timeout_ms": "100",
@@ -806,7 +956,7 @@
     "adc.after_mv_max": "1538",
     "adc.after_counts_min": "1893",
     "adc.after_counts_max": "1908",
-    "adc.after_rms": "2.3–2.6",
+    "adc.after_rms": "1.0–2.5",
     "adc.limit": "1900 ± 150",
     "hum.rms_min": "5.2",
     "hum.rms_max": "8.7",
@@ -816,12 +966,22 @@
     "hum.trigger_counts": "60",
     "hum.battery_rms": "2.3–2.6",
     "b1.floor_cm": "3.2",
-    "lat.window_ms": "40",
-    "lat.period_ms": "20",
-    "lat.loop_ms": "19.4",
+    "b1.trigger_mg": "300",
+    "b1.ratio": "1.3",
+    "b1.refractory_ms": "300",
+    "b1.window_after_ms": "37.5",
+    "lat.rest_ms": "37.5",
+    "lat.skew_ms": "2.5",
+    "lat.wait_ms": "20",
+    "lat.loop_min_ms": "13.2",
+    "lat.loop_max_ms": "19.4",
     "lat.line_ms": "0.07",
-    "lat.known_ms": "79",
-    "lat.left_ms": "21",
+    "lat.fw_best": "51",
+    "lat.fw_typical": "65",
+    "lat.fw_worst": "80",
+    "lat.left_ms": "20",
+    "lat.host_median": "4–5",
+    "lat.host_max": "9",
     "guard.r_lo": "1.2",
     "guard.r_hi": "1.5",
     "guard.s_lo": "6.7",

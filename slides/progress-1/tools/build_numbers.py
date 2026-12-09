@@ -4,7 +4,8 @@
 Sources, in this order of preference:
 
 1. the bench logs in docs/bench/results/*.log (measured values);
-2. sentences in docs/bench/STATUS.md and the proposal (values no log holds);
+2. sentences in docs/bench/STATUS.md, the proposal, docs/app/benchmark1.md
+   and host/live/README.md (values no log holds);
 3. arithmetic on 1 and 2, done here and nowhere else.
 
 A value from 2 is read with a regular expression. If the sentence it comes
@@ -23,6 +24,7 @@ import argparse
 import json
 import math
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -40,10 +42,20 @@ VALID_LOGS = {
     "t04": "2026-12-05_132410_t04.log",
     "t05": "2026-12-05_133609_t05_verbose.log",
     "t06": "2026-12-05_165445_t06.log",
+    # "The reference for T9". It was stopped with Ctrl+C and has no RESULT
+    # line; the run after it (T09_PASS) has one.
+    "t09": "2026-12-09_163206_t09.log",
 }
-# Earlier runs quoted on the "what went wrong" slide.
+T09_PASS = "2026-12-09_164852_t09.log"
+# Runs quoted on the "what went wrong" slide.
 OLD_T04 = "2026-12-03_t04_full.log"
 OLD_T05 = "2026-12-04_t05_breadboard.log"
+LAST_T05 = "2026-12-09_164726_t05_verbose.log"
+
+FIRMWARE_DOC = REPO / "docs" / "app" / "benchmark1.md"
+# The host program is on its own branch until it is merged.
+HOST_DOC = REPO / "host" / "live" / "README.md"
+HOST_DOC_REF = "origin/feat/b1-host:host/live/README.md"
 
 _PREFIX = re.compile(r"^\d+\.\d+ \[\w+ *\] ")
 _SUFFIX = re.compile(r" \([a-z0-9_]+ [^()]*:\d+\)$")
@@ -159,7 +171,10 @@ def parse_t05(name: str) -> dict:
     sat = find(r"(\d+) of (\d+) knocks saturated an axis", text, "t05 saturation")
     errors = re.search(r"(\d+) I2C errors, (\d+) bus recoveries during the run", text)
     silent_knocks = [int(n) for n, row in re.findall(r"knock (\d+): peak \|a\| in g: (.*)", text) if " 0.00" in row or "--" in row]
+    back = re.findall(r"(I\d): back in service after (\d+\.\d+) s", text)
     return {
+        "bus_recoveries": int(errors.group(2)) if errors else 0,
+        "back_in_service": {sensor: float(seconds) for sensor, seconds in back},
         "log": name,
         "result": result_of(lines),
         "rates": rates,
@@ -194,8 +209,91 @@ def parse_t06(name: str) -> dict:
     }
 
 
+def parse_t09(name: str, needs_result: bool) -> dict:
+    lines = log_lines(name)
+    text = "\n".join(lines)
+    idle = re.findall(r"INFO: A(\d): mean (\d+\.\d) counts \((\d+) mV\), RMS (\d+\.\d+),", text)
+    if [k for k, *_ in idle] != ["0", "1", "2", "3"]:
+        raise SourceError(f"{name}: expected the idle lines of A0..A3")
+    limit = find(r"idle mean [\d.]+ counts \(expected (\d+) \+- (\d+);", text, "t09 idle limit")
+    checks = re.findall(r"^(PASS|FAIL): A\d: idle (?:mean|RMS)", text, re.M)
+    return {
+        "log": name,
+        "result": result_of(lines) if needs_result else None,
+        "sample_rate": int(find(r"PASS: sample rate (\d+) S/s per channel", text, "t09 sample rate").group(1)),
+        "idle_counts": [float(mean) for _, mean, _, _ in idle],
+        "idle_mv": [int(mv) for _, _, mv, _ in idle],
+        "idle_rms": [float(rms) for *_, rms in idle],
+        "idle_limit_counts": [int(limit.group(1)), int(limit.group(2))],
+        "rms_limit_counts": int(find(r"idle RMS [\d.]+ counts \(limit (\d+);", text, "t09 RMS limit").group(1)),
+        "idle_checks_passed": checks.count("PASS"),
+        "idle_checks": len(checks),
+        "knocks": len(re.findall(r"^--- knock \d+ ", text, re.M)),
+        "knocks_at_adc_rail": len(set(re.findall(r"^knock (\d+) A\d: .*AT ADC RAIL", text, re.M))),
+    }
+
+
 # --------------------------------------------------------------------------
-# STATUS.md: the piezo front end (no t09 log is committed)
+# Benchmark 1: firmware and host program, written but not yet run on hardware
+# --------------------------------------------------------------------------
+
+
+def host_doc_text() -> str:
+    """The host program's README: from the checkout once it is merged, from
+    its branch before that."""
+    if HOST_DOC.exists():
+        return HOST_DOC.read_text(encoding="utf-8")
+    shown = subprocess.run(["git", "show", HOST_DOC_REF], cwd=REPO, capture_output=True, text=True)
+    if shown.returncode != 0:
+        raise SourceError(f"host program: neither {HOST_DOC.relative_to(REPO)} nor {HOST_DOC_REF} can be read")
+    return shown.stdout
+
+
+def parse_benchmark1() -> dict:
+    fw = re.sub(r"^> ?", "", FIRMWARE_DOC.read_text(encoding="utf-8"), flags=re.M)  # block quotes
+    fw = re.sub(r"\s+", " ", fw)
+    find(r"\*\*Not run on hardware yet\.\*\* It builds, and the decision and the line formats are unit-tested on a PC", fw, "firmware: status")
+    window = find(r"4 samples before and 16 from the trigger on \(−10 ms … \+(\d+\.\d) ms at 400 Hz\)", fw, "firmware: window")
+    rest = find(r"\| The rest of the window: (\d+) more samples at 400 Hz \| (\d+\.\d) ms \|", fw, "firmware: rest of the window")
+    skew = find(r"the last sample of the latest one \| 0 … (\d\.\d) ms \|", fw, "firmware: sensor skew")
+    wait = find(r"\| Waiting for the next readout round to start \| 0 … (\d+) ms \|", fw, "firmware: wait for the round")
+    line = find(r"\| The `HIT` line: (\d) bytes at (\d+) baud \| (\d\.\d+) ms \|", fw, "firmware: HIT line")
+    total = find(r"\*\*about (\d+) ms at best, (\d+) ms typical, (\d+) ms at worst\*\*", fw, "firmware: latency total")
+    host = re.sub(r"\s+", " ", host_doc_text())
+    find(r"## Not yet tried on real hardware Everything above was developed with simulated and replayed lines only", host, "host: status")
+    host_lat = find(r"without a screen, through the reader thread with a fake port, the median was (\d)–(\d) ms and the largest value (\d+) ms", host, "host: latency")
+    return {
+        "firmware": {
+            "source": "docs/app/benchmark1.md",
+            "run_on_hardware": False,
+            "trigger_mg": float(find(r"more than \*\*(\d+) mg\*\* of dynamic acceleration", fw, "firmware: trigger").group(1)),
+            "guard_ratio": float(find(r"at least \*\*(\d\.\d) ×\*\* the second largest", fw, "firmware: guard ratio").group(1)),
+            "refractory_ms": int(find(r"No new knock is accepted for (\d+) ms after a trigger", fw, "firmware: refractory").group(1)),
+            "window_after_ms": float(window.group(1)),
+            "latency_quoted_ms": {
+                "rest_of_window": float(rest.group(2)),
+                "rest_of_window_samples": int(rest.group(1)),
+                "sensor_skew_max": float(skew.group(1)),
+                "wait_for_round_max": int(wait.group(1)),
+                "hit_line": float(line.group(3)),
+                "hit_line_bytes": int(line.group(1)),
+                "best": int(total.group(1)),
+                "typical": int(total.group(2)),
+                "worst": int(total.group(3)),
+            },
+        },
+        "host": {
+            "source": "host/live/README.md (on branch feat/b1-host until it is merged)",
+            "run_on_hardware": False,
+            "latency_median_ms": [int(host_lat.group(1)), int(host_lat.group(2))],
+            "latency_max_ms": int(host_lat.group(3)),
+            "latency_measured_with_display": False,
+        },
+    }
+
+
+# --------------------------------------------------------------------------
+# STATUS.md: the first piezo measurements (made before t09 logs were kept)
 # --------------------------------------------------------------------------
 
 
@@ -214,7 +312,7 @@ def parse_status() -> dict:
     hum_trig = find(r"the trigger \((\d+) counts\) fires without any knock, about (\d+) times in roughly (\d+) s", text, "STATUS: charger, false triggers")
     hum_peak = find(r"with peak deviations of (\d+)–(\d+) counts", text, "STATUS: charger, peak deviation")
     battery = find(r"On battery with the same values: RMS (\d\.\d)–(\d\.\d) counts and no false triggers", text, "STATUS: battery")
-    find(r"t09 has not yet been run with the new limit", text, "STATUS: t09 not re-run")
+    find(r"With the new limit, on battery, all idle checks pass \(log `results/" + re.escape(VALID_LOGS["t09"]) + r"`\)", text, "STATUS: t09 with the new limit")
     find(r"Run t09 on battery for now", text, "STATUS: battery advice")
     find(r"Open: a trigger that ignores 60 Hz interference", text, "STATUS: open item")
     modules = {
@@ -229,13 +327,12 @@ def parse_status() -> dict:
         "old_cost_per_sensor_ms": int(find(r"every sensor cost (\d+) ms", text, "STATUS: old timeout cost").group(1)),
         "old_round_s": float(find(r"\((\d\.\d+) s for nine", text, "STATUS: old round time").group(1)),
         "watchdog_s": int(find(r"more than t13's (\d) s watchdog", text, "STATUS: watchdog").group(1)),
-        "recovery_untested": bool(find(r"Now the round stops at the first timeout, the bus is recovered.*?Not yet tried on the board", text, "STATUS: recovery not tried")),
         "setup_ns_80mhz": int(find(r"leaves (\d+) ns of data set-up time", text, "STATUS: set-up time").group(1)),
         "setup_ns_16mhz": int(find(r"At 16 MHz the values fit \((\d+) ns\)", text, "STATUS: set-up time at 16 MHz").group(1)),
     }
     return {
         "t09": {
-            "source": "docs/bench/STATUS.md, notes on t09 (9 December 2026); no t09 log is committed",
+            "source": "docs/bench/STATUS.md, notes on t09 (9 December 2026): the measurements before the t09 logs were kept",
             "before_mv": [int(x) for x in floats(before.group(1))],
             "after_counts": floats(after.group(1)),
             "after_mv": [int(x) for x in floats(after.group(2))],
@@ -281,7 +378,7 @@ def parse_design() -> dict:
     find(r"I0 \(−10, 6\.67\) I1 \(0, 6\.67\) I2 \(10, 6\.67\)", text, "proposal: top row")
     find(r"I7 \(−10, 0\) I8 \(0, 0\) I3 \(10, 0\)", text, "proposal: middle row")
     find(r"I6 \(−10,−6\.67\) I5 \(0,−6\.67\) I4 \(10,−6\.67\)", text, "proposal: bottom row")
-    find(r"P0\.\.P3 at \(±5, ±3\.33\)", text, "proposal: piezo positions")
+    piezo = find(r"P0\.\.P3 at \(±(\d+(?:\.\d+)?), ±(\d+(?:\.\d+)?)\)", text, "proposal: piezo positions")
     odr = find(r"\*\*ODR (\d+) Hz\*\*", text, "proposal: output data rate")
     frame = find(r"headerless \((\d) bytes/frame\)", text, "proposal: frame size")
     load = find(r"it is ≈ (\d+)–(\d+) % bus load", text, "proposal: bus load estimate")
@@ -310,6 +407,8 @@ def parse_design() -> dict:
         "plate_mm": int(plate.group(3)),
         "cell_cm": [int(cell.group(1)), float(cell.group(2))],
         "plate_mass_g": int(mass.group(1)),
+        # as written in the proposal, so "5" stays "5" and "3.33" stays "3.33"
+        "piezo_xy_cm": [piezo.group(1), piezo.group(2)],
         "sensors": 9,
         "odr_hz": int(odr.group(1)),
         "frame_bytes": int(frame.group(1)),
@@ -410,7 +509,7 @@ def parse_tables() -> dict:
 
 
 def test_status(logs: dict, status: dict) -> dict:
-    t03, t04, t05, t06 = logs["t03"], logs["t04"], logs["t05"], logs["t06"]
+    t03, t04, t05, t06, t09 = logs["t03"], logs["t04"], logs["t05"], logs["t06"], logs["t09"]
     return {
         "T1": {"state": "run", "text": "On the board; no log saved", "source": "STATUS.md, sensor bus notes"},
         "T2": {"state": "pass", "text": f"{logs['t02']['channels_ok']} channels and I8 found", "source": logs["t02"]["log"]},
@@ -420,10 +519,14 @@ def test_status(logs: dict, status: dict) -> dict:
         "T6": {"state": "part", "text": f"Breadboard reference {t06['median_mg']:.2f} mg; repeat on the plate", "source": t06["log"]},
         "T7": {"state": "todo", "text": "Not run: needs the assembled plate", "source": "docs/bench/README.md §4"},
         "T8": {"state": "todo", "text": "Not run: no spare module", "source": "STATUS.md, modules"},
-        "T9": {"state": "part", "text": "Idle level and noise measured; re-run with the new limit pending", "source": "STATUS.md, notes on t09"},
+        "T9": {
+            "state": "pass",
+            "text": f"Idle {min(t09['idle_counts']):.0f}–{max(t09['idle_counts']):.0f} counts, noise at most {max(t09['idle_rms']):.1f} counts RMS; on battery",
+            "source": f"{t09['log']}, {logs['t09_pass']['log']}, CHECKLIST.md",
+        },
         "T10": {"state": "todo", "text": "Not run: needs the piezos on the plate", "source": "tests/t10_piezo_time.md"},
         "T11": {"state": "todo", "text": "Not run: needs the piezos on the plate", "source": "tests/t10_piezo_time.md"},
-        "T12": {"state": "todo", "text": "No test yet: needs the acquisition firmware and the avatar", "source": "docs/bench/README.md §4"},
+        "T12": {"state": "todo", "text": "Not run: firmware and avatar are written, not yet on the board", "source": "docs/app/benchmark1.md, host/live/README.md"},
         "T13": {"state": "todo", "text": "Not run on hardware", "source": "STATUS.md, notes on t13"},
         "T14": {"state": "todo", "text": "No value recorded", "source": "CHECKLIST.md (blank)"},
     }
@@ -449,7 +552,7 @@ def mean_distance_to_centre(a: float, b: float, n: int = 400) -> float:
     return total / (n * n)
 
 
-def calc(design: dict, logs: dict, status: dict) -> dict:
+def calc(design: dict, logs: dict, status: dict, b1: dict) -> dict:
     t04, t09 = logs["t04"], status["t09"]
     # Sensor bus: payload against what a 400 kHz bus can carry (9 clock
     # periods per byte: 8 data bits and the acknowledge bit).
@@ -477,11 +580,17 @@ def calc(design: dict, logs: dict, status: dict) -> dict:
     full_scale = 2 ** design["adc_bits"] - 1
     # Benchmark 1.
     floor = mean_distance_to_centre(*design["cell_cm"])
-    window_after = design["accel_window_ms"][1]
+    # Latency of the firmware, the budget of docs/app/benchmark1.md redone
+    # with the loop times of the t04 log: from the first sample over the
+    # threshold to the last byte of the HIT line.
+    quoted = b1["firmware"]["latency_quoted_ms"]
+    sample_ms = 1e3 / design["odr_hz"]
+    rest_ms = quoted["rest_of_window_samples"] * sample_ms
     period = design["readout_period_ms"]
-    loop_max_ms = t04["loop_max_us"] / 1e3
-    hit_line_ms = len("HIT:8\n") * 10 / design["baud"] * 1e3
-    known = window_after + period + loop_max_ms + hit_line_ms
+    loop_min_ms, loop_max_ms = t04["loop_min_us"] / 1e3, t04["loop_max_us"] / 1e3
+    hit_line_ms = quoted["hit_line_bytes"] * 10 / design["baud"] * 1e3
+    fw_best = rest_ms + loop_min_ms + hit_line_ms
+    fw_worst = rest_ms + sample_ms + period + loop_max_ms + hit_line_ms
     # Ratio guard, cylindrical spreading only (A ∝ ρ^-1/2): on the line
     # between two sensors a knock at distance d from the nearer one passes
     # the guard when sqrt((s - d) / d) ≥ r, i.e. d ≤ s / (1 + r²).
@@ -516,12 +625,15 @@ def calc(design: dict, logs: dict, status: dict) -> dict:
         "mv_per_count": 1e3 * vdd / full_scale,
         "floor_cm": floor,
         "latency": {
-            "window_after_ms": window_after,
-            "period_ms": period,
+            "rest_of_window_ms": rest_ms,
+            "sensor_skew_max_ms": sample_ms,
+            "wait_for_round_max_ms": period,
+            "loop_min_ms": loop_min_ms,
             "loop_max_ms": loop_max_ms,
             "hit_line_ms": hit_line_ms,
-            "known_ms": known,
-            "left_for_host_ms": design["latency_criterion_ms"] - known,
+            "firmware_best_ms": fw_best,
+            "firmware_worst_ms": fw_worst,
+            "left_after_firmware_worst_ms": design["latency_criterion_ms"] - fw_worst,
         },
         "guard": guard,
     }
@@ -542,10 +654,12 @@ def thousands(n: int) -> str:
     return f"{n:,}".replace(",", "\u00a0")
 
 
-def display(design: dict, logs: dict, status: dict, c: dict) -> dict:
+def display(design: dict, logs: dict, status: dict, b1: dict, c: dict) -> dict:
     t02, t03, t04, t05, t06 = (logs[k] for k in ("t02", "t03", "t04", "t05", "t06"))
     t09, t00 = status["t09"], status["t00"]
-    old4, old5 = logs["t04_first"], logs["t05_first"]
+    t9 = logs["t09"]
+    old4, old5, last5 = logs["t04_first"], logs["t05_first"], logs["t05_last"]
+    fw, fw_lat, host = b1["firmware"], b1["firmware"]["latency_quoted_ms"], b1["host"]
     hum = t09["charger"]
     lat = c["latency"]
     g = c["guard"]
@@ -557,6 +671,7 @@ def display(design: dict, logs: dict, status: dict, c: dict) -> dict:
         "plate.thickness": f"{design['plate_mm']} mm",
         "plate.cell": f"{design['cell_cm'][0]} × {design['cell_cm'][1]:.2f} cm",
         "plate.mass_g": str(design["plate_mass_g"]),
+        "plate.piezo_xy": f"(±{design['piezo_xy_cm'][0]}, ±{design['piezo_xy_cm'][1]})",
         "design.odr": str(design["odr_hz"]),
         "design.period_ms": str(design["readout_period_ms"]),
         "design.adc_ks": str(design["adc_ks_per_channel"]),
@@ -617,6 +732,22 @@ def display(design: dict, logs: dict, status: dict, c: dict) -> dict:
         "first.t05_errors": str(old5["i2c_errors"]),
         "first.t05_knock": str(old5["first_knock_without_data"]),
         "first.t05_result": old5["result"],
+        # the run of 9 December, in which the recovery paths ran for the first time
+        "last.t05_result": last5["result"],
+        "last.t05_errors": str(last5["i2c_errors"]),
+        "last.t05_recoveries": str(last5["bus_recoveries"]),
+        "last.t05_reinit": str(len(last5["back_in_service"])),
+        # both in the order in which they came back
+        "last.t05_sensors": " and ".join(k for k, _ in sorted(last5["back_in_service"].items(), key=lambda kv: kv[1])),
+        "last.t05_back_s": " and ".join(f"{s:.2f}" for s in sorted(last5["back_in_service"].values())),
+        # t09 with the new limit, on battery
+        "t09.result": logs["t09_pass"]["result"],
+        "t09.rate": thousands(t9["sample_rate"]),
+        "t09.idle_min": f"{min(t9['idle_counts']):.0f}",
+        "t09.idle_max": f"{max(t9['idle_counts']):.0f}",
+        "t09.rms_max": f"{max(t9['idle_rms']):.1f}",
+        "t09.rms_limit": str(t9["rms_limit_counts"]),
+        "t09.knocks": str(t9["knocks"]),
         "limit.old_pct": str(status["modules"]["old_limit_pct"]),
         "limit.new_pct": str(status["modules"]["new_limit_pct"]),
         "busfix.timeout_ms": str(status["bus"]["timeout_ms_400k"]),
@@ -645,12 +776,12 @@ def display(design: dict, logs: dict, status: dict, c: dict) -> dict:
         "adc.before_mv_max": str(max(t09["before_mv"])),
         "adc.t00_mv": f"{t00['piezo_mv'][0]}–{t00['piezo_mv'][1]}",
         "adc.after_model_v": f"{c['idle_after_v']:.2f}",
-        "adc.after_mv_min": str(min(t09["after_mv"])),
-        "adc.after_mv_max": str(max(t09["after_mv"])),
-        "adc.after_counts_min": f"{min(t09['after_counts']):.0f}",
-        "adc.after_counts_max": f"{max(t09['after_counts']):.0f}",
-        "adc.after_rms": f"{t09['after_rms_counts'][0]}–{t09['after_rms_counts'][1]}",
-        "adc.limit": f"{t09['idle_limit_counts'][0]} ± {t09['idle_limit_counts'][1]}",
+        "adc.after_mv_min": str(min(t9["idle_mv"])),
+        "adc.after_mv_max": str(max(t9["idle_mv"])),
+        "adc.after_counts_min": f"{min(t9['idle_counts']):.0f}",
+        "adc.after_counts_max": f"{max(t9['idle_counts']):.0f}",
+        "adc.after_rms": f"{min(t9['idle_rms']):.1f}–{max(t9['idle_rms']):.1f}",
+        "adc.limit": f"{t9['idle_limit_counts'][0]} ± {t9['idle_limit_counts'][1]}",
         # charger interference
         "hum.rms_min": f"{min(hum['rms_counts']):.1f}",
         "hum.rms_max": f"{max(hum['rms_counts']):.1f}",
@@ -661,12 +792,24 @@ def display(design: dict, logs: dict, status: dict, c: dict) -> dict:
         "hum.battery_rms": f"{hum['battery_rms_counts'][0]}–{hum['battery_rms_counts'][1]}",
         # Benchmark 1
         "b1.floor_cm": f"{c['floor_cm']:.1f}",
-        "lat.window_ms": str(lat["window_after_ms"]),
-        "lat.period_ms": str(lat["period_ms"]),
-        "lat.loop_ms": f"{lat['loop_max_ms']:.1f}",
+        "b1.trigger_mg": f"{fw['trigger_mg']:.0f}",
+        "b1.ratio": f"{fw['guard_ratio']}",
+        "b1.refractory_ms": str(fw["refractory_ms"]),
+        "b1.window_after_ms": f"{fw['window_after_ms']}",
+        "lat.rest_ms": f"{lat['rest_of_window_ms']:.1f}",
+        "lat.skew_ms": f"{lat['sensor_skew_max_ms']:.1f}",
+        "lat.wait_ms": str(lat["wait_for_round_max_ms"]),
+        "lat.loop_min_ms": f"{lat['loop_min_ms']:.1f}",
+        "lat.loop_max_ms": f"{lat['loop_max_ms']:.1f}",
         "lat.line_ms": f"{lat['hit_line_ms']:.2f}",
-        "lat.known_ms": f"{lat['known_ms']:.0f}",
-        "lat.left_ms": f"{lat['left_for_host_ms']:.0f}",
+        # the totals as docs/app/benchmark1.md states them (tests check that
+        # the sums above agree with them)
+        "lat.fw_best": str(fw_lat["best"]),
+        "lat.fw_typical": str(fw_lat["typical"]),
+        "lat.fw_worst": str(fw_lat["worst"]),
+        "lat.left_ms": str(design["latency_criterion_ms"] - fw_lat["worst"]),
+        "lat.host_median": f"{host['latency_median_ms'][0]}–{host['latency_median_ms'][1]}",
+        "lat.host_max": str(host["latency_max_ms"]),
         "guard.r_lo": f"{r_lo}",
         "guard.r_hi": f"{r_hi}",
         "guard.s_lo": f"{s_lo}",
@@ -707,12 +850,16 @@ def build() -> dict:
         "t04": parse_t04(VALID_LOGS["t04"]),
         "t05": parse_t05(VALID_LOGS["t05"]),
         "t06": parse_t06(VALID_LOGS["t06"]),
+        "t09": parse_t09(VALID_LOGS["t09"], needs_result=False),
+        "t09_pass": parse_t09(T09_PASS, needs_result=True),
         "t04_first": parse_t04(OLD_T04),
         "t05_first": parse_t05(OLD_T05),
+        "t05_last": parse_t05(LAST_T05),
     }
     status = parse_status()
     design = parse_design()
-    c = calc(design, logs, status)
+    b1 = parse_benchmark1()
+    c = calc(design, logs, status, b1)
     return {
         "meta": {
             "generated_by": "slides/progress-1/tools/build_numbers.py",
@@ -721,15 +868,18 @@ def build() -> dict:
                 "docs/bench/STATUS.md",
                 "Final_Proposal_v2_EN.md",
                 "firmware/knock-bench/src/board.rs (pin map)",
+                "docs/app/benchmark1.md",
+                "host/live/README.md (on branch feat/b1-host until it is merged)",
             ],
         },
         "logs": logs,
         "status": status,
         "design": design,
+        "benchmark1": b1,
         "calc": c,
         "tables": parse_tables(),
         "tests": test_status(logs, status),
-        "display": display(design, logs, status, c),
+        "display": display(design, logs, status, b1, c),
     }
 
 
