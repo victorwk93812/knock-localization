@@ -7,7 +7,7 @@ dependencies = [
     "pyserial>=3.5",
     "numpy>=2.0",
     "matplotlib>=3.9",
-    "pygame>=2.6.1",
+    "pygame-ce>=2.5.8",
 ]
 
 [dependency-groups]

@@ -1,4 +1,4 @@
-"""Drawing with pygame: the avatar, the plate map with the amplitude bars and
+"""Drawing with pygame-ce (imported as `pygame`): the avatar, the plate map with the amplitude bars and
 the status lines. Everything is drawn by code from simple shapes; there are
 no image files. Nothing here reads a clock, a port or a file: the caller
 passes the model and the time.
