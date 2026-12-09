@@ -698,6 +698,19 @@ def solve_gains(responses: Sequence[float] | np.ndarray) -> np.ndarray:
     return c / c.mean()
 
 
+#: Where the gains of gain-solve go in the firmware.
+GAINS_FILE = "firmware/knock-app/src/config.rs"
+
+
+def gains_rust_const(gains: Sequence[float] | np.ndarray) -> str:
+    """The gains as the Rust line the firmware reads them from, three
+    decimals: `pub const GAINS: [f32; 9] = [1.000, 0.987, ...];`."""
+    values = [float(g) for g in gains]
+    if len(values) != SENSORS or not all(math.isfinite(v) for v in values):
+        raise ValueError(f"expected {SENSORS} finite gains")
+    return f"pub const GAINS: [f32; {SENSORS}] = [" + ", ".join(f"{v:.3f}" for v in values) + "];"
+
+
 def symmetry_report(values: np.ndarray, label: str) -> tuple[str, dict]:
     """Ratios of the pairs that must be equal by symmetry, and corner spread."""
     lines = []
@@ -765,6 +778,9 @@ def analyze_gain_solve(
             )
         data["center_symmetry"] = c_sym
         data["center_pass"] = ok
+    # Last, so that it is easy to find and copy: a Rust comment and the line.
+    data["gains_line"] = gains_rust_const(gains)
+    text += f"\n\n// paste into {GAINS_FILE}:\n{data['gains_line']}"
     return Analysis(text, data, lambda p, show: plot_gains(gains, p, show))
 
 
