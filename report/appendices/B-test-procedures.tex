@@ -67,8 +67,8 @@ this test after gluing.
 
 \testhead{t03\_bus\_soak (T3): bus integrity}{the bus carries one million transfers to
 nine sensors without an error.}
-\testpart{Needs.} The full array with the cables that will be used on the plate, laid as
-they will run. About three minutes at \qty{400}{\kilo\hertz}.
+\testpart{Needs.} The full array with the cables that will be used under the plate, laid
+as they will run. About three minutes at \qty{400}{\kilo\hertz}.
 \testpart{Steps.} A short run with \code{quick}; then the full run of \code{t03_bus_soak}.
 Do not touch the wiring. Optionally look at the edges with a logic analyser.
 \testpart{Pass.} \num{1000000} transfers, zero errors on every sensor.
@@ -99,14 +99,14 @@ shows which connector does not survive knocking.}
 \testpart{Needs.} The full array; t04 passed. The knock phase is meaningful only on the
 plate.
 \testpart{Steps.} Run \code{t05_odr_sat}. Phase 1, ten seconds: touch nothing. Phase 2,
-when the LED is on: knock beside each module as hard as will ever be used, at least half a
-second apart. Press the button.
+when the LED is on: knock on the top face right above each module (the modules hang under
+the plate) as hard as will ever be used, at least half a second apart. Press the button.
 \testpart{Pass.} Every sensor between 384 and 416 samples per second; at least one knock;
 no axis at \qty{15.5}{\gee}; no sensor silent or absent at the end. Bus errors and sensors
 that were re-initialised during knocking are reported and do not fail the test.
 \testpart{Record.} The rate of each sensor; the worst peak and its sensor; every sensor
 with bus errors or a re-initialisation.
-\testpart{Typical faults.} \code{--} for a sensor after a knock next to it, with bus
+\testpart{Typical faults.} \code{--} for a sensor after a knock above it, with bus
 errors on the same sensor: its connector.
 
 \testhead{t06\_noise (T6): noise floor}{how noisy each sensor is at rest; five times the
@@ -124,7 +124,8 @@ touching the plate. All sensors and the table reference noisy: the table is vibr
 \testhead{t07\_capture (T7, T8): knock capture}{T8, before assembly: which mounting
 couples a module better. T7, on the plate: a gain for each sensor and a symmetry check.}
 \testpart{Needs.} T8: an offcut of the sheet, module~8 and the spare, glue and tape. T7:
-the assembled plate with t02 and t06 passed on it; about 30 minutes.
+the assembled plate with t02 and t06 passed on it and the sensor positions and knock
+points marked on its top face; about 30 minutes.
 \testpart{Steps, T8.} Two modules at equal distance from a marked knock point. Run A: both
 on tape, 20 knocks. Run B: one re-mounted with glue, 20 knocks. Compare the ratio of the
 two mean peaks between the runs.
@@ -161,8 +162,9 @@ board resets on a hard knock: stop; the clamps are not working.
 \testhead{t10\_piezo\_time (T10, T11): arrival times and ring-down}{the disc nearest to a
 knock responds first, a centre knock arrives at all four at nearly the same time, and the
 time differences give a wave speed (T10). How long the plate rings (T11).}
-\testpart{Needs.} t09 passed; the discs glued at their positions, $(\pm13, \pm5)$~cm; the
-plate on its feet.
+\testpart{Needs.} t09 passed; the discs glued to the underside at their positions,
+$(\pm13, \pm5)$~cm, which are marked on the top face together with the centre; the plate
+on its feet.
 \testpart{Steps, T10.} File 1: three knocks beside each disc in the order P0 to P3. File
 2: ten knocks at the centre, which is \qty{13.9}{\centi\metre} from all four discs. File 3:
 ten knocks at one marked off-centre point whose four distances to the discs differ, for

@@ -10,8 +10,8 @@ are identified as such.
 \subsection{Test grid}
 \label{sec:dataset-grid}
 
-Knocks are made at the 35 points of a $7 \times 5$ grid printed on the paper template under
-the plate (\cref{fig:floor}):
+Knocks are made at the 35 points of a $7 \times 5$ grid marked on the top face of the
+plate, copied from the paper template (\cref{fig:floor}):
 \begin{equation*}
   x \in \{-12, -8, -4, 0, 4, 8, 12\}\ \unit{\centi\metre}, \qquad
   y \in \{-8, -4, 0, 4, 8\}\ \unit{\centi\metre} .
@@ -20,14 +20,14 @@ The grid pitch of \qty{4}{\centi\metre} is deliberately not the cell pitch (10 a
 \qty{6.67}{\centi\metre}): the points fall at different places within the cells, including
 close to cell boundaries, where the zone decision is hardest.
 
-Where a grid point falls on a part, the knock is made \qty{1}{\centi\metre} beside it and
-the actual position is recorded. This concerns at least the point $(0, 0)$, which is the
-position of I8, and the four points $(\pm12, \pm4)$, which are \qty{1.4}{\centi\metre}
-from the centres of the piezo discs (at $(\pm13, \pm5)$, radius
-\qty{1.35}{\centi\metre}). The points $(0, \pm8)$ are
-\qty{1.3}{\centi\metre} from the centres of I1 and I5 and may touch those modules.
-\todo{Decide and record the replacement positions for these points before the first
-recording session.}
+All parts are under the plate (\cref{sec:mounting}), so every point is knocked where it is
+drawn, and the recorded position is the grid point itself. No replacement positions are
+needed. Some points lie above a part or close to one, which is worth knowing when the
+amplitudes are read: $(0, 0)$ is right above I8; the points $(0, \pm8)$ are
+\qty{1.3}{\centi\metre} from the centres of I1 and I5; and the four points
+$(\pm12, \pm4)$ are \qty{1.4}{\centi\metre} from the centres of the piezo discs (at
+$(\pm13, \pm5)$, radius \qty{1.35}{\centi\metre}), that is, above the rim of a disc. A
+knock there excites the sensor below it almost directly.
 
 \subsection{Recordings}
 

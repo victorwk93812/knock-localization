@@ -8,11 +8,17 @@ Coordinates are in centimetres with the origin at the plate centre, $x$ to the r
 $y$ upwards in the plan view. A $3\times3$ grid divides it into cells of
 \qtyproduct{10 x 6.67}{\centi\metre} (\cref{fig:plate-layout}).
 
-\sharedfig{\figPlateLayout}{Plate layout: the nine accelerometer modules I0--I8 at the cell
-centres, the four piezo discs P0--P3 near the short edges, the four foam feet,
-and the edge over which all cables leave.}{fig:plate-layout}
+\sharedfig{\figPlateLayout}{Plate layout, seen from above: the nine accelerometer modules
+I0--I8 at the cell centres, the four piezo discs P0--P3 near the short edges, the four foam
+feet, and the edge under which all cables leave. All of these are on the underside of the
+plate.}{fig:plate-layout}
 
 \begin{itemize}
+  \item \textbf{Everything hangs under the plate.} The modules, the discs and their wires
+        are on the underside. The top face is empty: it is the knocking surface, every
+        test point can be knocked where it is drawn, and a knock cannot hit a part or a
+        wire (\cref{sec:mounting}). All positions in this report are given as seen from
+        above.
   \item \textbf{Accelerometers I0--I8} sit at the centres of the nine cells
         (\cref{tab:positions}). The zone number of Benchmark~1 is the sensor number. The
         numbering runs clockwise around the edge, starting at the top left, and ends with
@@ -30,8 +36,8 @@ and the edge over which all cables leave.}{fig:plate-layout}
         \qty{143}{\gram} ($\qty{0.3}{\metre}\times\qty{0.2}{\metre}\times\qty{2}{\milli\metre}\times\qty{1190}{\kilo\gram\per\cubic\metre}$).
         A Discovery board and a breadboard on it would add a comparable mass, cover most of
         the centre cell and change the plate's vibration more than anything else in the
-        design. They sit on the table beside one long edge, and all sensor cables leave over
-        that edge.
+        design. They sit on the base beside one long edge, and all sensor cables leave
+        under that edge.
   \item \textbf{Table reference.} Because the Discovery board stands on the table, its
         onboard LSM6DSL accelerometer measures vibration of the table and not of the plate.
         It is intended for rejecting events that come from the table (a bump, typing).

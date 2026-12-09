@@ -1,9 +1,11 @@
 \section{Design history}
 \label{app:history}
 
-Three changes shaped the design described in this report: the second version of the
-proposal, the change of the piezo bias network after the first bench measurement, and the
-move of the piezo discs towards the short edges while the plate was being assembled. A
+Four changes shaped the design described in this report: the second version of the
+proposal; the change of the piezo bias network after the first bench measurement; and two
+decisions taken on 10 December 2026, while the plate was being assembled and before
+anything was glued: all parts go on the underside of the plate, and the piezo discs move
+towards the short edges. A
 number of smaller changes followed from individual tests; they are collected at the end.
 
 \subsection{From the first to the second proposal}
@@ -78,6 +80,42 @@ low high-pass corner and a small divider current.
         to the new values.
 \end{enumerate}
 
+\subsection{Parts on the underside of the plate}
+\label{sec:history-underside}
+
+In the first assembly plan the modules, the discs and their cables were on the top face,
+the cables taped flat to the plate every few centimetres on their way to the exit edge,
+and the plate stood on feet \qtyrange{10}{12}{\milli\metre} high.
+
+\begin{enumerate}
+  \item \textbf{Problem.} The top face is also the knocking surface. Parts and taped
+        cables took up part of it; the test points that fell on a part needed
+        replacement positions \qty{1}{\centi\metre} beside it; and a knock could hit a
+        module, a disc or a wire.
+  \item \textbf{Change} (10 December 2026). Modules, discs and wires are on the underside.
+        The top face is empty.
+  \item \textbf{Reasons.} The knocking surface is free: every test point is knocked where
+        it is drawn, and no part can be hit. And less mass is taped to the plate: under
+        the plate each bundle drops to the base in a slack arc and is taped there, instead
+        of lying taped along a \qty{143}{\gram} sheet.
+  \item \textbf{Consequences for the build.} The feet are taller, about
+        \qty{30}{\milli\metre} instead of \qtyrange{10}{12}{\milli\metre}, set by the
+        measured height of a connector and its wire bend plus \qty{5}{\milli\metre}. The
+        cell lines, part positions and test points are copied from the template to the
+        top face, and the parts are glued on these marks seen through the plate, where
+        left and right are swapped. A module hangs from its glue joint and is knocked from
+        directly above, which is one more reason for glue rather than tape. The cables
+        are fixed to the base, not to the plate (\cref{sec:mounting,sec:assembly}).
+  \item \textbf{Consequences for the tests.} The rule to knock \qty{1}{\centi\metre}
+        beside a part is gone, and with it the open question of replacement positions for
+        grid points on parts (\cref{sec:dataset-grid}). The saturation test (t05) knocks
+        on the top face right above each module, which is the worst case and now a place
+        that will be hit in use.
+  \item \textbf{Not known yet.} How much the hanging connectors and wire arcs load each
+        module, and whether the supply contacts that opened under knocks on the
+        breadboard (\cref{sec:t05}) hold when the connector hangs free.
+\end{enumerate}
+
 \subsection{The positions of the piezo discs}
 \label{sec:history-discs}
 
@@ -137,5 +175,6 @@ $(\pm5, \pm3.33)$~\unit{\centi\metre}.
   9 Dec & Piezo bias network & Above \\
   9 Dec & Piezo tests on battery & Mains interference with the charger (\cref{sec:hum}) \\
   9 Dec & Recording script starts a new file when the knock numbers start again & Two runs were merged into one file after a restart \\
+  10 Dec & Modules, discs and wires on the underside; feet about \qty{30}{\milli\metre} & Knocking surface free; less mass taped to the plate (\cref{sec:history-underside}) \\
   10 Dec & Piezo discs moved to $(\pm13, \pm5)$~cm & Geometric dilution of the arrival-time method (\cref{sec:history-discs}) \\
 \end{longtable}

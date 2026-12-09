@@ -178,8 +178,8 @@ recovery needed. Each multiplexed sensor received about \num{115385} transfers, 
 \paragraph{What it settled.} The modules' own pull-ups are sufficient
 (\cref{sec:pullups}); neither the additional pull-up nor the \qty{100}{\kilo\hertz}
 fallback is needed. The test used the breadboard arrangement; the cables will lie
-differently on the plate. \todo{Repeat t03 on the assembled plate with the cables taped in
-their final routing.}
+differently under the plate. \todo{Repeat t03 on the assembled plate with the cables in
+their final routing, taped to the base.}
 
 \subsection{t04: throughput}
 \label{sec:t04}
@@ -376,9 +376,11 @@ sensor is declared silent; a hung bus cost one round and was followed by normal 
 the other sensors. For the build it shows that the supply contacts of channels 3 and 4 are
 not secure.
 
-\paragraph{State.} Phase 2 has not been run on the plate. \todo{Run the knock phase on the
-assembled plate: hardest knock in use beside each module, no axis at \qty{15.5}{\gee}, no
-sensor reset.}
+\paragraph{State.} Phase 2 has not been run on the plate. There the modules hang under
+the sheet, and the hardest case is a knock on the top face right above a module.
+\todo{Run the knock phase on the
+assembled plate: hardest knock in use right above each module, no axis at
+\qty{15.5}{\gee}, no sensor reset.}
 
 \subsection{t06: noise floor}
 \label{sec:t06}
@@ -557,7 +559,7 @@ procedures are in \cref{app:procedures}.
   \item \textbf{t02, t03, t06 again} on the assembled plate: cables intact, bus clean with
         the final routing, noise as mounted.
   \item \textbf{t05, knock phase} on the plate: saturation and resets under the hardest
-        knock in use.
+        knock in use, on the top face right above each module.
   \item \textbf{t07 as T7:} gain calibration. Twenty knocks \qty{2}{\centi\metre} from each
         sensor give a gain $c_i$ per sensor; knocks at the centre check the symmetry
         (I1 against I5, I3 against I7, the four corners) to within \qty{10}{\percent}.
