@@ -40,6 +40,12 @@ PORT = "port"
 REPLAY = "replay"
 SIM = "sim"
 
+#: Where logs and results go unless an option says otherwise: data/live at
+#: the top of the repository (this file is host/live/sources.py), whatever
+#: the current directory is. `data/` is git-ignored; the bench recordings are
+#: in data/bench beside it.
+DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "live"
+
 #: A line longer than this without a newline is noise (wrong baud rate, ...).
 MAX_LINE_BYTES = 2048
 

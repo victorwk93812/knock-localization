@@ -5,6 +5,7 @@ memory); the sequence of avatar states is what is checked."""
 from __future__ import annotations
 
 import os
+from pathlib import Path
 
 os.environ["SDL_VIDEODRIVER"] = "dummy"
 os.environ["SDL_AUDIODRIVER"] = "dummy"
@@ -292,6 +293,17 @@ def test_source_status_theme_and_quit_keys(app_factory):
 
 
 # ---------------------------------------------------------------- command line (real time, short)
+
+
+def test_default_log_directory_is_in_the_repository_not_the_current_directory(tmp_path, monkeypatch):
+    root = Path(knock_live.__file__).resolve().parents[2]
+    assert (root / "host" / "live" / "knock_live.py").is_file() and (root / "rust-toolchain.toml").is_file()
+    monkeypatch.chdir(tmp_path)
+    for argv in (["--sim"], ["--port", "x"]):
+        log_dir = knock_live.build_parser().parse_args(argv).log_dir
+        assert log_dir == root / "data" / "live" and log_dir.is_absolute()
+    assert knock_live.build_parser().parse_args(["--sim", "--log-dir", "elsewhere"]).log_dir == Path("elsewhere")
+    assert sources.DATA_DIR == root / "data" / "live"
 
 
 def test_cli_needs_a_source(capsys):

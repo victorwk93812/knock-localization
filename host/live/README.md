@@ -11,7 +11,10 @@ Two programs for the lines the board sends in live mode (`HIT:<zone>` and
 Both run **without the board**: from the keyboard (`--sim`) or from a logged
 session (`--replay`).
 
-All commands are run from `host/`, after `uv sync` once.
+All commands are run from `host/`, after `uv sync` once. The window is drawn
+with pygame-ce, the community edition of pygame (it has ready-made packages for
+current Python versions); in the code it is still `import pygame`. Do not
+install plain `pygame` beside it: the two cannot share an environment.
 
 ```sh
 cd host
@@ -25,8 +28,8 @@ uv run live/knock_live.py --sim          # a window; press 1-9
 uv run live/knock_live.py --port /dev/ttyACM0          # the board (Windows: --port COM5)
 uv run live/knock_live.py --sim                        # no board: the keys make the knocks
 uv run live/knock_live.py --port /dev/ttyACM0 --sim    # the board, and the keys as well
-uv run live/knock_live.py --replay data/live/<file>.log             # a logged session, original timing
-uv run live/knock_live.py --replay data/live/<file>.log --speed 2   # twice as fast
+uv run live/knock_live.py --replay ../data/live/<file>.log             # a logged session, original timing
+uv run live/knock_live.py --replay ../data/live/<file>.log --speed 2   # twice as fast
 ```
 
 Only one program can have the serial port: close `capture.py` and other serial
@@ -88,10 +91,12 @@ ignored.
 ### Log files
 
 Every line from the port and every simulated line is written with its host time
-to `data/live/<date_time>.log` under the current directory (`data/` is
-git-ignored; `--log-dir ../data/live` puts it beside the bench recordings,
-`--no-log` writes none). A replay writes no log. The format is one line per
-received line:
+to `data/live/<date_time>.log` at the top of the repository, beside the bench
+recordings in `data/bench`; seen from `host/` that is `../data/live/`. The
+place does not depend on the directory the program is started from, and the
+program prints the full path when it starts. `data/` is git-ignored.
+`--log-dir DIR` writes somewhere else, `--no-log` writes none. A replay writes
+no log. The format is one line per received line:
 
 ```
 ## host log of knock_live.py, started 2026-12-09 14:03:22
@@ -117,7 +122,7 @@ previous one after one second. `--max-gap S` shortens long pauses of a log.
    the nine keys and `0`, check that each action can be told from the back of
    the room, press `T` to compare the two colour sets.
 2. Replay a script. `--sim` writes a log; play it again with
-   `--replay data/live/<file>.log`, or write a file of bare lines by hand.
+   `--replay ../data/live/<file>.log`, or write a file of bare lines by hand.
 3. Without any screen (for example over ssh), the same code runs with SDL's
    dummy driver; keys can be given by a script:
 
@@ -131,7 +136,7 @@ previous one after one second. `--max-gap S` shortens long pauses of a log.
    sheet with all of them):
 
    ```sh
-   SDL_VIDEODRIVER=dummy uv run live/knock_live.py --poses data/live/poses
+   SDL_VIDEODRIVER=dummy uv run live/knock_live.py --poses ../data/live/poses
    ```
 
 ## The evaluation
@@ -140,7 +145,7 @@ previous one after one second. `--max-gap S` shortens long pauses of a log.
 uv run live/evaluate.py --port /dev/ttyACM0                               # 10 knocks per zone, shuffled
 uv run live/evaluate.py --port /dev/ttyACM0 --per-zone 5 --order sequential
 uv run live/evaluate.py --sim --per-zone 2                                # rehearsal: type the knocks
-uv run live/evaluate.py --replay data/live/<file>.log --labels <file>     # score a log again
+uv run live/evaluate.py --replay ../data/live/<file>.log --labels <file>  # score a log again
 ```
 
 Close `knock_live.py` first (one program per port). The terminal asks for one
@@ -178,8 +183,8 @@ At the end it prints
 - the **9 × 9 confusion matrix** (rows: knocked zone, columns: reported zone),
   with the `?` answers in a column of their own;
 
-and saves four files as `data/live/<date_time>_eval.*` (`--out DIR` for another
-directory):
+and saves four files as `data/live/<date_time>_eval.*` at the top of the
+repository (`../data/live/` from `host/`; `--out DIR` for another directory):
 
 | File | Content |
 |---|---|
@@ -205,8 +210,8 @@ The results go to `<out>/<log name>_score.json` and `.png`.
 | `model.py` | Counts lines, pairs each `HIT` with its `FEAT`, holds what the screen shows, measures the latency | nothing (pure) |
 | `scoring.py` | Accuracy, confusion matrix, order of a session, redo/skip bookkeeping, label files | nothing (pure) |
 | `sources.py` | The serial-port thread, replay, simulation, the log file | serial port, files, threads |
-| `render.py` | Draws the avatar (from shapes, no image files), the map, the bars and the status lines | pygame |
-| `knock_live.py` | The window, the keys, the frame loop, the command line | pygame, everything above |
+| `render.py` | Draws the avatar (from shapes, no image files), the map, the bars and the status lines | pygame-ce |
+| `knock_live.py` | The window, the keys, the frame loop, the command line | pygame-ce, everything above |
 | `evaluate.py` | The guided session in the terminal, the result files, the plot | terminal, files, matplotlib |
 
 Tests: `uv run pytest` in `host/` (`tests/test_live_*.py`). They need neither

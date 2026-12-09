@@ -6,7 +6,7 @@ Usage (from host/):
 
     uv run live/knock_live.py --port /dev/ttyACM0         # the board
     uv run live/knock_live.py --sim                       # no board: keys 1-9
-    uv run live/knock_live.py --replay data/live/<f>.log  # a logged session
+    uv run live/knock_live.py --replay ../data/live/<f>.log   # a logged session
     uv run live/knock_live.py --port /dev/ttyACM0 --sim   # board and keys
 
 Keys: F or F11 full screen, T light/dark, Esc leave full screen or quit,
@@ -15,7 +15,8 @@ keypad: 7 8 9 top row, 4 5 6 middle, 1 2 3 bottom), 0 or ? an uncertain
 knock.
 
 Every line received from the port or made by --sim is written with its host
-time to data/live/<date_time>.log; --replay reads such a file.
+time to <repository>/data/live/<date_time>.log (from host/: ../data/live),
+wherever the program is started from; --replay reads such a file.
 
 The serial port is read in a thread (sources.py); this file only moves lines
 from the queue into the model (model.py) and draws it (render.py) at 60
@@ -44,7 +45,7 @@ import sources  # noqa: E402
 from model import LiveModel  # noqa: E402
 
 DEFAULT_SIZE = (1280, 720)
-DEFAULT_LOG_DIR = Path("data/live")
+DEFAULT_LOG_DIR = sources.DATA_DIR
 
 _DIGIT_KEYS = {getattr(pygame, f"K_{d}"): d for d in range(10)}
 _DIGIT_KEYS.update({getattr(pygame, f"K_KP{d}"): d for d in range(10)})
@@ -310,7 +311,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-gap", type=float, metavar="S", help="shorten pauses in the replayed log to S seconds")
     p.add_argument("--exit-at-end", action="store_true", help="close the window when the replay has finished")
     p.add_argument("--sim", action="store_true", help="keys 1-9 knock a zone, 0 or ? an uncertain knock")
-    p.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR, help="directory of the session logs (default data/live)")
+    p.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR, help="directory of the session logs (default: data/live at the top of the repository)")
     p.add_argument("--no-log", action="store_true", help="do not write a log file")
     p.add_argument("--size", type=_parse_size, default=DEFAULT_SIZE, metavar="WxH", help="window size (default 1280x720)")
     p.add_argument("--fullscreen", action="store_true", help="start in full screen (F or F11 toggles)")

@@ -6,7 +6,7 @@ Usage (from host/):
     uv run live/evaluate.py --port /dev/ttyACM0             # 10 knocks per zone
     uv run live/evaluate.py --port /dev/ttyACM0 --per-zone 5 --order sequential
     uv run live/evaluate.py --sim                           # rehearsal, no board
-    uv run live/evaluate.py --replay data/live/<f>.log --labels <f>.labels
+    uv run live/evaluate.py --replay ../data/live/<f>.log --labels <f>.labels
 
 Guided session: the program says "knock zone k", takes the next `HIT` line
 (and its `FEAT`) as the answer and asks for the next zone. Type a command and
@@ -20,7 +20,8 @@ With --sim the digits 1-9 (laid out like the plate on the numeric keypad) and
 0 (not sure) stand in for the board; type one and press Enter.
 
 At the end it prints the accuracy, the share of `?` and the 9 x 9 confusion
-matrix, and saves next to the log of the session (data/live/<date_time>_eval):
+matrix, and saves next to the log of the session, in data/live at the top of
+the repository (from host/: ../data/live/<date_time>_eval):
 .log (every line received), .labels (the true zone of every HIT, so that the
 log can be scored again with --replay), .json (trials and score) and .png
 (the confusion matrix).
@@ -47,7 +48,7 @@ import scoring
 import sources
 from model import Stream
 
-DEFAULT_OUT = Path("data/live")
+DEFAULT_OUT = sources.DATA_DIR
 SIM_KEYS = "0123456789?"
 
 
@@ -331,7 +332,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--min-gap", type=float, default=0.4, metavar="S", help="ignore a HIT that follows an answer within S seconds (default 0.4)")
     p.add_argument("--replay", type=Path, metavar="FILE", help="score a logged session instead (needs its labels)")
     p.add_argument("--labels", type=Path, metavar="FILE", help="label file of the log (default: the log's name with .labels)")
-    p.add_argument("--out", type=Path, default=DEFAULT_OUT, help="directory for the result files (default data/live)")
+    p.add_argument("--out", type=Path, default=DEFAULT_OUT, help="directory for the result files (default: data/live at the top of the repository)")
     p.add_argument("--no-plot", action="store_true", help="do not write the PNG")
     p.add_argument("--show", action="store_true", help="also open the plot in a window")
     return p

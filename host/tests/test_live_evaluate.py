@@ -8,6 +8,7 @@ import io
 import json
 import math
 import random
+from pathlib import Path
 
 import pytest
 
@@ -343,6 +344,16 @@ def test_cli_replay_with_a_hand_written_label_file(tmp_path, capsys):
     assert evaluate.main(["--replay", str(log), "--out", str(tmp_path / "out")], out=out) == 2  # no <log>.labels
     assert evaluate.main([], out=out) == 2
     assert evaluate.main(["--replay", str(log), "--sim"], out=out) == 2
+
+
+def test_default_result_directory_is_in_the_repository_not_the_current_directory(tmp_path, monkeypatch):
+    root = Path(evaluate.__file__).resolve().parents[2]
+    monkeypatch.chdir(tmp_path)
+    for argv in (["--sim"], ["--replay", "x.log"]):
+        out_dir = evaluate.build_parser().parse_args(argv).out
+        assert out_dir == root / "data" / "live" and out_dir.is_absolute()
+    assert evaluate.build_parser().parse_args(["--sim", "--out", "elsewhere"]).out == Path("elsewhere")
+    assert not list(tmp_path.iterdir())
 
 
 def test_json_has_no_nan(tmp_path):
