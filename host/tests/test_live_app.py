@@ -291,15 +291,6 @@ def test_source_status_theme_and_quit_keys(app_factory):
     assert not app.running
 
 
-def test_slow_drawing_gives_up_the_smoothing(app_factory):
-    app, clock, trace = app_factory()
-    assert app.renderer.avatar.supersample == 2
-    for _ in range(40):
-        app._watch_draw_time(25.0)
-    assert app.renderer.avatar.supersample == 1 and any("without smoothing" in line for line in trace)
-    app.step()  # still draws
-
-
 # ---------------------------------------------------------------- command line (real time, short)
 
 

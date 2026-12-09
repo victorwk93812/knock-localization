@@ -45,8 +45,6 @@ from model import LiveModel  # noqa: E402
 
 DEFAULT_SIZE = (1280, 720)
 DEFAULT_LOG_DIR = Path("data/live")
-#: Mean frame time above which the avatar is drawn without supersampling.
-SLOW_FRAME_MS = 10.0
 
 _DIGIT_KEYS = {getattr(pygame, f"K_{d}"): d for d in range(10)}
 _DIGIT_KEYS.update({getattr(pygame, f"K_KP{d}"): d for d in range(10)})
@@ -176,19 +174,10 @@ class App:
         shown = self.clock()
         new = self.model.frame_shown(shown)
         self.frames += 1
-        self._watch_draw_time((shown - now) * 1000.0)
+        self.draw_ms += 0.05 * ((shown - now) * 1000.0 - self.draw_ms)
         if self.trace:
             self._trace_changes(new)
         return self.running
-
-    def _watch_draw_time(self, ms: float) -> None:
-        """On a slow machine, give up the smoothed edges of the avatar rather
-        than the frame rate (and the latency)."""
-        self.draw_ms += 0.1 * (ms - self.draw_ms)
-        if self.draw_ms > SLOW_FRAME_MS and self.renderer.avatar.supersample > 1:
-            self.renderer.avatar.supersample = 1
-            if self.trace:
-                self.trace(f"drawing takes {self.draw_ms:.0f} ms a frame: avatar now drawn without smoothing")
 
     def _trace_changes(self, latencies: list[float]) -> None:
         avatar = self.model.avatar
@@ -294,7 +283,7 @@ def _parse_size(text: str) -> tuple[int, int]:
     try:
         w, h = (int(v) for v in text.lower().split("x"))
     except ValueError:
-        raise argparse.ArgumentTypeError("expected WIDTHxHEIGHT, e.g. 1280x720")
+        raise argparse.ArgumentTypeError("expected WIDTHxHEIGHT, e.g. 1280x720") from None
     return w, h
 
 
@@ -308,7 +297,7 @@ def _parse_keys(text: str) -> list[tuple[float, str]]:
                 raise ValueError
             out.append((float(when), key))
         except ValueError:
-            raise argparse.ArgumentTypeError("expected KEY@SECONDS,... with keys 0-9 or ?, e.g. 7@0.5,5@2,?@3.5")
+            raise argparse.ArgumentTypeError("expected KEY@SECONDS,... with keys 0-9 or ?, e.g. 7@0.5,5@2,?@3.5") from None
     return sorted(out)
 
 
@@ -417,7 +406,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     stream = app.model.stream
     print(
         f"{len(stream.knocks)} knock(s), {stream.uncertain} not sure; {stream.lines} line(s), "
-        f"{stream.bad_lines} bad; {app.frames} frame(s)"
+        f"{stream.bad_lines} bad; {app.frames} frame(s), about {app.draw_ms:.1f} ms each to draw"
     )
     latency = app.model.latency()
     if latency is not None:

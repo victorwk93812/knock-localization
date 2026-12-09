@@ -3,8 +3,9 @@ the status lines. Everything is drawn by code from simple shapes; there are
 no image files. Nothing here reads a clock, a port or a file: the caller
 passes the model and the time.
 
-The avatar is drawn at twice the size and scaled down, which smooths the
-edges (pygame's own shapes are not anti-aliased).
+pygame's own shapes have rough edges. The avatar's body is therefore drawn
+with gfxdraw's anti-aliased outlines, and its head, which has the small
+shapes, at twice the size and scaled down.
 """
 
 from __future__ import annotations
@@ -16,6 +17,7 @@ from dataclasses import dataclass
 os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 import pygame  # noqa: E402
+from pygame import gfxdraw  # noqa: E402
 
 import avatar as av  # noqa: E402
 import protocol  # noqa: E402
@@ -135,24 +137,43 @@ def layout(size: tuple[int, int]) -> Layout:
 # Avatar
 # --------------------------------------------------------------------------
 
-#: The avatar is drawn this many times larger and scaled down.
-SUPERSAMPLE = 2
 #: Room above the ground, in figure heights: the jump with the arms up.
 _HEADROOM = 1.34
 _HALF_WIDTH = 0.62
+#: The head is drawn this many times larger and scaled down, which smooths
+#: its small shapes. The body is drawn at its own size with smoothed edges.
+_HEAD_SCALE = 2
 
 
-def _capsule(surface, color, a, b, width: float) -> None:
+def _disc(surface, color, centre, radius: float, smooth: bool = False) -> None:
+    x, y, r = int(round(centre[0])), int(round(centre[1])), max(1, int(round(radius)))
+    if smooth:
+        gfxdraw.aacircle(surface, x, y, r, color)
+        gfxdraw.filled_circle(surface, x, y, r, color)
+    else:
+        pygame.draw.circle(surface, color, (x, y), r)
+
+
+def _polygon(surface, color, points, smooth: bool = False) -> None:
+    pts = [(int(round(x)), int(round(y))) for x, y in points]
+    if smooth:
+        gfxdraw.aapolygon(surface, pts, color)
+        gfxdraw.filled_polygon(surface, pts, color)
+    else:
+        pygame.draw.polygon(surface, color, pts)
+
+
+def _capsule(surface, color, a, b, width: float, smooth: bool = False) -> None:
     """A thick line with round ends."""
-    r = max(1, int(round(width / 2.0)))
+    r = max(1.0, width / 2.0)
     ax, ay, bx, by = a[0], a[1], b[0], b[1]
     dx, dy = bx - ax, by - ay
     d = math.hypot(dx, dy)
     if d > 0.5:
         nx, ny = -dy / d * r, dx / d * r
-        pygame.draw.polygon(surface, color, [(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)])
-    pygame.draw.circle(surface, color, (int(round(ax)), int(round(ay))), r)
-    pygame.draw.circle(surface, color, (int(round(bx)), int(round(by))), r)
+        _polygon(surface, color, [(ax + nx, ay + ny), (bx + nx, by + ny), (bx - nx, by - ny), (ax - nx, ay - ny)], smooth)
+    _disc(surface, color, (ax, ay), r, smooth)
+    _disc(surface, color, (bx, by), r, smooth)
 
 
 def _polyline(surface, color, points, width: float) -> None:
@@ -172,6 +193,7 @@ def _head_image(pose: av.Pose, r: float, theme: Theme) -> pygame.Surface:
     # Skin: a larger circle, set low, cut to the head's outline. What it
     # leaves free at the top (and at the back when turned) is hair.
     skin = pygame.Surface((size, size), pygame.SRCALPHA)
+    skin.fill((*theme.skin, 0))
     centre = (c + turn * 0.35 * r, c + (0.50 + 0.22 * nod + 0.55 * bow) * r)
     pygame.draw.circle(skin, theme.skin, (int(centre[0]), int(centre[1])), int(1.15 * r))
     outline = pygame.Surface((size, size), pygame.SRCALPHA)
@@ -179,6 +201,7 @@ def _head_image(pose: av.Pose, r: float, theme: Theme) -> pygame.Surface:
     skin.blit(outline, (0, 0), special_flags=pygame.BLEND_RGBA_MULT)
 
     head = pygame.Surface((size, size), pygame.SRCALPHA)
+    head.fill((*theme.hair, 0))  # transparent, but hair-coloured where the scaling blends into it
     if abs(turn) > 0.05:  # nose, seen from the side
         pygame.draw.circle(head, theme.skin, (int(c + side * 0.97 * r), int(c + 0.24 * r)), int(0.15 * r * abs(turn)))
     pygame.draw.circle(head, theme.hair, (c, c), int(r))
@@ -235,17 +258,6 @@ def _head_image(pose: av.Pose, r: float, theme: Theme) -> pygame.Surface:
     return head
 
 
-def figure_bounds(sk: av.Skeleton) -> tuple[float, float, float, float]:
-    """(x0, y0, x1, y1) in figure coordinates around everything draw_figure
-    paints: limbs, head with nose, shadow and the sparks of the clap."""
-    points = sk.points().values()
-    xs = [p[0] for p in points]
-    ys = [p[1] for p in points]
-    reach = 1.4 * sk.head_r + 0.03  # the head's own surface is the widest
-    return (min(min(xs) - 0.08, sk.head[0] - reach, -0.20), -0.06,
-            max(max(xs) + 0.08, sk.head[0] + reach, 0.20), max(max(ys) + 0.08, sk.head[1] + reach))  # fmt: skip
-
-
 def draw_figure(surface: pygame.Surface, sk: av.Skeleton, pose: av.Pose, origin: tuple[float, float], scale: float, theme: Theme) -> None:
     """Draw the avatar. `origin` is the point on the ground between the feet
     in pixels, `scale` the pixels of one figure height."""
@@ -258,38 +270,37 @@ def draw_figure(surface: pygame.Surface, sk: av.Skeleton, pose: av.Pose, origin:
 
     # Shadow: smaller while the feet are off the ground.
     shrink = 1.0 - 0.55 * min(sk.hop / av.JUMP_HEIGHT, 1.0)
-    sw, sh = w(0.36) * shrink, w(0.05) * shrink
-    pygame.draw.ellipse(surface, theme.shadow, pygame.Rect(int(origin[0] - sw / 2), int(origin[1] - sh / 2), int(sw), int(sh)))
+    sw, sh = max(2, int(w(0.18) * shrink)), max(1, int(w(0.025) * shrink))
+    gfxdraw.filled_ellipse(surface, int(origin[0]), int(origin[1]), sw, sh, theme.shadow)
+    gfxdraw.aaellipse(surface, int(origin[0]), int(origin[1]), sw, sh, theme.shadow)
 
     # Legs and shoes.
     for s, hip, knee, foot in ((-1, sk.l_hip, sk.l_knee, sk.l_foot), (1, sk.r_hip, sk.r_knee, sk.r_foot)):
         ankle = (foot[0], foot[1] + 0.035)
-        _capsule(surface, theme.trousers, px(hip), px(knee), w(0.075))
-        _capsule(surface, theme.trousers, px(knee), px(ankle), w(0.065))
+        _capsule(surface, theme.trousers, px(hip), px(knee), w(0.07), True)
+        _capsule(surface, theme.trousers, px(knee), px(ankle), w(0.07), True)
         toe = s * 0.045 * (1.0 - abs(pose.turn)) + 0.07 * pose.turn
         heel = -s * 0.012 * (1.0 - abs(pose.turn)) - 0.02 * pose.turn
-        _capsule(surface, theme.shoes, px((foot[0] + heel, foot[1] + 0.027)), px((foot[0] + toe, foot[1] + 0.027)), w(0.054))
-    _capsule(surface, theme.trousers, px(sk.l_hip), px(sk.r_hip), w(0.085))
+        _capsule(surface, theme.shoes, px((foot[0] + heel, foot[1] + 0.027)), px((foot[0] + toe, foot[1] + 0.027)), w(0.054), True)
+    _capsule(surface, theme.trousers, px(sk.l_hip), px(sk.r_hip), w(0.085), True)
 
     # Neck, then the body over it.
-    _capsule(surface, theme.skin, px(sk.chest), px(sk.head), w(0.05))
+    _capsule(surface, theme.skin, px(sk.chest), px(sk.head), w(0.05), True)
     ls, rs, lh, rh = px(sk.l_shoulder), px(sk.r_shoulder), px(sk.l_hip), px(sk.r_hip)
-    pygame.draw.polygon(surface, theme.shirt, [ls, rs, rh, lh])
+    _polygon(surface, theme.shirt, [ls, rs, rh, lh])
     for a, b in ((ls, rs), (rs, rh), (rh, lh), (lh, ls)):
-        _capsule(surface, theme.shirt, a, b, w(0.075))
+        _capsule(surface, theme.shirt, a, b, w(0.075), True)
 
     # Head (over the body: in a bow it comes forward).
-    r = w(sk.head_r)
-    head = _head_image(pose, r, theme)
-    if abs(sk.head_angle) > 1e-3:
-        head = pygame.transform.rotozoom(head, -math.degrees(sk.head_angle), 1.0)
+    head = _head_image(pose, w(sk.head_r) * _HEAD_SCALE, theme)
+    head = pygame.transform.rotozoom(head, -math.degrees(sk.head_angle), 1.0 / _HEAD_SCALE)
     surface.blit(head, head.get_rect(center=(int(px(sk.head)[0]), int(px(sk.head)[1]))))
 
     # Arms last: the hands can be on the head or in front of the body.
     for shoulder, elbow, hand in ((sk.l_shoulder, sk.l_elbow, sk.l_hand), (sk.r_shoulder, sk.r_elbow, sk.r_hand)):
-        _capsule(surface, theme.shirt, px(shoulder), px(elbow), w(0.058))
-        _capsule(surface, theme.skin, px(elbow), px(hand), w(0.046))
-        pygame.draw.circle(surface, theme.skin, (int(px(hand)[0]), int(px(hand)[1])), int(w(0.036)))
+        _capsule(surface, theme.shirt, px(shoulder), px(elbow), w(0.058), True)
+        _capsule(surface, theme.skin, px(elbow), px(hand), w(0.046), True)
+        _disc(surface, theme.skin, px(hand), w(0.036), True)
 
     if pose.spark > 0.2:  # the clap
         cx = (sk.l_hand[0] + sk.r_hand[0]) / 2.0
@@ -301,7 +312,7 @@ def draw_figure(surface: pygame.Surface, sk: av.Skeleton, pose: av.Pose, origin:
                 surface, theme.warn,
                 px((cx + inner * math.cos(a), cy + inner * math.sin(a))),
                 px((cx + outer * math.cos(a), cy + outer * math.sin(a))),
-                w(0.014),
+                w(0.014), True,
             )  # fmt: skip
 
 
@@ -310,9 +321,6 @@ class AvatarView:
 
     def __init__(self, fonts: Fonts) -> None:
         self.fonts = fonts
-        #: Set to 1 to draw the figure directly (faster, rougher edges).
-        self.supersample = SUPERSAMPLE
-        self._buffer: pygame.Surface | None = None
 
     def draw(self, surface: pygame.Surface, rect: pygame.Rect, pose: av.Pose, caption: str, hint: str, theme: Theme) -> None:
         caption_h = rect.height * 0.15
@@ -320,31 +328,13 @@ class AvatarView:
         scale = min((ground_y - rect.top) / _HEADROOM, rect.width / (2 * _HALF_WIDTH))
         origin = (int(rect.centerx), int(ground_y))
         thick = max(1, int(scale * 0.004))
-        # Rectangles, not lines: the same rows in the panel and in the buffer.
         pygame.draw.rect(surface, theme.grid, pygame.Rect(rect.left + rect.width // 10, origin[1], rect.width - 2 * (rect.width // 10), thick))
-
-        # The figure, drawn large on a buffer that covers only the figure,
-        # and scaled down into the panel.
         sk = av.skeleton(pose)
-        x0, y0, x1, y1 = figure_bounds(sk)
-        fig = pygame.Rect(0, 0, int((x1 - x0) * scale) + 2, int((y1 - y0) * scale) + 2)
-        fig.left = origin[0] + int(math.floor(x0 * scale))
-        fig.top = origin[1] - int(math.ceil(y1 * scale))
-        ss = max(1, int(self.supersample))
-        size = (fig.width * ss, fig.height * ss)
-        if self._buffer is None or self._buffer.get_width() < size[0] or self._buffer.get_height() < size[1]:
-            self._buffer = pygame.Surface((int(size[0] * 1.2), int(size[1] * 1.2)))
-        buffer = self._buffer.subsurface(pygame.Rect(0, 0, size[0], size[1]))
-        buffer.fill(theme.bg)
-        local = ((origin[0] - fig.left) * ss, (origin[1] - fig.top) * ss)
-        pygame.draw.rect(buffer, theme.grid, pygame.Rect(0, local[1], size[0], thick * ss))
-        draw_figure(buffer, sk, pose, local, scale * ss, theme)
-        surface.blit(pygame.transform.smoothscale(buffer, fig.size) if ss > 1 else buffer, fig)
+        draw_figure(surface, sk, pose, origin, scale, theme)
 
         def px(p: av.Point) -> tuple[float, float]:
             return (origin[0] + p[0] * scale, origin[1] - p[1] * scale)
 
-        # Text beside the head is drawn at full sharpness, after the scaling.
         if pose.mark and pose.mark_alpha > 0.02:
             color = theme.warn if pose.mark == "?" else theme.second
             image = self.fonts.text(pose.mark, 0.30 * scale, color, pose.mark_alpha)
@@ -534,11 +524,8 @@ def draw_status(surface: pygame.Surface, rect: pygame.Rect, rows: list[list[Stat
         size = row_h * 0.74
         gap = size * 1.0
 
-        def measure(s: float) -> float:
-            font = fonts.get(s)
-            return sum(font.size(f"{item.label} ")[0] + font.size(item.value)[0] for item in row) + gap * (len(row) - 1)
-
-        total = measure(size)
+        font = fonts.get(size)
+        total = sum(font.size(f"{item.label} ")[0] + font.size(item.value)[0] for item in row) + gap * (len(row) - 1)
         if total > rect.width:  # shrink the row to fit the window
             size *= rect.width / total
             gap *= rect.width / total
