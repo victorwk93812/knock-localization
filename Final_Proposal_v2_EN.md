@@ -67,8 +67,8 @@ The plate is 30 cm (x) × 20 cm (y), divided into a 3 × 3 grid of **10 × 6.67 
 | Dupont wire, male–male / male–female, 10–20 cm | ~20 | ✔ (+ owned) | Breadboard connections |
 | Half-size breadboard | 1 | ✔ | TCA9548A + piezo front end, next to the Discovery board |
 | Piezo discs, **Φ27 mm** bare brass (扁平壓電式蜂鳴器, 2 per pack) | 6 (4 + 2 spare) | ✔ | High-bandwidth sensing: arrival times and amplitudes |
-| Stranded wire **26 AWG, red + black**, ~3 m each | 6 m | ✔ | Piezo leads (red = silver ceramic, black = brass), twisted pairs |
-| Metal-film resistors: 1 MΩ, 10 kΩ, 100 kΩ | 6, 6, 4 | ✔ | Piezo front end |
+| Stranded wire **26 AWG, red + black**, ~3 m each | 6 m | ✔ | Piezo leads (red = silver ceramic, black = brass; yellow was used in place of black), twisted pairs |
+| Metal-film resistors: 1 MΩ, 10 kΩ, 100 kΩ | 6, 6, 4 | ✔ | Piezo front end (the 1 MΩ are no longer used, see §3.3) |
 | Capacitors: 10 µF electrolytic (16–25 V), 100 nF ceramic (104), 1 nF ceramic (102) | 2, 4, 6 | ✔ | Mid-rail bias decoupling, anti-alias filter |
 | **1N4148** switching diodes, through-hole | 10 (8 used) | ✔ | ADC input clamps (replaces BAT43: low leakage, ~0.65 V clamp) |
 | 1 × 40 male pin headers, 2.54 mm | 2 strips | ✔ | Spares / breadboard adapters |
@@ -101,16 +101,17 @@ Dropped from v1: M2.5 screws, standoffs and laser-cut holes (not usable on a 2 m
 - The onboard LSM6DSL (table reference) is on the board's internal I2C2 bus, independent of I2C1.
 
 **Piezo front end** (on the breadboard; one shared bias + 4 identical channels)
-- **Mid-rail bias VMID ≈ 1.65 V (shared):** 100 kΩ from 3.3 V to VMID, 100 kΩ from VMID to GND, 10 µF (+ to VMID) ∥ 100 nF from VMID to GND.
+- **Mid-rail bias VMID ≈ 1.65 V (shared):** 10 kΩ from 3.3 V to VMID, 10 kΩ from VMID to GND, 10 µF (+ to VMID) ∥ 100 nF from VMID to GND.
 - **Each channel j = 0…3:**
-  - Piezo black (brass) → VMID; piezo red (ceramic) → node Pj.
-  - 1 MΩ between Pj and VMID (bleeds charge, sets the DC level).
+  - Piezo black or yellow (brass) → VMID; piezo red (ceramic) → node Pj.
+  - 100 kΩ between Pj and VMID (bleeds charge, sets the DC level).
   - 10 kΩ from Pj to node ADCj (current limit).
   - 1N4148 from ADCj to 3.3 V (**band toward 3.3 V**) and 1N4148 from GND to ADCj (**band toward ADCj**).
   - 1 nF from ADCj to GND (anti-alias, corner ≈ 16 kHz).
   - ADCj → Arduino **A0–A3**.
 - With 1N4148 the pin is clamped to about −0.65 V … 3.95 V. The 10 kΩ limits the injected current to a few mA even for a ~40 V spike, within the STM32's injected-current rating. If test T9 shows larger spikes, raise the series resistor to 22 kΩ and the filter capacitor drops to 470 pF to keep the same corner.
-- 1N4148 leakage at 1.65 V is only a few nA, so the shift across the 1 MΩ is a few mV (power Schottkys like 1N5819 would shift it by hundreds of mV).
+- 1N4148 leakage at 1.65 V is only a few nA, so the shift across the 100 kΩ is well under 1 mV (power Schottkys like 1N5819 would shift it far more).
+- The bias was first 1 MΩ with a 100 kΩ + 100 kΩ divider. At 100 kS/s per channel the ADC input draws an average current like a resistor of about 1.75 MΩ to ground, which pulled the idle level down to about 1.05 V; with 100 kΩ and the 10 kΩ divider it idles at about 1.54 V (about 1900 counts).
 - Set the ADC sampling time long enough for the 10 kΩ source impedance.
 
 ### 3.4 Mounting
@@ -118,7 +119,7 @@ Dropped from v1: M2.5 screws, standoffs and laser-cut holes (not usable on a 2 m
 Rule: **sensors rigidly coupled to the plate; plate isolated from the table; as little extra mass on the plate as possible.**
 
 - **BMI160 modules:** thin layer of cyanoacrylate under the flush-trimmed PCB. No foam tape (it damps exactly what we measure). Cyanoacrylate may leave a white haze on acrylic; this is cosmetic only.
-- **Piezos:** brass face glued directly to the plate with a thin layer of cyanoacrylate. Solder the leads first: brass rim (black), silver ceramic (red, quick and light so the silver does not lift).
+- **Piezos:** brass face glued directly to the plate with a thin layer of cyanoacrylate. Solder the leads first: brass rim (black or yellow), silver ceramic (red, quick and light so the silver does not lift).
 - **Cables:** route all spokes toward one long edge, tape them flat, bundle with CV-150 ties **off** the plate, and add strain relief at the plate edge and the breadboard. A cable slapping the plate is a fake knock.
 - **Feet:** four EVA pads about 2 cm in from each corner.
 - **Handling:** 2 mm acrylic flexes and can crack; knock with fingertip or knuckle, and use pens only gently for the robustness set.
@@ -256,7 +257,7 @@ In the accelerometer band (≲ 200 Hz at 400 Hz ODR) the wavelength is comparabl
 | T6 | **Noise floor:** each sensor stationary 60 s on the mounted plate; RMS | Thresholds ≥ 5σ |
 | T7 | **Gain calibration:** 20 knocks 2 cm from each sensor toward the plate center → c_i; symmetry check with center knocks (I1 = I5, I3 = I7, four corners equal; the plate is rectangular, so I1 ≠ I3 is expected) | Spread after calibration < 10 % |
 | T8 | **Mounting comparison** on an acrylic offcut (same 2 mm sheet if possible): cyanoacrylate vs. thin tape | Pick the higher, more repeatable amplitude |
-| T9 | **Piezo front end:** VMID with the multimeter; idle ADC level; hardest knock with a scope/ADC log | VMID = 1.65 ± 0.05 V; idle ≈ mid-scale; clamps hold; pin stays within injected-current limits |
+| T9 | **Piezo front end:** VMID with the multimeter; idle ADC level; hardest knock with a scope/ADC log | VMID = 1.65 ± 0.05 V; idle ≈ 1900 counts (1.54 V) while sampling; clamps hold; pin stays within injected-current limits |
 | T10 | **Piezo timing sanity:** knock on a piezo, then at the center | Nearest piezo fires first; center knock gives symmetric arrivals; v_eff estimated |
 | T11 | **Ring-down:** record knock tails | Sets the refractory period |
 | T12 | **Latency, false triggers and table-bump rejection** | ≤ 100 ms; ~0 false triggers / 10 min; table bumps rejected |

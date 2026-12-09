@@ -18,7 +18,7 @@ Date started: ________  Tested by: ________  Computer (OS): ________
 - [ ] `cargo build --release --bins` succeeds in `firmware/`; `uv run pytest` passes in `host/`
 
 ### Passive parts (materials §2)
-- [ ] 6 × 1 MΩ, 6 × 10 kΩ, 4 × 100 kΩ within ±1 %
+- [ ] 6 × 10 kΩ, 4 × 100 kΩ within ±1 % (the front end uses all of them)
 - [ ] 4 × 100 nF, 6 × 1 nF (codes 104 / 102 checked)
 - [ ] 2 × 10 µF, polarity stripe identified
 - [ ] 10 × 1N4148: forward 0.55–0.70 V, reverse open. Typical: ______ V
@@ -81,10 +81,10 @@ Date started: ________  Tested by: ________  Computer (OS): ________
       Datasheet limit: ______ V · built with: ______ kΩ / ______ pF
 - [ ] VMID = ______ V (1.65 ± 0.05)
 - [ ] Clamp diode direction verified on all 4 channels (8 diodes)
-- [ ] ADCj nodes on the meter (≈ 1.5 V expected): ______ / ______ / ______ / ______
-- [ ] t00 with the front end connected: A0–A3 ≈ 2048 counts
+- [ ] ADCj nodes on the meter (≈ 1.63 V expected): ______ / ______ / ______ / ______
+- [ ] t00 with the front end connected: A0–A3 ≈ 2048 counts (t09 idles lower)
 - [ ] **T9 (t09):** sample rate ______ S/s (100 000 ± 1 %) ·
-      idle counts ______ / ______ / ______ / ______ (2048 ± 150) ·
+      idle counts ______ / ______ / ______ / ______ (1900 ± 150) ·
       idle RMS ______ / ______ / ______ / ______ (< 8) ·
       each channel answers its own disc ·
       hardest knock: peak ______ counts, flat-top / rail: ______, board keeps running
