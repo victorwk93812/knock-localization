@@ -132,7 +132,7 @@
     const rows = [
       { label: "Sensor data alone, 400 Hz", note: "computed", pct: c.bus_payload_pct },
       { label: "Readout round, share of the 20 ms period", note: "measured, t04", pct: c.loop_avg_pct_of_period },
-      { label: "Sensor data alone, 800 Hz", note: "computed: no room for addressing", pct: c.bus_payload_pct_800hz, over: true },
+      { label: "Sensor data alone, 800 Hz", note: "computed", pct: c.bus_payload_pct_800hz, over: true },
     ];
     const NS = "http://www.w3.org/2000/svg";
     const W = 900, x0 = 0, full = 700, rowH = 92, top = 8;
@@ -219,6 +219,16 @@
 
   // ---- start reveal --------------------------------------------------------------
   const still = params.has("at") || params.has("audit");
+
+  // ?print-pdf: reveal lays the pages out over several animation frames and
+  // then says "pdf-ready". tools/export_pdf.py prints once this flag is set:
+  // pages laid out, every image decoded, fonts loaded.
+  document.querySelector(".reveal").addEventListener("pdf-ready", async () => {
+    await Promise.all([...document.images].map((img) => img.decode().catch(() => {})));
+    await document.fonts.ready;
+    window.deckPdfReady = true;
+  });
+
   await Reveal.initialize({
     width: 1600,
     height: 900,
