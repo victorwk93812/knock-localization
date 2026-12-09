@@ -32,6 +32,8 @@
 //!   accelerometer array (error counters and outages, rate / FIFO overflow,
 //!   streaming statistics, knock trigger and window extraction).
 //! - [`piezo`]: piezo channel de-interleaving, trigger, window capture, onset and ring-down.
+//! - [`zone`]: Benchmark 1 zone decision (gains, argmax, crosstalk guard) and
+//!   the `HIT` / `FEAT` lines of the live protocol.
 
 #![cfg_attr(not(test), no_std)]
 #![warn(missing_docs)]
@@ -49,6 +51,7 @@ pub mod health;
 pub mod knock;
 pub mod rate;
 pub mod running;
+pub mod zone;
 
 /// One raw accelerometer sample (sensor LSB, signed, as read from the device).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
