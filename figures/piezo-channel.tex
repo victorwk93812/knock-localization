@@ -1,0 +1,50 @@
+%! steps = 5
+% One piezo channel and the shared mid-rail bias (proposal §3.3,
+% docs/bench/tests/t09_piezo_dc.md).
+% Steps: 1 bias, 2 piezo and bias resistor, 3 series resistor and clamps,
+% 4 filter capacitor, 5 ADC pin.
+\documentclass{standalone}
+\usepackage{knockfig}
+\begin{document}
+\begin{circuitikz}
+  \kncanvas{(0,-0.7)}{(14,8.5)}
+
+  % ---- step 1: shared bias VMID ------------------------------------------
+  \draw (1.4,6.6) node[vcc] {3V3}
+    to[R, l_=10 kΩ] (1.4,3.2)
+    to[R, l_=10 kΩ] (1.4,0) node[ground] {};
+  \draw (1.4,3.2) node[circ] {} -- (4.0,3.2);
+  \draw (2.9,3.2) node[circ] {} to[eC, l_=10 µF] (2.9,0) node[ground] {};
+  \draw (4.0,3.2) to[C, l=100 nF] (4.0,0) node[ground] {};
+  \node[kn note, text=knAccentInk, anchor=south west] at (1.5,3.25) {VMID};
+
+  % ---- step 2: piezo disc and bias resistor ------------------------------
+  \fromstep{2}{
+    \draw (4.0,3.2) node[circ] {} -- (7.6,3.2);
+    \draw[color=knPiezo] (6.2,3.2) to[PZ, l=\textcolor{knPiezoInk}{piezo P\textit{j}}] (6.2,5.6);
+    \draw (6.2,3.2) node[circ] {};
+    \draw (6.2,5.6) -- (7.6,5.6) node[circ] {} to[R, l=100 kΩ] (7.6,3.2);
+    \node[kn note, text=knAccentInk, anchor=south] at (7.6,5.7) {P\textit{j}};
+  }
+
+  % ---- step 3: series resistor and clamp diodes --------------------------
+  \fromstep{3}{
+    \draw (7.6,5.6) to[R, l_=10 kΩ] (10.4,5.6) node[circ] {};
+    \draw (10.4,5.6) to[D, l=1N4148] (10.4,7.6) node[vcc] {3V3};
+    \draw (10.4,0) node[ground] {} to[D, l=1N4148] (10.4,5.6);
+    \node[kn note, text=knAccentInk, anchor=south west] at (10.5,5.7) {ADC\textit{j}};
+  }
+
+  % ---- step 4: filter capacitor ------------------------------------------
+  \fromstep{4}{
+    \draw (10.4,5.6) -- (11.8,5.6) node[circ] {} to[C, l=1 nF] (11.8,0) node[ground] {};
+  }
+
+  % ---- step 5: the ADC pin -----------------------------------------------
+  \fromstep{5}{
+    \draw[kn arrow] (11.8,5.6) -- (12.6,5.6);
+    \node[kn box, minimum width=1.25cm, minimum height=1.4cm, anchor=west] at (12.6,5.6)
+      {pin A\textit{j}\\ADC1};
+  }
+\end{circuitikz}
+\end{document}

@@ -1,0 +1,83 @@
+% Breadboard layout of one piezo channel, seen from above: a drawing of the
+% ASCII figure and the hole table in docs/bench/tests/t09_piezo_dc.md.
+% Rows 1 to 4 hold one channel; row 5 stays empty.
+\documentclass{standalone}
+\usepackage{knockfig}
+\begin{document}
+\begin{tikzpicture}[
+    hole/.style={circle, draw=knMuted, fill=white, minimum size=4.2pt, inner sep=0pt, kn thin},
+    used/.style={circle, draw=knInk, fill=knInk, minimum size=4.2pt, inner sep=0pt},
+    strip/.style={fill=knSurface, rounded corners=3.5pt},
+    lead/.style={draw=knInkTwo, line width=1pt},
+    body/.style={draw=knInk, fill=white, rounded corners=1.5pt},
+    wire/.style={line width=1.4pt},
+    tag/.style={kn note, text=knAccentInk, inner sep=1.5pt},
+  ]
+  \kncanvas{(-1.9,-4.75)}{(12.1,2.0)}
+
+  % column positions
+  \def\xP{0}    \def\xG{0.62}  \def\xV{8.9}
+  \def\xa{1.7}  \def\xb{2.32}  \def\xc{2.94} \def\xd{3.56} \def\xe{4.18}
+  \def\xf{5.3}  \def\xg{5.92}  \def\xh{6.54} \def\xi{7.16} \def\xj{7.78}
+  \def\dy{0.95}
+
+  % rails and row strips
+  \foreach \x in {\xP,\xG,\xV}
+    \fill[strip] (\x-0.2,0.2) rectangle (\x+0.2,-4*\dy-0.2);
+  \foreach \r in {0,...,4} {
+    \fill[strip] (\xa-0.2,-\r*\dy+0.2) rectangle (\xe+0.2,-\r*\dy-0.2);
+    \fill[strip] (\xf-0.2,-\r*\dy+0.2) rectangle (\xj+0.2,-\r*\dy-0.2);
+    \foreach \x in {\xP,\xG,\xV,\xa,\xb,\xc,\xd,\xe,\xf,\xg,\xh,\xi,\xj}
+      \node[hole] at (\x,-\r*\dy) {};
+  }
+  \foreach \r in {1,...,5}
+    \node[kn note, anchor=east] at (-0.55,-\r*\dy+\dy) {row \r};
+  \foreach \x/\t in {\xV/VMID,
+      \xa/a, \xb/b, \xc/c, \xd/d, \xe/e, \xf/f, \xg/g, \xh/h, \xi/i, \xj/j}
+    \node[kn note, anchor=north] at (\x,-4*\dy-0.3) {\t};
+  \node[kn note, anchor=north east] at (\xP+0.27,-4*\dy-0.3) {3V3};
+  \node[kn note, anchor=north west] at (\xG-0.2,-4*\dy-0.3) {GND};
+
+  % D1: 1a to the 3V3 rail, band at the rail, over the GND rail
+  \draw[lead] (\xa,0) -- (\xP,0);
+  \draw[body] (0.38,-0.14) rectangle (1.32,0.14);
+  \fill[knInk] (0.48,-0.14) rectangle (0.6,0.14);
+  \node[anchor=south] at (0.85,0.2) {D1};
+  % 10 kΩ: 1e to 1g, across the centre gap
+  \draw[lead] (\xe,0) -- (\xg,0);
+  \draw[body] (4.5,-0.15) rectangle (5.6,0.15);
+  \node[anchor=south] at (5.05,0.2) {10 kΩ};
+  % 100 kΩ: 1j to the VMID rail
+  \draw[lead] (\xj,0) -- (\xV,0);
+  \draw[body] (7.95,-0.15) rectangle (8.73,0.15);
+  \node[anchor=south] at (8.34,0.2) {100 kΩ};
+  % D2: 1b to 4b, band at row 1
+  \draw[lead] (\xb,0) -- (\xb,-3*\dy);
+  \draw[body] (\xb-0.14,-0.95) rectangle (\xb+0.14,-1.9);
+  \fill[knInk] (\xb-0.14,-1.05) rectangle (\xb+0.14,-1.17);
+  \node[anchor=east, inner sep=2pt] at (\xb-0.16,-1.43) {D2};
+  % 1 nF: 1c to 4c
+  \draw[lead] (\xc,0) -- (\xc,-3*\dy);
+  \draw[body, rounded corners=4pt] (\xc-0.2,-1.08) rectangle (\xc+0.2,-1.77);
+  \node[anchor=west, inner sep=2pt] at (\xc+0.24,-1.43) {1 nF};
+  % ground jumper: 4a to the GND rail
+  \draw[wire] (\xa,-3*\dy) -- (\xG,-3*\dy);
+  % wire to the board, piezo leads
+  \draw[wire] (\xd,0) -- (\xd,1.25);
+  \node[anchor=south] at (\xd,1.3) {to pin A\textit{j}};
+  \draw[wire, knPiezo] (\xi,0) -- (\xi,1.25);
+  \node[anchor=south, text=knPiezoInk] at (\xi,1.3) {piezo, ceramic (red)};
+  \draw[wire, knPiezo] (\xV,-\dy) -- (9.75,-\dy);
+  \node[anchor=west, text=knPiezoInk, align=left] at (9.8,-\dy) {piezo, brass\\(black or\\yellow)};
+
+  % used holes on top of the leads
+  \foreach \x/\r in {\xP/0, \xa/0, \xb/0, \xc/0, \xd/0, \xe/0, \xg/0, \xi/0, \xj/0, \xV/0,
+                     \xV/1, \xG/3, \xa/3, \xb/3, \xc/3}
+    \node[used] at (\x,-\r*\dy) {};
+
+  % the three nodes
+  \node[tag, anchor=north west] at (\xd-0.1,-0.24) {ADC\textit{j}};
+  \node[tag, anchor=north] at (\xh,-0.24) {P\textit{j}};
+  \node[tag, anchor=north west] at (\xd-0.1,-3*\dy-0.24) {ground row};
+\end{tikzpicture}
+\end{document}

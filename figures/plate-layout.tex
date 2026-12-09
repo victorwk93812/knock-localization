@@ -1,0 +1,77 @@
+%! steps = 4
+% Plate layout (proposal §2, docs/bench/assembly.md).
+% Steps: 1 plate and grid, 2 accelerometers, 3 piezo discs, 4 cables and
+% electronics. Coordinates are plate centimetres, origin at the plate centre.
+% The piezo discs are drawn to scale (27 mm); the module symbols are not.
+\documentclass{standalone}
+\usepackage{knockfig}
+\begin{document}
+\begin{tikzpicture}[x=0.3cm, y=0.3cm]
+  \kncanvas{(-20.2,-19.6)}{(26.4,12.4)}
+
+  % ---- step 1: plate, grid, feet, axes -----------------------------------
+  % foam feet, about 2 cm in from each corner, under the plate
+  \foreach \sx in {-1,1} \foreach \sy in {-1,1}
+    \draw[kn muted, kn thin, dashed, fill=knSurface]
+      (\sx*13-1, \sy*8-1) rectangle (\sx*13+1, \sy*8+1);
+  % 3 × 3 cells of 10 × 6.67 cm
+  \foreach \x in {-5,5}  \draw[kn muted] (\x,-10) -- (\x,10);
+  \foreach \y in {-3.333,3.333} \draw[kn muted] (-15,\y) -- (15,\y);
+  \draw[kn strong] (-15,-10) rectangle (15,10);
+  % axes: x along the top edge, y along the left edge
+  \foreach \x/\t in {-15/−15, -5/−5, 5/5, 15/15}
+    \draw[kn thin] (\x,10) -- (\x,10.6) node[above, inner sep=1.5pt] {\t};
+  \foreach \y/\t in {-10/−10, -3.333/−3.33, 3.333/3.33, 10/10}
+    \draw[kn thin] (-15,\y) -- (-15.6,\y) node[left, inner sep=1.5pt] {\t};
+  \node[kn note, anchor=west] at (16.2,11.3) {x (cm)};
+  \node[kn note, anchor=east] at (-16.6,11.6) {y (cm)};
+
+  % legend, right of the plate
+  \node[kn note, anchor=north west] at (16.0,9.6)
+    {acrylic plate\\30 × 20 cm, 2 mm\\cells 10 × 6.67 cm};
+  \draw[kn muted, kn thin, dashed, fill=knSurface] (16.3,2.6) rectangle (18.3,4.6);
+  \node[kn note, anchor=west] at (19.0,3.6) {foam foot};
+
+  % ---- step 2: accelerometers at the cell centres ------------------------
+  \fromstep{2}{
+    \foreach \k/\x/\y in {0/-10/6.667, 1/0/6.667, 2/10/6.667,
+                          7/-10/0,     8/0/0,     3/10/0,
+                          6/-10/-6.667, 5/0/-6.667, 4/10/-6.667}
+      \node[kn accel, minimum width=0.66cm, minimum height=0.5cm, inner sep=0pt]
+        (I\k) at (\x,\y) {I\k};
+    \node[kn accel, minimum width=0.66cm, minimum height=0.5cm, inner sep=0pt]
+      at (17.3,-0.2) {I\textit{k}};
+    \node[kn note, anchor=west] at (19.0,-0.2) {BMI160\\module};
+  }
+
+  % ---- step 3: piezo discs at the inner grid intersections ---------------
+  \fromstep{3}{
+    \foreach \j/\x/\y in {0/-5/3.333, 1/5/3.333, 2/5/-3.333, 3/-5/-3.333}
+      \node[kn piezo, circle, minimum size=0.81cm, inner sep=0pt] (P\j) at (\x,\y) {P\j};
+    \node[kn piezo, circle, minimum size=0.81cm, inner sep=0pt] at (17.3,-4.6) {P\textit{j}};
+    \node[kn note, anchor=west] at (19.0,-4.6) {piezo disc\\27 mm};
+  }
+
+  % ---- step 4: cables over one long edge, electronics off the plate ------
+  \fromstep{4}{
+    \node[kn box, minimum width=5.1cm, minimum height=1.25cm] (bb) at (-5.5,-16.6)
+      {breadboard\\I²C multiplexer + piezo front end};
+    \node[kn box, minimum width=3.5cm, minimum height=1.25cm] (disco) at (12.6,-16.6)
+      {Discovery board\\(table reference)};
+    \draw (bb) -- (disco);
+    \draw[kn arrow] (disco.east) -- ++(3.4,0) node[kn note, right] {USB};
+    % accelerometer cables: straight to the lower edge, beside the modules
+    \begin{scope}[on background layer]
+      \foreach \k/\a/\x/\tx in {0/west/-11.8/-12.5, 7/east/-8.2/-10.3, 6/south/-10/-11.4,
+                                1/west/-1.8/-6.6,   8/east/1.8/-4.4,   5/south/0/-5.5,
+                                2/east/11.8/1.2,    3/west/8.2/-1.0,   4/south/10/0.1}
+        \draw[kn accel line, kn thin] (I\k.\a) -| (\x,-10) -- (\tx,-14.5);
+      % piezo twisted pairs
+      \foreach \j/\a/\x/\tx in {0/west/-7.1/-9.0, 3/250/-5.46/-8.0, 1/east/7.1/-2.0, 2/290/5.46/-3.0}
+        \draw[kn piezo line, kn thin] (P\j.\a) -| (\x,-10) -- (\tx,-14.5);
+    \end{scope}
+    \node[kn note, anchor=west] at (16.0,-9.4) {cables leave over\\one long edge};
+    \draw[kn thin, knInkTwo, kn arrow] (15.8,-10.4) -- (12.6,-10.9);
+  }
+\end{tikzpicture}
+\end{document}

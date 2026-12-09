@@ -1,0 +1,64 @@
+%! steps = 5
+% System block diagram (proposal §4, docs/bench/README.md §1).
+% Steps follow the signal: 1 sensors, 2 breadboard, 3 microcontroller,
+% 4 serial link, 5 laptop.
+\documentclass{standalone}
+\usepackage{knockfig}
+\begin{document}
+\begin{tikzpicture}[
+    blk/.style={kn box, minimum width=2.2cm, minimum height=1.25cm},
+    task/.style={kn box, fill=white, minimum width=1.9cm, minimum height=1.1cm},
+    group/.style={draw=knMuted, rounded corners=3pt, kn thin},
+    head/.style={kn note, anchor=south, text=knInkTwo, text height=1.6ex, text depth=0.5ex},
+  ]
+  \kncanvas{(-0.1,0.2)}{(13.9,8.3)}
+
+  % ---- step 1: sensors on the plate --------------------------------------
+  \node[head] at (1.1,7.7) {plate};
+  \node[blk, kn accel] (imu) at (1.1,5.5) {9 × BMI160\\I0–I8};
+  \node[blk, kn piezo, rounded corners=2pt] (pz) at (1.1,2.4) {4 × piezo disc\\P0–P3};
+
+  % ---- step 2: multiplexer and analog front end --------------------------
+  \fromstep{2}{
+    \node[head] at (4.1,7.7) {breadboard};
+    \node[blk, minimum width=2.6cm] (mux) at (4.1,5.5) {TCA9548A\\I²C multiplexer};
+    \node[blk, minimum width=2.6cm] (fe) at (4.1,2.4) {front end: bias,\\clamp, RC filter};
+    \draw[kn accel line, kn arrow] (imu) -- (mux);
+    \draw[kn piezo line, kn arrow] (pz) -- (fe);
+  }
+
+  % ---- step 3: the microcontroller and its tasks -------------------------
+  \fromstep{3}{
+    \node[head] at (8.25,7.7) {STM32L475, Rust + Embassy};
+    \draw[group] (5.95,0.55) rectangle (10.55,7.6);
+    \node[task] (rd) at (7.1,5.5) {I²C readout\\every 20 ms};
+    \node[task] (adc) at (7.1,2.4) {ADC + DMA\\100 kS/s\\per channel};
+    \node[task, minimum width=1.7cm] (det) at (9.55,3.95) {knock\\detection};
+    \node[task, minimum width=1.7cm] (feat) at (9.55,1.55) {features};
+    \node[task, kn accel, minimum width=1.7cm, minimum height=0.9cm] (ref) at (9.55,6.55) {table\\reference};
+    \draw[kn accel line, kn arrow] (mux) -- (rd);
+    \draw[kn piezo line, kn arrow] (fe) -- (adc);
+    \draw[kn arrow] (rd.east) -- ++(0.3,0) |- ([yshift=4pt]det.west);
+    \draw[kn arrow] (adc.east) -- ++(0.3,0) |- ([yshift=-4pt]det.west);
+    \draw[kn arrow] (ref) -- (det);
+    \draw[kn arrow] (det) -- (feat);
+  }
+
+  % ---- step 4: serial link ------------------------------------------------
+  \fromstep{4}{
+    \draw[kn strong, kn arrow] (feat.east) -- (12.25,1.55);
+    \node[kn note, align=center, anchor=south] at (11.35,1.75)
+      {ST-LINK\\serial\\921 600\\baud};
+  }
+
+  % ---- step 5: laptop -----------------------------------------------------
+  \fromstep{5}{
+    \node[head] at (13.0,7.7) {laptop};
+    \draw[group] (12.15,0.55) rectangle (13.85,7.6);
+    \node[task, minimum width=1.5cm, inner xsep=1pt] at (13.0,1.55) {avatar};
+    \node[task, minimum width=1.5cm, inner xsep=1pt] at (13.0,3.35) {capture};
+    \node[task, minimum width=1.5cm, inner xsep=1pt] at (13.0,5.15) {analysis};
+    \node[kn note] at (13.0,6.75) {Python};
+  }
+\end{tikzpicture}
+\end{document}

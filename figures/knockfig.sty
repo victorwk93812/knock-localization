@@ -1,0 +1,99 @@
+% knockfig.sty: shared style of the knock-localization figures.
+%
+% Every figure is a standalone document that loads this package:
+%
+%   \documentclass{standalone}
+%   \usepackage{knockfig}
+%
+% Compile with lualatex (build.py does). The canvas is at most 14 cm × 9.6 cm
+% and no text is smaller than 9 pt, so a figure stays readable both on a slide
+% (about 70 px per cm) and at full text width in the report.
+\NeedsTeXFormat{LaTeX2e}
+\ProvidesPackage{knockfig}[2026/12/09 Shared style of the knock-localization figures]
+
+% ---- reproducible output: no dates, no document ID in the PDF ------------
+\pdfvariable suppressoptionalinfo \numexpr 1+2+4+8+16+32+64+128+256+512\relax
+
+% ---- type -----------------------------------------------------------------
+\RequirePackage{fontspec}
+\setmainfont{Inter}[
+  Extension = .otf,
+  UprightFont = *-Regular,
+  BoldFont = *-SemiBold,
+  ItalicFont = *-Italic,
+  BoldItalicFont = *-SemiBoldItalic,
+  Numbers = {Tabular},
+]
+\renewcommand\familydefault{\rmdefault}
+\newcommand\knbase{\fontsize{9}{11}\selectfont}
+\newcommand\knlarge{\fontsize{10.5}{12.5}\selectfont}
+\newcommand\knsub[1]{\textsubscript{#1}}
+
+% ---- colour: one meaning per colour, the same as in the slides -----------
+\RequirePackage{xcolor}
+\definecolor{knInk}{HTML}{1F1E1C}        % text, outlines
+\definecolor{knInkTwo}{HTML}{5F5E5A}     % secondary text
+\definecolor{knMuted}{HTML}{B4B2A9}      % background structure
+\definecolor{knMutedTwo}{HTML}{888780}
+\definecolor{knSurface}{HTML}{F6F5F1}    % panel fill
+\definecolor{knAccent}{HTML}{D85A30}     % what matters now
+\definecolor{knAccentInk}{HTML}{993C1D}
+\definecolor{knAccentSoft}{HTML}{FAECE7}
+\definecolor{knAccel}{HTML}{7F77DD}      % accelerometer path (I2C)
+\definecolor{knAccelInk}{HTML}{534AB7}
+\definecolor{knAccelSoft}{HTML}{EEEDFE}
+\definecolor{knPiezo}{HTML}{1D9E75}      % piezo path (analog)
+\definecolor{knPiezoInk}{HTML}{0F6E56}
+\definecolor{knPiezoSoft}{HTML}{E1F5EE}
+
+% ---- TikZ -----------------------------------------------------------------
+\RequirePackage{tikz}
+\usetikzlibrary{arrows.meta, calc, positioning, fit, backgrounds,
+  decorations.pathreplacing, shapes.misc}
+\RequirePackage[american]{circuitikz}
+
+\newlength\knthin   \setlength\knthin{0.5pt}
+\newlength\knline   \setlength\knline{0.8pt}
+\newlength\knstrong \setlength\knstrong{1.2pt}
+
+\tikzset{
+  every picture/.append style={line width=\knline, line cap=round, line join=round,
+    font=\knbase, color=knInk},
+  kn arrow/.style={-{Stealth[length=5pt, width=4pt]}},
+  kn thin/.style={line width=\knthin},
+  kn strong/.style={line width=\knstrong},
+  % a neutral box (electronics, software)
+  kn box/.style={draw=knInkTwo, fill=knSurface, rounded corners=2pt, align=center,
+    inner sep=4pt, text=knInk},
+  % the two sensor families
+  kn accel/.style={draw=knAccel, fill=knAccelSoft, text=knAccelInk, rounded corners=1.5pt},
+  kn piezo/.style={draw=knPiezo, fill=knPiezoSoft, text=knPiezoInk},
+  kn accel line/.style={draw=knAccel},
+  kn piezo line/.style={draw=knPiezo},
+  kn muted/.style={draw=knMuted},
+  kn accent/.style={draw=knAccent, text=knAccentInk},
+  kn note/.style={text=knInkTwo, align=left, inner sep=1pt},
+  kn title/.style={font=\knlarge\bfseries, text=knInk},
+}
+
+\ctikzset{
+  bipoles/thickness=1,
+  bipoles/length=1.0cm,
+  resistors/scale=0.8,
+  capacitors/scale=0.8,
+  diodes/scale=0.6,
+  nodes width=0.03,
+  label/align=straight,
+}
+
+% ---- steps ----------------------------------------------------------------
+% A figure that builds up is compiled once per step with \figstep set on the
+% command line; without it the figure is complete (the report version).
+%   \fromstep{3}{...}   draws ... in step 3 and later
+\providecommand\figstep{99}
+\newcommand\fromstep[2]{\ifnum\figstep<#1\relax\else#2\fi}
+% Fix the canvas, so every step has the same size and the steps stack exactly.
+%   \kncanvas{(x0,y0)}{(x1,y1)}
+\newcommand\kncanvas[2]{\useasboundingbox #1 rectangle #2;}
+
+\endinput
