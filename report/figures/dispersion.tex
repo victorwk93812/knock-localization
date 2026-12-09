@@ -1,0 +1,45 @@
+% Bending-wave speeds and wavelength in the 2 mm acrylic plate (Kirchhoff
+% thin-plate theory): c_p = (D / rho h)^(1/4) sqrt(2 pi f) = 2.520 sqrt(f) m/s
+% for E = 3.2 GPa, rho = 1190 kg/m^3, nu = 0.35, h = 2 mm.
+\begin{tikzpicture}
+  \begin{loglogaxis}[
+      report, width=0.47\linewidth, height=6.2cm,
+      xmin=20, xmax=20000, ymin=8, ymax=1000,
+      xlabel={Frequency (Hz)}, ylabel={Speed (\unit{\metre\per\second})},
+      domain=20:20000, samples=60,
+      legend pos=south east,
+      title={\small (a) speed},
+    ]
+    \fill[cA!12] (axis cs:20,8) rectangle (axis cs:162,1000);
+    \fill[cB!12] (axis cs:2000,8) rectangle (axis cs:8000,1000);
+    \addplot[cA, very thick] {2.520*sqrt(x)};
+    \addlegendentry{phase, $c_\mathrm{p}$}
+    \addplot[cB, very thick, dashed] {5.040*sqrt(x)};
+    \addlegendentry{group, $c_\mathrm{g} = 2c_\mathrm{p}$}
+    \node[font=\tiny, anchor=north, cA!70!black] at (axis cs:57,900) {accelerometers};
+    \node[font=\scriptsize, anchor=north, cB!80!black] at (axis cs:4000,900) {piezo};
+  \end{loglogaxis}
+\end{tikzpicture}%
+\hfill
+\begin{tikzpicture}
+  \begin{loglogaxis}[
+      report, width=0.47\linewidth, height=6.2cm,
+      xmin=20, xmax=20000, ymin=1, ymax=100,
+      xlabel={Frequency (Hz)}, ylabel={Wavelength (cm)},
+      domain=20:20000, samples=60,
+      title={\small (b) wavelength},
+      log ticks with fixed point,
+    ]
+    \fill[cA!12] (axis cs:20,1) rectangle (axis cs:162,100);
+    \fill[cB!12] (axis cs:2000,1) rectangle (axis cs:8000,100);
+    \node[font=\tiny, anchor=north, cA!70!black] at (axis cs:57,92) {accelerometers};
+    \node[font=\scriptsize, anchor=north, cB!80!black] at (axis cs:4000,92) {piezo};
+    \addplot[cA, very thick] {252.0/sqrt(x)};
+    \draw[black!60, dashed] (axis cs:20,30) -- (axis cs:20000,30);
+    \draw[black!60, dashed] (axis cs:20,20) -- (axis cs:20000,20);
+    \draw[black!60, dashed] (axis cs:20,2.7) -- (axis cs:20000,2.7);
+    \node[font=\scriptsize, anchor=south east] at (axis cs:19000,30) {plate length \qty{30}{\centi\metre}};
+    \node[font=\scriptsize, anchor=north east] at (axis cs:19000,20) {plate width \qty{20}{\centi\metre}};
+    \node[font=\scriptsize, anchor=south west] at (axis cs:22,2.7) {disc diameter \qty{2.7}{\centi\metre}};
+  \end{loglogaxis}
+\end{tikzpicture}

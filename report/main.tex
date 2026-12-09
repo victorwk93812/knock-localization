@@ -1,0 +1,281 @@
+% Final report, knock localization on an acrylic plate.
+% Build: latexmk   (see README.md)
+\documentclass[11pt,a4paper]{article}
+
+% ---------------------------------------------------------------------------
+% Placeholders: fill these in before the report is handed in.
+% ---------------------------------------------------------------------------
+\newcommand{\reporttitle}{Knock Localization on an Acrylic Plate}
+\newcommand{\reportsubtitle}{Final report (first draft)}
+\newcommand{\reportauthors}{[Author names]}
+\newcommand{\reportcourse}{[Course name and term]}
+\newcommand{\reportinstitution}{[Institution]}
+\newcommand{\reportdate}{[Date of submission]}
+\newcommand{\reportrepo}{[Repository URL]}
+% State of the project that this draft describes.
+\newcommand{\draftstate}{9 December 2026}
+
+% ---------------------------------------------------------------------------
+% Packages (TeX Live standard only)
+% ---------------------------------------------------------------------------
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage[british]{babel}
+\usepackage{csquotes}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage{microtype}
+% Keep "--" as two hyphens in typewriter text (command-line options, logs).
+\DisableLigatures[-]{encoding = T1, family = tt*}
+\usepackage{amsmath,amssymb}
+\usepackage{siunitx}
+\usepackage{booktabs,array,longtable}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,calc,shapes.geometric,decorations.pathreplacing,patterns,fit}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usepgfplotslibrary{fillbetween}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage{fancyvrb}
+\usepackage[backend=biber,style=numeric,sorting=none,giveninits=true]{biblatex}
+\addbibresource{refs.bib}
+\usepackage[hidelinks]{hyperref}
+\usepackage[nameinlink,noabbrev]{cleveref}
+
+% ---------------------------------------------------------------------------
+% Layout details
+% ---------------------------------------------------------------------------
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=true}
+\setlist{itemsep=0.2ex,topsep=0.6ex}
+\setlength{\emergencystretch}{2em}
+\renewcommand{\arraystretch}{1.15}
+\hypersetup{pdftitle={\reporttitle},pdfauthor={}}
+\newcolumntype{L}[1]{>{\raggedright\arraybackslash}p{#1}}
+\newcolumntype{R}[1]{>{\raggedleft\arraybackslash}p{#1}}
+
+% ---------------------------------------------------------------------------
+% Units
+% ---------------------------------------------------------------------------
+\sisetup{
+  group-minimum-digits=5,
+  range-phrase={--},
+  range-units=single,
+  separate-uncertainty=true,
+  per-mode=symbol,
+  detect-weight=true,
+}
+\DeclareSIUnit\gee{\textit{g}}
+\DeclareSIUnit\count{counts}
+\DeclareSIUnit\sample{S}
+\DeclareSIUnit\frames{frames}
+\DeclareSIUnit\baud{Bd}
+\DeclareSIUnit\lsb{LSB}
+\DeclareSIUnit\rms{RMS}
+
+% ---------------------------------------------------------------------------
+% Open-item markers. Both print visibly and are collected in the list of
+% open items (\listofopenitems, at the end of the report).
+%   \todo{...}    not built or not measured yet
+%   \verify{...}  stated from memory or a secondary source; check against a
+%                 primary source
+% Do not use them inside captions (captions are typeset twice).
+% ---------------------------------------------------------------------------
+\definecolor{todocolor}{HTML}{B03A00}
+\definecolor{verifycolor}{HTML}{1F5FA8}
+\newcounter{todoctr}
+\newcounter{verifyctr}
+\makeatletter
+\DeclareRobustCommand{\todo}[1]{%
+  \leavevmode\refstepcounter{todoctr}%
+  \addcontentsline{opn}{openitem}{\protect\numberline{T\arabic{todoctr}}#1}%
+  {\color{todocolor}\textbf{[TODO~T\arabic{todoctr}:} #1\textbf{]}}}
+\DeclareRobustCommand{\verify}[1]{%
+  \leavevmode\refstepcounter{verifyctr}%
+  \addcontentsline{opn}{openitem}{\protect\numberline{V\arabic{verifyctr}}#1}%
+  {\color{verifycolor}\textbf{[VERIFY~V\arabic{verifyctr}:} #1\textbf{]}}}
+\newcommand{\l@openitem}{\@dottedtocline{1}{0em}{2.8em}}
+\newcommand{\listofopenitems}{\begingroup\small\@starttoc{opn}\endgroup}
+\makeatother
+% A whole block that is still to be written.
+\newenvironment{placeholder}[1]
+  {\par\medskip\noindent\begingroup\color{todocolor}%
+   \begin{tabular}{|p{0.95\linewidth}|}\hline\textbf{Placeholder: #1}\par\smallskip}
+  {\\\hline\end{tabular}\endgroup\par\medskip}
+
+% ---------------------------------------------------------------------------
+% Figures
+% ---------------------------------------------------------------------------
+% Shared figures are built by another part of the project as standalone PDFs
+% in ../figures/. Their file names (without .pdf) are collected here so they
+% can be corrected in one edit.
+\newcommand{\sharedfigdir}{../figures}
+\newcommand{\figPlateLayout}{plate-layout}
+\newcommand{\figBlockDiagram}{system-block-diagram}
+\newcommand{\figSensorBus}{sensor-bus}
+\newcommand{\figPiezoChannel}{piezo-channel}
+\newcommand{\figAdcLoading}{adc-loading-divider}
+\newcommand{\figBreadboard}{breadboard-layout}
+
+% \sharedfig[width]{name}{caption}{label}
+% Includes ../figures/<name>.pdf if it exists, a framed placeholder otherwise.
+\newcommand{\sharedfig}[4][0.85\linewidth]{%
+  \begin{figure}[htbp]
+    \centering
+    \IfFileExists{\sharedfigdir/#2.pdf}%
+      {\includegraphics[width=#1]{\sharedfigdir/#2.pdf}}%
+      {\fbox{\parbox[c][4.2cm][c]{0.8\linewidth}{\centering
+         \textsf{Shared figure not yet available}\\[1ex]
+         \texttt{\sharedfigdir/#2.pdf}}}}
+    \caption{#3}\label{#4}
+  \end{figure}}
+
+% Report-only figures: TikZ / pgfplots sources in figures/.
+\newcommand{\ownfig}[3]{%
+  \begin{figure}[htbp]
+    \centering
+    \input{figures/#1}
+    \caption{#2}\label{#3}
+  \end{figure}}
+
+% Colours used in plots and diagrams
+\definecolor{cA}{HTML}{1F5FA8}
+\definecolor{cB}{HTML}{C8501E}
+\definecolor{cC}{HTML}{2E7D32}
+\definecolor{cD}{HTML}{6A4C93}
+\definecolor{cGrey}{HTML}{6B6B6B}
+\pgfplotsset{
+  report/.style={
+    width=0.82\linewidth, height=6.2cm,
+    grid=both, grid style={black!10}, major grid style={black!18},
+    tick label style={font=\small}, label style={font=\small},
+    legend style={font=\footnotesize, draw=black!30, fill=white, fill opacity=0.9, text opacity=1},
+    legend cell align=left,
+  },
+}
+
+% ---------------------------------------------------------------------------
+% Text macros
+% ---------------------------------------------------------------------------
+% Literal text in typewriter: file names, code, log lines. The argument is
+% taken as characters (underscores, angle brackets and hashes need no
+% escaping); \detokenize doubles each hash, which is undone here.
+\ExplSyntaxOn
+\tl_new:N \l__report_lit_tl
+\NewDocumentCommand{\code}{m}
+  {
+    \tl_set:Nx \l__report_lit_tl { \tl_to_str:n {#1} }
+    \regex_replace_all:nnN { \#\# } { \cO\# } \l__report_lit_tl
+    \texttt { \l__report_lit_tl }
+  }
+\ExplSyntaxOff
+\NewDocumentCommand{\logfile}{m}{\code{#1}}
+\NewDocumentCommand{\file}{m}{\code{#1}}
+\DeclareRobustCommand{\reg}[1]{\textsc{\MakeLowercase{#1}}}
+\newcommand{\vmid}{V_\mathrm{MID}}
+\newcommand{\Rb}{R_\mathrm{b}}
+\newcommand{\Rs}{R_\mathrm{s}}
+\newcommand{\Rd}{R_\mathrm{d}}
+\newcommand{\Radc}{R_\mathrm{ADC}}
+\newcommand{\Cadc}{C_\mathrm{ADC}}
+\newcommand{\Cp}{C_\mathrm{p}}
+\newcommand{\Cf}{C_\mathrm{f}}
+\newcommand{\fs}{f_\mathrm{s}}
+\newcommand{\cph}{c_\mathrm{p}}
+\newcommand{\cg}{c_\mathrm{g}}
+\DefineVerbatimEnvironment{logtext}{Verbatim}{fontsize=\footnotesize,frame=leftline,framesep=2mm,xleftmargin=4mm}
+
+% ===========================================================================
+\begin{document}
+
+\begin{titlepage}
+  \centering
+  \vspace*{3cm}
+  {\LARGE\bfseries \reporttitle\par}
+  \vspace{0.6cm}
+  {\large Nine accelerometers and four piezo discs on a \qtyproduct{30 x 20}{\centi\metre} plate,\\
+   read by an STM32L475 with firmware in Rust\par}
+  \vspace{1.2cm}
+  {\large \reportsubtitle\par}
+  \vspace{2cm}
+  {\large \reportauthors\par}
+  \vspace{0.5cm}
+  {\reportcourse\par}
+  {\reportinstitution\par}
+  \vspace{0.5cm}
+  {\reportdate\par}
+  \vfill
+  \begin{minipage}{0.86\linewidth}
+    \small
+    \textbf{Status of this draft.} It describes the project as of \draftstate: the
+    breadboard bring-up is done, the plate is being assembled, the Benchmark~1 software is
+    written but has not run on the hardware, and Benchmark~2 has not been started. Text in
+    {\color{todocolor}\textbf{[TODO \dots]}} marks what has not been built or measured;
+    {\color{verifycolor}\textbf{[VERIFY \dots]}} marks a value that has not been checked
+    against a primary source. Both are listed at the end of the report.
+  \end{minipage}
+  \vspace{1cm}
+\end{titlepage}
+
+\begin{abstract}
+\noindent
+We locate knocks on a \qtyproduct{30 x 20}{\centi\metre}, \qty{2}{\milli\metre} acrylic
+plate from the vibration they cause. Nine BMI160 accelerometers, one per cell of a
+$3\times3$ grid, share one \qty{400}{\kilo\hertz} I\textsuperscript{2}C bus through an
+eight-channel multiplexer; four piezo discs are sampled at \qty{100}{\kilo\sample\per\second}
+each by the microcontroller's ADC. An STM32L475 Discovery board reads both, with firmware
+written in Rust on the Embassy framework. Two benchmarks share the hardware: classification
+of the knocked cell on the microcontroller (Benchmark~1), and estimation of the knock
+position in centimetres on a laptop (Benchmark~2). This draft documents the design, the
+theory behind each circuit and method, and the bring-up tests run on the breadboard, with
+their results: an error-free bus over $10^6$ transfers, the readout of nine sensors within
+the \qty{20}{\milli\second} period, a spread of the sensors' output rates from \qty{-2.9}{\percent}
+to \qty{+1.3}{\percent}, a noise floor of \qty{4.5}{\milli\gee} RMS, and a redesign of the
+piezo bias network after the sampling ADC was found to load the input like a
+\qty{1.75}{\mega\ohm} resistor. The localization results are not available yet; their
+sections give the methods, the evaluation protocol and the planned comparisons.
+\end{abstract}
+
+\tableofcontents
+\clearpage
+
+\input{sections/01-introduction}
+\input{sections/02-system-overview}
+\input{sections/03-hardware}
+\input{sections/04-circuits}
+\input{sections/05-firmware}
+\input{sections/06-physics}
+\input{sections/07-bringup}
+\input{sections/08-dataset}
+\input{sections/09-benchmark1}
+\input{sections/10-benchmark2}
+\input{sections/11-results}
+\input{sections/12-conclusion}
+
+\clearpage
+% Documents named in the text for values that still have to be checked.
+\nocite{tca9548a,stm32l475ds,rm0351,um2153}
+\printbibliography[heading=bibintoc]
+
+\clearpage
+\appendix
+\input{appendices/A-parts-pins}
+\input{appendices/B-test-procedures}
+\input{appendices/C-formats}
+\input{appendices/D-reproduce}
+\input{appendices/E-timeline}
+\input{appendices/F-design-history}
+
+\clearpage
+\section*{Open items}
+\addcontentsline{toc}{section}{Open items}
+\label{sec:open-items}
+Every marker in the text, in order of appearance. \textbf{T} = not built or not measured yet;
+\textbf{V} = to be verified against a primary source.
+\medskip
+
+\listofopenitems
+
+\end{document}

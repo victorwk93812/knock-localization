@@ -1,0 +1,256 @@
+\section{Benchmark 1: zone classification}
+\label{sec:b1}
+
+Benchmark~1 answers the question \enquote{which of the nine cells was knocked?} on the
+microcontroller, and a laptop program turns the answer into an action of an animated
+figure. It is the baseline against which the localization methods of \cref{sec:b2} are
+measured.
+
+\textbf{State on \draftstate:} the firmware (\code{knock_live}) is written, builds, and
+its decision logic and line formats are unit-tested on a PC; it is on the branch
+\code{feat/b1-firmware}, not merged, and has not run on the hardware. The laptop program
+is written, on the branch \code{feat/b1-host}, and has been exercised with simulated and
+replayed lines only. Neither has seen a real knock. There are no results.
+
+\subsection{Method}
+\label{sec:b1-method}
+
+For each knock the firmware computes the peak dynamic acceleration $A_i$ of every sensor
+(\cref{eq:peak}) and multiplies it by a calibration gain $c_i$. The zone is the sensor with
+the largest scaled peak,
+\begin{equation}
+  \text{zone} = \arg\max_{i \in \{0,\dots,8\}} \; c_i A_i ,
+  \label{eq:argmax}
+\end{equation}
+and since sensor $i$ sits at the centre of cell $i$, the sensor number is the zone number.
+
+\paragraph{Crosstalk guard.} The decision is accepted only if the winner is clear. With
+$s_{(1)} \ge s_{(2)}$ the largest and second-largest values of $c_i A_i$,
+\begin{equation}
+  \text{accept if } s_{(1)} \ge r\, s_{(2)}, \qquad \text{otherwise report \enquote{uncertain}} .
+  \label{eq:guard}
+\end{equation}
+The ratio $r$ is to be tuned on recorded knocks in the range 1.2 to 1.5; the firmware
+starts with $r = 1.3$. An uncertain knock produces no action. The guard trades wrong
+answers for missing ones, which suits a demonstration: a knock that does nothing is less
+disturbing than a wrong action. Its cost is largest for knocks near a cell boundary, where
+two sensors are about equally far away and the honest answer is in fact uncertain.
+
+\paragraph{Why amplitude and not time.} Neighbouring sensors are 6.67 to
+\qty{10}{\centi\metre} apart. In the accelerometers' band a wave covers that distance in
+less than one sample period, and the samples of different sensors are aligned only to about
+one period (\cref{sec:regimes,sec:readout}). The order of arrival cannot be resolved; the
+amplitude can.
+
+\paragraph{What the rule assumes, and where it can fail.} The rule assumes that the
+amplitude is largest at the sensor nearest to the knock. \Cref{sec:regimes} gives the
+reason to doubt this in general: below \qty{162}{\hertz} the response is a sum of a few
+modes, and a sensor near a nodal line of the dominant mode responds weakly wherever the
+knock is. The rule is nevertheless plausible for this layout, because a knock is a local
+impact: within the first milliseconds the motion is concentrated near the knock, and the
+peak, unlike the later ringing, is dominated by that local motion. Whether the peak within
+a window of \qty{37.5}{\milli\second} is the early local peak or a later modal one is an
+empirical question. \todo{From recorded windows, determine at what time after the trigger
+the peak occurs on the nearest sensor and on the others, and whether a shorter window
+improves the zone accuracy.}
+
+\subsection{Gain calibration}
+\label{sec:b1-gains}
+
+The gains $c_i$ compensate for differences between the sensors: sensitivity tolerance of
+the chips, the glue joint, and the position on the plate (the plate does not respond
+equally at its centre, near an edge and near a foot).
+
+\paragraph{Procedure (test T7).} Twenty knocks are made \qty{2}{\centi\metre} from each
+sensor, on the side towards the plate centre, and the mean peak $R_i$ of sensor $i$ over
+\emph{its own} twenty knocks is computed. The gains equalise these responses and are
+normalised to a mean of one:
+\begin{equation}
+  c_i = \frac{1/R_i}{\frac{1}{9}\sum_{k} 1/R_k} .
+  \label{eq:gains}
+\end{equation}
+The laptop script (\code{capture.py --mode gain-solve}) computes them from nine recordings
+and prints the line to paste into the firmware's settings. As a check, knocks at the
+centre of the plate must then give equal scaled peaks on sensors that are equivalent by
+symmetry (I1 and I5; I3 and I7; the four corners), to within \qty{10}{\percent}. The
+script also prints the coefficient of variation of each $R_i$, which says how repeatable
+the knocks were.
+
+\paragraph{Limits of this calibration.} $R_i$ is a product of three things: the sensor's
+sensitivity, the plate's response at that place, and the strength of the knocks. Only the
+first two are wanted. The procedure removes the third only to the extent that the person
+knocks equally hard nine times twenty times; the mean over twenty knocks reduces the
+scatter but not a systematic difference, for example knocking more carefully near an edge.
+\todo{Run T7 on the assembled plate; report the nine gains, the coefficients of variation
+and the symmetry check. Until then all gains are 1.}
+
+\subsection{Implementation}
+\label{sec:b1-impl}
+
+The program \code{knock_live} combines the pieces described in \cref{sec:firmware}: the
+\qty{20}{\milli\second} readout (\cref{sec:readout}), the trigger, window and hold-off
+(\cref{sec:detection}, \cref{fig:knock-fsm}), and the fault handling
+(\cref{sec:fault-handling}, \cref{fig:fault-fsm}). \Cref{tab:b1-settings} lists its
+settings. All are constants in one file and are checked for plausibility when the firmware
+is built.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Settings of the Benchmark~1 firmware and where each value is to come from.}
+  \label{tab:b1-settings}
+  \begin{tabular}{@{}L{3.8cm}L{2.6cm}L{7.6cm}@{}}
+    \toprule
+    Setting & Present value & To be set from \\
+    \midrule
+    Trigger threshold & \qty{300}{\milli\gee} & Noise on the assembled plate (t06) and recorded knocks; first guess \\
+    Guard ratio $r$ & 1.3 & Recorded knocks at known zones; first guess \\
+    Gains $c_i$ & all 1 & T7 \\
+    Hold-off & \qty{300}{\milli\second} & Ring-down (T11); first guess \\
+    Window & 4 + 16 samples & Proposal; the 16 samples are the largest part of the latency \\
+    Collection time limit & \qty{200}{\milli\second} & As in the capture test t07 \\
+    Failed rounds before a sensor leaves the readout & 3 & Not from a test \\
+    Probe interval; after a hung probe & \qty{500}{\milli\second}; \qty{2}{\second} & As in the recovery test t13 \\
+    Settling after re-initialisation & \qty{100}{\milli\second} & A guess \\
+    Watchdog & \qty{2}{\second} & As in t13 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Behaviour with a failed sensor.} A sensor that is absent or has no complete
+window is reported as \code{nan} and cannot win. Knocks in its cell are then attributed to
+a neighbour or come out as uncertain; the other eight cells keep working.
+
+\paragraph{Not in this version.} The piezo features and a piezo trigger; the collection
+mode for the data set; rejection of table bumps with the onboard accelerometer (a bump
+that exceeds the threshold on any sensor counts as a knock); the further features of the
+proposal (peak of the $z$ axis alone, window energy); output over Wi-Fi.
+
+\subsection{Latency budget}
+\label{sec:b1-latency}
+
+The target is \qty{100}{\milli\second} from the knock to the reaction on the screen.
+\Cref{tab:latency} gives the firmware's part by design, from the first sample above the
+threshold to the last byte of the \code{HIT} line leaving the microcontroller. The round
+times are those measured in t04 (\cref{sec:t04}); the budget is not a measurement of this
+program.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Latency of the firmware by design, in milliseconds.}
+  \label{tab:latency}
+  \begin{tabular}{@{}L{8.6cm}rrr@{}}
+    \toprule
+    Step & Best & Typical & Worst \\
+    \midrule
+    Rest of the window: 15 more samples at \qty{400}{\hertz} & 37.5 & 37.5 & 37.5 \\
+    Sensors not synchronised: last sample of the latest one & 0 & 1.25 & 2.5 \\
+    Wait for the next readout round & 0 & 10 & 20 \\
+    That round: nine buffers (t04: 13.2 / 14.4 / 19.4) & 13.2 & 14.4 & 19.4 \\
+    Windows, peaks, decision (not measured; below 1) & --- & --- & --- \\
+    \code{HIT} line, 6 bytes at \qty{921600}{\baud} & 0.07 & 0.07 & 0.07 \\
+    \midrule
+    Sum & 50.8 & 63.2 & 79.5 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Outside the firmware, and not yet measured: the time from the physical knock to the first
+sample above the threshold (up to one sample period plus the delay of the sensor's
+filter), the forwarding of the serial data by the debug probe over USB, and the laptop's
+next screen refresh (up to \qty{17}{\milli\second} at \qty{60}{\hertz}). The target is
+therefore met typically, with little to spare in the worst case.
+
+The largest term is the window. If recorded knocks show the peak within the first
+\qty{20}{\milli\second}, halving the post-trigger part to 8 samples saves
+\qty{20}{\milli\second}; the gains must then be measured with the same window.
+\todo{Measure the end-to-end latency (T12, video at 240 frames per second) and compare it
+with this budget.}
+
+\subsection{Laptop program}
+\label{sec:b1-host}
+
+The laptop side consists of two Python programs in \file{host/live/}. Both were developed
+without the board and \textbf{have not been run with it}: everything below has been tried
+with simulated and replayed lines only.
+
+\paragraph{The display (\code{knock_live.py}).} The program reads the lines of
+\cref{app:live-format} from the serial port and shows three things: an animated figure, a
+plan view of the plate in which the cell that was hit lights up, and one bar per sensor
+with the scaled peaks of the last knock. The figure follows a state machine: an idle loop
+(breathing, blinking), the action of the zone when a \code{HIT} arrives
+(\cref{tab:actions}), and back to idle. An uncertain knock gives a short
+\enquote{not sure} reaction and no action, and the plate view then frames the two sensors
+that were too close to call. A new knock during an action replaces it at once, so the
+display always follows the latest knock. The figure is drawn from shapes by code; the
+program needs no image files. Drawing uses pygame-ce.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Zones and actions of the animated figure (from the proposal).}
+  \label{tab:actions}
+  \begin{tabular}{@{}cll@{\qquad\qquad}cll@{}}
+    \toprule
+    Zone & Position & Action & Zone & Position & Action \\
+    \midrule
+    0 & top left & wave hello & 5 & bottom centre & laugh \\
+    1 & top centre & nod & 6 & bottom left & bow \\
+    2 & top right & clap and cheer & 7 & left & turn to the left \\
+    3 & right & turn to the right & 8 & centre & jump \\
+    4 & bottom right & hands on head & & & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The program takes its knocks from three sources: the serial port; a logged session played
+back with its original timing; and the keyboard, where the digits of the numeric keypad
+stand for the cells of the plate. The second and third make it possible to develop and
+rehearse the demonstration without the hardware. Every received line is written with the
+laptop's time to a log file under \file{data/live/} at the top of the repository (a
+directory that is not under version control). Damaged and unknown lines are counted and
+otherwise ignored; a restart of the board is recognised and shown; the serial port may be
+unplugged and plugged in again.
+
+For every \code{HIT} line the program measures the time from the line's arrival to the end
+of the first screen frame that shows it. This is the laptop's share of the
+\qty{100}{\milli\second} budget. It does not include the board or the USB link, and it has
+not been measured on a real display. \todo{Measure the laptop's share of the latency on the
+demonstration laptop and screen.}
+
+\paragraph{The evaluation (\code{evaluate.py}).} A guided session in the terminal asks for
+knocks zone by zone, by default ten per zone in shuffled order with a recorded seed, and
+takes the next \code{HIT} with its \code{FEAT} as the answer. A slip can be taken back and
+a zone skipped. A second \code{HIT} within \qty{0.4}{\second} of an answer is not taken as
+the next answer but reported and counted. At the end the program prints the accuracy over
+all scored knocks, with an uncertain result counting as not correct, and beside it the
+accuracy over the knocks for which the board named a zone; the share of uncertain results;
+the mean distance between the centre of the knocked cell and that of the reported cell;
+and the $9 \times 9$ confusion matrix with a column for uncertain results. It saves the
+log, the labels, the trials and the matrix. A saved log can be scored again later.
+
+\paragraph{Structure and tests.} The program is divided so that everything except the
+window and the serial port is free of side effects and can be tested directly: the line
+parser, the state machine and poses of the figure (time is an argument), the bookkeeping
+of what the screen shows, and the scoring. The serial path is tested with a simulated
+stream and the drawing without a screen. \verify{The test suite is reported as 186 tests,
+all passing; it was not re-run for this draft.}
+
+\todo{Run the display and the evaluation with the board: the port at
+\qty{921600}{\baud} without damaged lines, the full-screen display on the projector, and
+whether the nine actions can be told apart from the back of the room.}
+
+\subsection{Results}
+\label{sec:b1-results}
+
+\begin{placeholder}{Benchmark~1 results}
+To be filled from the evaluation session and the data set of \cref{sec:dataset}:
+(1) the nine gains and the symmetry check (T7);
+(2) accuracy over nine classes, for knocks near the cell centres and for the full test
+grid, with all gains at 1 and with calibrated gains;
+(3) the confusion matrix (a $9 \times 9$ table plus a column for \enquote{uncertain});
+(4) accuracy and share of uncertain knocks as functions of the guard ratio $r$ from 1.0 to
+2.0;
+(5) the position error in centimetres against the floor of \cref{sec:floor};
+(6) the latency and false-trigger measurements (T12).
+\end{placeholder}
+
+\todo{Benchmark~1 results: items (1) to (6) above.}

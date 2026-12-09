@@ -1,0 +1,28 @@
+% Idle level of a piezo input under the ADC's sampling load: model and the
+% two measured operating points.
+%   V = V0 * R_adc / (R_adc + R_s + R_b + N * R_d / 2),  R_d = R_b / 10, N = 4
+% x is R_b in kOhm; R_adc in kOhm = 1e4 / C_adc[pF] at 100 kS/s.
+\begin{tikzpicture}
+  \begin{semilogxaxis}[
+      report, height=6.0cm,
+      xmin=10, xmax=3000, ymin=0.6, ymax=1.85,
+      xlabel={Bias resistor $R_\mathrm{b}$ (\unit{\kilo\ohm})},
+      ylabel={Idle level at the pin (V)},
+      domain=10:3000, samples=120,
+      legend pos=south west,
+      log ticks with fixed point,
+    ]
+    \addplot[black!60, dashed, forget plot] coordinates {(10,1.65) (3000,1.65)};
+    \node[font=\scriptsize, anchor=south east, black!70] at (axis cs:2900,1.65) {no sampling load: \qty{1.65}{\volt}};
+    \addplot[cC, thick, densely dashed] {1.65*(1e4/4.9)/((1e4/4.9) + 10 + 1.2*x)};
+    \addlegendentry{model, \qty{4.9}{\pico\farad}}
+    \addplot[cA, very thick] {1.65*(1e4/5.7)/((1e4/5.7) + 10 + 1.2*x)};
+    \addlegendentry{model, \qty{5.7}{\pico\farad}}
+    \addplot[cD, thick, densely dotted] {1.65*(1e4/5.9)/((1e4/5.9) + 10 + 1.2*x)};
+    \addlegendentry{model, \qty{5.9}{\pico\farad}}
+    \addplot[only marks, mark=*, mark size=2.6pt, cB] coordinates {(100,1.532) (1000,1.035)};
+    \addlegendentry{measured (mean of A0--A3)}
+    \node[font=\scriptsize, anchor=north east] at (axis cs:95,1.515) {present network};
+    \node[font=\scriptsize, anchor=south west] at (axis cs:1050,1.045) {first network};
+  \end{semilogxaxis}
+\end{tikzpicture}

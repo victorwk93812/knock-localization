@@ -1,0 +1,297 @@
+\section{Physical background}
+\label{sec:physics}
+
+This section collects the standard theory that the design and the localization methods
+rest on, and puts in the numbers for our plate. It uses the material constants of the
+proposal; nothing in it has been measured on the plate yet.
+
+\subsection{Bending waves in a thin plate}
+\label{sec:bending}
+
+\paragraph{Equation of motion.} A knock deflects the plate out of its plane. For a plate
+whose thickness $h$ is small compared with the wavelength, classical (Kirchhoff) plate
+theory~\cite{graff,cremer} describes the transverse deflection $w(x, y, t)$ by
+\begin{equation}
+  D\,\nabla^4 w + \rho h\,\frac{\partial^2 w}{\partial t^2} = q(x, y, t),
+  \qquad
+  D = \frac{E h^3}{12\,(1 - \nu^2)} ,
+  \label{eq:kirchhoff}
+\end{equation}
+where $\nabla^4 = (\partial^2/\partial x^2 + \partial^2/\partial y^2)^2$ is the biharmonic
+operator, $D$ the bending stiffness, $E$ Young's modulus, $\nu$ Poisson's ratio, $\rho$
+the density, $\rho h$ the mass per unit area and $q$ the applied force per unit area. The
+theory assumes small deflections and neglects shear deformation and rotary inertia, which
+is justified as long as the wavelength is much larger than the thickness.
+
+\paragraph{Dispersion relation.} Inserting a plane wave
+$w = \hat w\,e^{j(kx - \omega t)}$ with wavenumber $k$ and angular frequency $\omega$ into
+\cref{eq:kirchhoff} with $q = 0$ gives $D k^4 = \rho h\,\omega^2$, that is
+\begin{equation}
+  \omega = k^2 \sqrt{\frac{D}{\rho h}} .
+  \label{eq:dispersion}
+\end{equation}
+The frequency is proportional to the \emph{square} of the wavenumber, so the wave is
+dispersive: its speed depends on frequency. The phase speed, at which a crest of a single
+frequency travels, and the group speed, at which a wave packet and its energy travel, are
+\begin{equation}
+  \cph = \frac{\omega}{k} = \sqrt{\omega}\,\left(\frac{D}{\rho h}\right)^{1/4},
+  \qquad
+  \cg = \frac{d\omega}{dk} = 2\,\cph ,
+  \label{eq:speeds}
+\end{equation}
+and the wavelength is $\lambda = 2\pi/k = \cph/f$ with $f = \omega/2\pi$.
+
+\paragraph{Numbers for the plate.} With $E = \qty{3.2}{\giga\pascal}$,
+$\rho = \qty{1190}{\kilo\gram\per\cubic\metre}$ and $h = \qty{2}{\milli\metre}$ from the
+proposal, and $\nu = 0.35$:
+\begin{equation}
+  D = \frac{3.2\times10^9 \times (2\times10^{-3})^3}{12\,(1 - 0.35^2)} = \qty{2.43}{\newton\metre},
+  \qquad
+  \rho h = \qty{2.38}{\kilo\gram\per\square\metre},
+  \qquad
+  \left(\frac{D}{\rho h}\right)^{1/4} = 1.005\ \mathrm{m\,s^{-1/2}} ,
+\end{equation}
+so that $\cph = 1.005\sqrt{\omega} = 2.52\sqrt{f}$ in metres per second with $f$ in hertz.
+\Cref{tab:speeds} and \cref{fig:dispersion} give the values. They reproduce the estimates
+of the proposal (25, 36, 80 and \qty{180}{\metre\per\second}).
+
+\verify{The material constants are typical handbook values for cast acrylic, not
+measured on this sheet; Poisson's ratio was not given in the proposal and is assumed.
+Acrylic is viscoelastic, so its modulus depends on frequency and temperature.} The result
+is insensitive to $\nu$: between 0.30 and 0.40 the speed changes by \qty{\pm1}{\percent}.
+It depends on $E$ only as $E^{1/4}$. The effective speed is in any case to be calibrated
+from knocks at known positions (test T10).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Bending waves in the \qty{2}{\milli\metre} acrylic plate according to
+  \cref{eq:speeds}.}
+  \label{tab:speeds}
+  \begin{tabular}{@{}rrrrr@{}}
+    \toprule
+    Frequency & Phase speed $\cph$ & Group speed $\cg$ & Wavelength $\lambda$ & $\lambda/h$ \\
+    \midrule
+    \qty{100}{\hertz} & \qty{25.2}{\metre\per\second} & \qty{50.4}{\metre\per\second} & \qty{25.2}{\centi\metre} & 126 \\
+    \qty{162}{\hertz} & \qty{32.1}{\metre\per\second} & \qty{64.1}{\metre\per\second} & \qty{19.8}{\centi\metre} & 99 \\
+    \qty{200}{\hertz} & \qty{35.6}{\metre\per\second} & \qty{71.3}{\metre\per\second} & \qty{17.8}{\centi\metre} & 89 \\
+    \qty{1}{\kilo\hertz} & \qty{79.7}{\metre\per\second} & \qty{159}{\metre\per\second} & \qty{8.0}{\centi\metre} & 40 \\
+    \qty{2}{\kilo\hertz} & \qty{113}{\metre\per\second} & \qty{225}{\metre\per\second} & \qty{5.6}{\centi\metre} & 28 \\
+    \qty{5}{\kilo\hertz} & \qty{178}{\metre\per\second} & \qty{356}{\metre\per\second} & \qty{3.6}{\centi\metre} & 18 \\
+    \qty{8}{\kilo\hertz} & \qty{225}{\metre\per\second} & \qty{451}{\metre\per\second} & \qty{2.8}{\centi\metre} & 14 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\ownfig{dispersion}{Bending-wave speeds (a) and wavelength (b) in the plate as functions
+of frequency, from \cref{eq:speeds}. Shaded: the band the accelerometers deliver (below
+\qty{162}{\hertz}) and the band foreseen for the piezo arrival times
+(\qtyrange{2}{8}{\kilo\hertz}).}{fig:dispersion}
+
+\paragraph{Validity.} Up to \qty{8}{\kilo\hertz} the wavelength is at least 14 times the
+thickness, so thin-plate theory is adequate for the bands in use.
+
+\paragraph{Consequences of dispersion.} A knock is a short pulse containing many
+frequencies. Because the high frequencies travel faster, the pulse spreads as it
+propagates: its front is made of the highest frequencies present, and there is no single
+\enquote{speed of the wave}. An arrival-time method therefore has to fix the frequency
+band it works in, and the speed that relates time differences to distances is the group
+speed of that band, to be calibrated rather than assumed.
+
+\subsection{Plate modes}
+\label{sec:modes}
+
+On a finite plate the waves reflect at the edges, and after a few reflections the motion
+is a superposition of the plate's standing-wave patterns, its modes. For a rectangular
+plate $a \times b$ with simply supported edges the mode shapes are products of sines and
+the natural frequencies follow from \cref{eq:dispersion} with
+$k^2 = (m\pi/a)^2 + (n\pi/b)^2$:
+\begin{equation}
+  f_{mn} = \frac{\pi}{2}\sqrt{\frac{D}{\rho h}}
+           \left[\left(\frac{m}{a}\right)^2 + \left(\frac{n}{b}\right)^2\right],
+  \qquad m, n = 1, 2, \dots
+  \label{eq:modes}
+\end{equation}
+For $a = \qty{0.30}{\metre}$ and $b = \qty{0.20}{\metre}$ this gives \qty{57}{\hertz} for
+$(1,1)$, \qty{110}{\hertz} for $(2,1)$, \qty{176}{\hertz} for $(1,2)$, \qty{198}{\hertz}
+for $(3,1)$ and \qty{229}{\hertz} for $(2,2)$.
+
+Our plate is not simply supported: it rests on four soft feet near its corners, which is
+closer to free edges with point supports. The frequencies of a free rectangular plate
+have no closed form \verify{(tabulated values: Leissa \cite{leissa}, not consulted for
+this draft)}, and the feet add low-frequency modes in which the plate moves as a rigid
+body on its supports. \Cref{eq:modes} is therefore an illustration of the order of
+magnitude, not a prediction.
+
+A statement that does not depend on the boundary conditions is the average number of
+modes. Counting the wavenumbers that fit on the plate gives, for large numbers, the mode
+count below frequency $f$
+\begin{equation}
+  N(f) \approx \frac{A\,f}{2}\sqrt{\frac{\rho h}{D}} ,
+  \label{eq:modecount}
+\end{equation}
+with $A = ab$ the plate area: the modal density of a plate is independent of frequency
+\cite{cremer}. For $A = \qty{0.06}{\square\metre}$ this is $N \approx 0.030\,f$: about six
+modes below \qty{200}{\hertz}, and about five below the accelerometers'
+\qty{162}{\hertz} bandwidth. In the band \qtyrange{2}{8}{\kilo\hertz} there are about 180.
+\todo{Identify the lowest modes of the assembled plate from recorded knocks (spectra of
+the accelerometer windows).}
+
+\subsection{What the two sensor types see}
+\label{sec:regimes}
+
+\paragraph{Accelerometers: a few modes.} Below \qty{162}{\hertz} the wavelength is
+\qty{20}{\centi\metre} or more, comparable with the plate itself
+(\cref{fig:dispersion}b), and only about five modes exist. The response to a knock is not
+an outgoing wave but the sum of these few modes. For an impulse $J$ applied at the point
+$\mathbf r_0$, modal analysis gives the acceleration at a sensor at $\mathbf r$ as
+\begin{equation}
+  \ddot w(\mathbf r, t) \approx -J \sum_n \frac{\phi_n(\mathbf r_0)\,\phi_n(\mathbf r)}{M_n}\,
+     \omega_n\,e^{-\eta\omega_n t/2}\sin\omega_n t ,
+  \label{eq:modal}
+\end{equation}
+where $\phi_n$ is the shape of mode $n$, $\omega_n$ its angular frequency, $M_n$ its
+modal mass and $\eta$ the loss factor of the plate (light damping assumed). The knock
+position enters only through the factors $\phi_n(\mathbf r_0)$: each mode is excited in
+proportion to its amplitude at the point of the knock, and each sensor sees it in
+proportion to its amplitude at the sensor.
+
+Two conclusions follow. First, the largest amplitude is usually, but not necessarily, at
+the sensor nearest to the knock: a sensor on a nodal line of the dominant mode sees
+little, wherever the knock is. This limits the nearest-sensor rule of Benchmark~1 and is
+the reason for its crosstalk guard. Second, the set of nine amplitudes is a fingerprint of
+the knock position through the mode shapes. A model that assumes amplitude decaying with
+distance will be biased, whereas a regression trained on recorded knocks can learn the
+fingerprint without knowing the shapes.
+
+Arrival times carry little information in this band. At a group speed of
+\qtyrange{50}{64}{\metre\per\second} (\qtyrange{100}{162}{\hertz}) a wave covers the
+\qty{10}{\centi\metre} between neighbouring sensors in \qtyrange{1.6}{2.0}{\milli\second},
+less than one sample period of \qty{2.5}{\milli\second}, and the windows of different
+sensors are aligned only to about one sample anyway (\cref{sec:readout}).
+
+\paragraph{Piezo discs: travelling waves.} In the range of \qtyrange{2}{8}{\kilo\hertz}
+the wavelength is \qtyrange{5.6}{2.8}{\centi\metre}: the plate is five to ten wavelengths
+long, and for the first fraction of a millisecond after a knock the motion is a wave
+travelling outwards from the knock. Its arrival at the four discs can be timed. The time
+scales are:
+
+\begin{itemize}
+  \item The discs are \qty{10}{\centi\metre} apart in $x$, \qty{6.67}{\centi\metre} in $y$
+        and \qty{12.0}{\centi\metre} across the diagonal. At the group speeds of this band
+        (\qtyrange{225}{451}{\metre\per\second}) the largest possible difference in arrival
+        time between two discs is \qtyrange{0.27}{0.53}{\milli\second}.
+  \item One sample period of \qty{10}{\micro\second} corresponds to
+        \qtyrange{2.3}{4.5}{\milli\metre} of path at these speeds. The sampling is not what
+        limits the resolution; the detection of the onset is.
+  \item Reflections follow quickly. A disc is \qty{6.67}{\centi\metre} from the nearest
+        long edge, so the wave that has passed it returns from that edge after a detour of
+        \qty{13.3}{\centi\metre}, \qtyrange{0.3}{0.6}{\milli\second} later. Only the first
+        arrival is a clean measurement, which is why the onset is defined as the first
+        departure from the noise band and not as a correlation peak over a long window.
+\end{itemize}
+
+The proposal estimated the delays from the phase speed (\qtyrange{0.5}{1}{\milli\second}
+over \qty{10}{\centi\metre}); with the group speed, at which the front of a pulse travels,
+they are about half as long. Which effective speed the onset detector actually responds to
+is an empirical question. \todo{Measure the effective speed from knocks at known positions
+(T10) and compare it with $\cph$ and $\cg$ of the analysis band.}
+
+A disc also limits its own bandwidth. It responds to the strain averaged over its area, so
+wavelengths shorter than its diameter average out. The wavelength equals the disc diameter
+of \qty{2.7}{\centi\metre} at $f = (2.52/0.027)^2 \approx \qty{8.7}{\kilo\hertz}$
+(\cref{fig:dispersion}b), which supports an upper band edge near \qty{8}{\kilo\hertz}.
+
+\subsection{Amplitude decay}
+\label{sec:decay}
+
+Two effects reduce the amplitude of a travelling bending wave with distance $r$ from the
+source.
+
+\paragraph{Geometric spreading.} The energy of a wave spreading in two dimensions is
+distributed over a circle of circumference $2\pi r$, so the energy density falls as $1/r$
+and the amplitude as $r^{-1/2}$, once $r$ exceeds about a wavelength.
+
+\paragraph{Damping.} Internal friction is described by the loss factor $\eta$: the energy
+of a vibration at angular frequency $\omega$ decays in time as $e^{-\eta\omega t}$. A wave
+packet travels at the group speed, so after a distance $r = \cg t$ its energy has decayed
+by $e^{-\eta\omega r/\cg}$. With $\cg = 2\cph$ and $\omega/\cph = k$ the amplitude, the
+square root of the energy, decays as $e^{-\alpha r}$ with
+\begin{equation}
+  \alpha = \frac{\eta\,k}{4} .
+  \label{eq:alpha}
+\end{equation}
+
+Together,
+\begin{equation}
+  A(r) = S\,r^{-1/2}\,e^{-\alpha r} ,
+  \label{eq:decay}
+\end{equation}
+with a source strength $S$ that depends on how hard the knock was. This is the model of
+method~2b (\cref{sec:b2-amplitude}).
+
+\paragraph{How much damping.} The loss factor of this sheet has not been measured.
+\verify{Loss factors of a few percent
+($\eta \approx 0.02$ to $0.06$) are typical for acrylic at room temperature; the value for
+this sheet is not known.} With these, $\alpha$ is \qtyrange{0.4}{1.2}{\per\metre} at
+\qty{1}{\kilo\hertz} and \qtyrange{0.9}{2.6}{\per\metre} at \qty{5}{\kilo\hertz}. Over the
+\qty{0.36}{\metre} diagonal of the plate the damping factor $e^{-\alpha r}$ is then
+between 0.87 and 0.39. Damping within one crossing is modest, so a reflected wave is not
+much weaker than the direct one. The peak amplitude in a window of tens of milliseconds
+contains many reflections, and \cref{eq:decay}, which describes the direct wave only, can
+be expected to fit poorly near the edges.
+
+The same loss factor sets how long the plate rings. An amplitude decaying as
+$e^{-\eta\omega t/2}$ falls by \qty{60}{\decibel} in
+\begin{equation}
+  T_{60} = \frac{2\ln 1000}{\eta\,\omega} = \frac{2.2}{\eta f} ,
+\end{equation}
+which for $\eta = 0.02$ to $0.06$ is \qtyrange{37}{110}{\milli\second} at
+\qty{1}{\kilo\hertz} but \qtyrange{0.37}{1.1}{\second} at \qty{100}{\hertz}. If material
+damping were all there is, the lowest modes would ring for longer than the
+\qty{300}{\milli\second} hold-off. The feet, the glued parts and the taped cables add
+damping, by an amount that is not known. \todo{Measure the ring-down on the assembled
+plate (T11) and compare it with this estimate.}
+
+\subsection{The quantization floor of a zone classifier}
+\label{sec:floor}
+
+Benchmark~1 reports a zone. To compare it with Benchmark~2 in centimetres, the zone is
+converted to a position, the centre of the cell. Even a classifier that is always right
+then has an error, the distance from the knock to the centre of its own cell
+(\cref{fig:floor}).
+
+\ownfig{quantization-floor}{The plate with its nine cells. A perfect zone classifier
+reports the cell centre; its error is the distance from the knock to that centre. The
+dashed circle marks the mean of that distance for knocks uniformly distributed over a
+cell.}{fig:floor}
+
+For a knock uniformly distributed over a cell of sides $a$ and $b$, with the origin at the
+cell centre and the half-sides $p = a/2$, $q = b/2$, the mean error is
+\begin{equation}
+  \bar d = \frac{1}{ab}\int_{-p}^{p}\!\!\int_{-q}^{q} \sqrt{x^2 + y^2}\;dy\,dx
+         = \frac{r}{3} + \frac{p^2}{6q}\ln\frac{q + r}{p} + \frac{q^2}{6p}\ln\frac{p + r}{q},
+  \qquad r = \sqrt{p^2 + q^2} .
+  \label{eq:floor}
+\end{equation}
+For the cells of this plate, $a = \qty{10}{\centi\metre}$ and $b = \qty{6.67}{\centi\metre}$
+($p = 5$, $q = 3.33$, $r = \qty{6.01}{\centi\metre}$):
+\begin{equation}
+  \bar d = 2.003 + 0.781 + 0.443 = \qty{3.23}{\centi\metre} .
+\end{equation}
+The proposal obtained \qty{3.2}{\centi\metre} numerically. The script
+\file{scripts/model_curves.py} evaluates both \cref{eq:floor} and a direct numerical
+integration on a fine grid; they agree to four digits. For the \qty{15}{\centi\metre}
+square cells of the first proposal the same formula gives \qty{5.74}{\centi\metre},
+matching that document's $0.38 \times \qty{15}{\centi\metre}$.
+
+Other statistics of the same distribution, from the numerical integration: the median is
+\qty{3.26}{\centi\metre}, the 90th percentile \qty{4.91}{\centi\metre}, the largest
+possible value (a knock in a cell corner) \qty{6.01}{\centi\metre}; the
+root-mean-square value is $\sqrt{(a^2 + b^2)/12} = \qty{3.47}{\centi\metre}$.
+
+The evaluation does not use uniformly distributed knocks but a grid of $7 \times 5$ points
+(\cref{sec:dataset-grid}), shown in \cref{fig:floor}. For those 35 points the distance to
+the centre of their own cell has a mean of \qty{3.03}{\centi\metre} and a median of
+\qty{3.33}{\centi\metre}. This, not \qty{3.23}{\centi\metre}, is the number a perfect
+Benchmark~1 will score on the recorded data set, and it is the number Benchmark~2 has to
+beat there; the target of a \qty{2}{\centi\metre} median is below both.

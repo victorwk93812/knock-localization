@@ -1,0 +1,94 @@
+\section{How to reproduce}
+\label{app:reproduce}
+
+The repository (\reportrepo) contains the firmware, the laptop tools, the bench
+documentation with the saved logs, and this report. Paths below are relative to its top.
+
+\subsection{Tools}
+
+\begin{itemize}
+  \item Rust through \code{rustup}; the compiler version and the target
+        (\code{thumbv7em-none-eabihf}) are pinned by \file{rust-toolchain.toml} and are
+        installed on first use.
+  \item \code{probe-rs} for flashing and for the log (version 0.32 is named in the bench
+        documentation).
+  \item \code{uv} for the Python tools; the dependencies are pinned by a lock file.
+  \item For this report: a \TeX{} distribution with \code{latexmk}, \code{pdflatex} and
+        \code{biber}; Python~3 for the two scripts (standard library only).
+\end{itemize}
+
+\subsection{Firmware}
+
+\begin{logtext}
+cd firmware
+cargo build --release                                            # all bench tests
+cargo test -p knock-drivers --target x86_64-unknown-linux-gnu   # unit tests on a PC
+cargo run --release --bin t02_mux_scan                           # build, flash, run one test
+\end{logtext}
+The firmware and the laptop tools are separate workspaces. The hardware-independent crate
+is tested on the PC, for which the target of the PC is named explicitly (the line above is
+for Linux on x86-64, from \file{firmware/README.md}).
+
+The Benchmark~1 program is on the branch \code{feat/b1-firmware} at the time of writing:
+\begin{logtext}
+cargo run --release -p knock-app --bin knock_live
+\end{logtext}
+
+\subsection{Laptop tools}
+
+\begin{logtext}
+cd host
+uv sync
+uv run pytest                                              # tests, no hardware needed
+uv run bench/capture.py --port <port> --out ../data/bench  # record a bench test
+uv run bench/capture.py --replay ../data/bench/<file>.csv  # analyse a recording again
+\end{logtext}
+On the branch \code{feat/b1-host}:
+\begin{logtext}
+uv run live/knock_live.py --sim                 # the display, knocks from the keyboard
+uv run live/knock_live.py --port <port>         # the display, knocks from the board
+uv run live/evaluate.py --port <port>           # guided accuracy session
+\end{logtext}
+
+\subsection{Bench tests}
+
+Wiring, steps and criteria of each test are in \file{docs/bench/tests/}, condensed in
+\cref{app:procedures}. The other documents are in \file{docs/bench/}: the materials
+(\file{materials.md}), the assembly of the plate (\file{assembly.md}), the state of the
+hardware with the open points (\file{STATUS.md}), and the saved logs with their index
+(\file{results/}).
+
+\subsection{This report}
+
+\begin{logtext}
+python3 report/scripts/extract_logs.py   # measured values from the logs -> figures/plotdata
+python3 report/scripts/model_curves.py   # computed curves; prints every calculated number
+cd report && latexmk                     # builds main.pdf
+\end{logtext}
+The first script reads the logs in \file{docs/bench/results/}. Logs that are not in the
+working tree are read from the branch \code{origin/docs/t09-result} through \code{git};
+once that branch is merged the fallback is not used. The generated tables are committed,
+so the report builds without running the scripts. \file{report/README.md} describes the
+markers for open items and the names of the shared figures.
+
+\subsection{Versions used for this draft}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Versions. Firmware values are from the workspace's manifest and lock file.}
+  \begin{tabular}{@{}L{5.0cm}L{9.0cm}@{}}
+    \toprule
+    Item & Version \\
+    \midrule
+    Rust compiler & 1.99.1 (pinned) \\
+    \code{embassy-stm32} & 0.6.0 \\
+    \code{embassy-executor} & 0.10.0 \\
+    \code{embassy-time} & 0.5.1 \\
+    Benchmark~1 firmware & 0.1.0 (from its settings line; not merged) \\
+    Repository state & main branch at the bias-network change, plus the unmerged branches \code{docs/t09-result}, \code{feat/b1-firmware} and \code{feat/b1-host} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\todo{Record the commit of the firmware with which each result of
+\cref{sec:results} was obtained.}

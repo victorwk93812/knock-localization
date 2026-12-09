@@ -1,0 +1,127 @@
+\section{Data set and evaluation protocol}
+\label{sec:dataset}
+
+No data set has been recorded yet: it needs the assembled plate and a firmware mode that
+sends raw windows. This section fixes the protocol in advance, so that the methods of
+\cref{sec:b1,sec:b2} are compared on the same recordings and by criteria that were not
+chosen after seeing the results. It follows the proposal; additions made for this report
+are identified as such.
+
+\subsection{Test grid}
+\label{sec:dataset-grid}
+
+Knocks are made at the 35 points of a $7 \times 5$ grid printed on the paper template under
+the plate (\cref{fig:floor}):
+\begin{equation*}
+  x \in \{-12, -8, -4, 0, 4, 8, 12\}\ \unit{\centi\metre}, \qquad
+  y \in \{-8, -4, 0, 4, 8\}\ \unit{\centi\metre} .
+\end{equation*}
+The grid pitch of \qty{4}{\centi\metre} is deliberately not the cell pitch (10 and
+\qty{6.67}{\centi\metre}): the points fall at different places within the cells, including
+close to cell boundaries, where the zone decision is hardest.
+
+Where a grid point falls on a part, the knock is made \qty{1}{\centi\metre} beside it and
+the actual position is recorded. This concerns at least the point $(0, 0)$, which is the
+position of I8, and the four points $(\pm4, \pm4)$, which lie on the piezo discs (centres
+at $(\pm5, \pm3.33)$, radius \qty{1.35}{\centi\metre}). The points $(0, \pm8)$ are
+\qty{1.3}{\centi\metre} from the centres of I1 and I5 and may touch those modules.
+\todo{Decide and record the replacement positions for these points before the first
+recording session.}
+
+\subsection{Recordings}
+
+\begin{itemize}
+  \item \textbf{Main set:} 15 knocks per point, by at least two people, with a fingertip or
+        knuckle at medium force: about 525 knocks.
+  \item \textbf{Robustness sets,} each a smaller number of knocks over the same grid: soft
+        and hard knocks; a light tap with a pen against a knuckle; an object resting on the
+        plate; a person who contributed nothing to the training data; someone typing on the
+        same table.
+  \item Every knock is stored with its raw windows (nine accelerometers, three axes, 20
+        samples; four piezo channels, \qty{11}{\milli\second} at
+        \qty{100}{\kilo\sample\per\second}), the grid point, the person and the set. All
+        methods are evaluated offline on these identical recordings; the best ones then run
+        live.
+\end{itemize}
+
+\begin{placeholder}{recording set-up}
+What exists: the bench programs t07 and t10 already send raw accelerometer and piezo
+windows knock by knock, and \file{host/bench/capture.py} stores them
+(\cref{app:formats}). What is missing: a collection mode that records both sensor types
+for the same knock, and a guided session on the laptop that prompts for each grid point and
+labels the knocks. The evaluation program of Benchmark~1 (\cref{sec:b1-host}) does this
+zone by zone and is the starting point.
+\end{placeholder}
+
+\todo{Collection mode of the firmware: accelerometer and piezo windows of the same knock in
+one record.} \todo{Record the main data set and the robustness sets; state here the date,
+the number of knocks per person and set, and the firmware version.}
+
+\subsection{Splits}
+
+Two ways of dividing the knocks into training and test data are used, because they answer
+different questions.
+\begin{enumerate}
+  \item \textbf{Random split by knock.} Every position occurs in both parts. This measures
+        how well a method reproduces positions it has seen: the situation of a demonstration
+        on a calibrated plate.
+  \item \textbf{Leave-points-out.} All knocks of some grid points are withheld from
+        training. This is the honest test of \emph{continuous} localization: a method that
+        has only memorised 35 fingerprints fails it.
+\end{enumerate}
+Methods without trained parameters (Benchmark~1, methods 2a to 2c with their few calibrated
+constants) are evaluated on the same test parts, so that the numbers are comparable.
+\todo{Fix the split sizes, the withheld points and the random seeds before looking at
+results, and record them in the repository.}
+
+\subsection{Metrics}
+\label{sec:metrics}
+
+\begin{itemize}
+  \item \textbf{Benchmark~1:} nine-class accuracy and the confusion matrix; the share of
+        knocks reported as uncertain; and the position error in centimetres when the zone
+        is converted to its cell centre.
+  \item \textbf{Benchmark~2:} mean, median and 90th percentile of the Euclidean error in
+        centimetres; a map of the error over the plate; and the zone accuracy obtained by
+        assigning the estimated position to its cell, for direct comparison with
+        Benchmark~1.
+  \item \textbf{System:} latency from the knock to the reaction on the screen, measured
+        from video at 240 frames per second (one frame is \qty{4.2}{\milli\second}); false
+        triggers in ten minutes, with the table idle and with activity on it.
+\end{itemize}
+
+\subsection{Criteria and reference values}
+\label{sec:eval-criteria}
+
+The criteria of the proposal are repeated in \cref{tab:criteria} together with the
+reference values derived in this report.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Success criteria and reference values for the evaluation.}
+  \label{tab:criteria}
+  \begin{tabular}{@{}L{5.2cm}L{4.0cm}L{5.0cm}@{}}
+    \toprule
+    Quantity & Criterion & Reference \\
+    \midrule
+    Benchmark~1 zone accuracy, knocks near cell centres & at least \qty{95}{\percent} & chance: \qty{11}{\percent} \\
+    Benchmark~1 position error, perfect classifier & --- & mean \qty{3.23}{\centi\metre} for uniform knocks; mean \qty{3.03}{\centi\metre}, median \qty{3.33}{\centi\metre} on the test grid (\cref{sec:floor}) \\
+    Benchmark~2 median error & at most \qty{2}{\centi\metre} & must be clearly below the row above \\
+    Latency, knock to screen & at most \qty{100}{\milli\second} & firmware part: 51 to \qty{80}{\milli\second} by design (\cref{sec:b1-latency}) \\
+    False triggers & about 0 in \qty{10}{\minute} & --- \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Two points need a decision before the evaluation.
+\begin{itemize}
+  \item \enquote{Knocks near cell centres} is not defined in the proposal, and the test
+        grid has only one point at a cell centre. \todo{Define the set on which the
+        \qty{95}{\percent} criterion is evaluated, for example knocks within
+        \qty{2}{\centi\metre} of a cell centre, recorded as a separate set of nine points.}
+  \item An uncertain result of Benchmark~1 is neither right nor wrong, and the proposal
+        does not say how it counts. The evaluation program prints both numbers: the
+        accuracy over all knocks, with an uncertain result counting as not correct, and
+        the accuracy over the decided knocks. \todo{Decide which of the two is compared
+        with the \qty{95}{\percent} criterion; the stricter first one is proposed.}
+\end{itemize}

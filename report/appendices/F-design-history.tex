@@ -1,0 +1,104 @@
+\section{Design history}
+\label{app:history}
+
+Two changes shaped the design described in this report: the second version of the
+proposal, and the change of the piezo bias network after the first bench measurement. A
+number of smaller changes followed from individual tests; they are collected at the end.
+
+\subsection{From the first to the second proposal}
+
+\verify{The first proposal is not in the repository. This subsection relies on the summary
+of changes at the head of the second proposal and on its remarks about what was dropped.}
+
+\begin{table}[htbp]
+  \centering
+  \caption{The two versions of the proposal.}
+  \label{tab:v1v2}
+  \begin{tabular}{@{}L{3.3cm}L{4.6cm}L{6.3cm}@{}}
+    \toprule
+    & First version & Second version (built) \\
+    \midrule
+    Plate & \qtyproduct{45 x 45}{\centi\metre}, \qty{5}{\milli\metre} & \qtyproduct{30 x 20}{\centi\metre}, \qty{2}{\milli\metre} \\
+    Cells & $3 \times 3$, \qty{15}{\centi\metre} square & $3 \times 3$, \qtyproduct{10 x 6.67}{\centi\metre} \\
+    Discovery board & On the plate, in the centre cell & Off the plate, on the table; its onboard accelerometer becomes the table reference \\
+    Accelerometers & Eight BMI160s; the centre cell was the Discovery board's & Nine: a ninth BMI160 takes the centre cell \\
+    Mounting & Screws and standoffs in laser-cut holes & Glue only; a \qty{2}{\milli\metre} sheet is not drilled \\
+    Clamp diodes & Schottky (BAT43 or BAT85) & 1N4148, which was available; lower leakage, higher clamp voltage \\
+    Parts list & As planned & As bought \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Consequences for the physics.} The bending stiffness is proportional to $h^3$
+(\cref{eq:kirchhoff}), so the thinner plate is $(5/2)^3 = 15.6$ times more compliant. The
+wave speed scales as $\sqrt{h}$ at a given frequency (from \cref{eq:speeds}, with
+$D/\rho h \propto h^2$), so waves on the new plate are slower by a factor of
+$\sqrt{5/2} = 1.58$ and correspondingly shorter. Together with the smaller plate this moves
+the accelerometers into the regime of a few modes (\cref{sec:regimes}).
+
+\paragraph{Consequences for the layout.} The plate weighs about \qty{143}{\gram}
+($0.06\,\unit{\square\metre} \times \qty{2.38}{\kilo\gram\per\square\metre}$); the
+Discovery board and a breadboard would have added a comparable mass at its centre and
+dominated its modes, so the electronics were moved off the plate. The cells shrank from
+\qty{15}{\centi\metre} squares to \qtyproduct{10 x 6.67}{\centi\metre}, which lowers the
+quantization floor of Benchmark~1 from \qty{5.7}{\centi\metre} to \qty{3.2}{\centi\metre}
+(\cref{sec:floor}) and puts neighbouring sensors closer together, which makes the
+crosstalk guard more important.
+
+\subsection{The piezo bias network}
+
+The proposal specified a bias resistor of \qty{1}{\mega\ohm} per channel and a divider of
+two \qty{100}{\kilo\ohm} resistors for the mid-rail reference: high values, chosen for a
+low high-pass corner and a small divider current.
+
+\begin{enumerate}
+  \item \textbf{Observation} (9 December 2026). The four inputs idled at 1048, 1050, 1010
+        and \qty{1032}{\milli\volt} while sampling, not at \qty{1650}{\milli\volt}. The
+        board self-check, which converts each input only a few times, had read
+        \qtyrange{1594}{1601}{\milli\volt} on the same wiring.
+  \item \textbf{Explanation.} The difference between the two readings is the sampling
+        itself. Each conversion charges the ADC's sampling capacitor from the pin; at
+        $\fs = \qty{100}{\kilo\hertz}$ per channel this is an average current, equivalent
+        to a resistor $\Radc = 1/(\fs\Cadc)$ from the pin to ground, about
+        \qty{1.75}{\mega\ohm}. Against a \qty{1}{\mega\ohm} bias resistor this is a
+        divider (\cref{sec:adc-load}).
+  \item \textbf{Change.} Bias resistor \qty{100}{\kilo\ohm}; divider two
+        \qty{10}{\kilo\ohm} resistors. The source resistance seen by the ADC falls by a
+        factor of about nine.
+  \item \textbf{Result.} Idle level \qty{1.53}{\volt} (1894 to 1908 counts), as the model
+        predicts; noise 2.5 counts RMS on battery.
+  \item \textbf{Cost.} The high-pass corner with the disc's capacitance rises tenfold, to
+        between 53 and \qty{159}{\hertz} for a disc of 30 to \qty{10}{\nano\farad}
+        (\cref{sec:corners}); the divider draws \qty{165}{\micro\ampere} instead of
+        \qty{16.5}{\micro\ampere}; the idle level is \qty{0.12}{\volt} below mid-scale, so
+        the headroom is slightly asymmetric.
+  \item \textbf{Follow-up.} The test criterion was re-centred from 2048 to 1900 counts.
+        Both language versions of the proposal and the bench documentation were updated
+        to the new values.
+\end{enumerate}
+
+\subsection{Smaller changes from the bring-up}
+
+\begin{longtable}{@{}L{2.3cm}L{5.4cm}L{6.4cm}@{}}
+  \caption{Design changes made during the bring-up.}\label{tab:changes}\\
+  \toprule
+  When & Change & Reason \\
+  \midrule
+  \endfirsthead
+  \toprule
+  When & Change & Reason \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  First bench run & Bus peripherals clocked from the \qty{16}{\mega\hertz} oscillator; blocking transfers on the sensor bus & Timing values truncated at \qty{80}{\mega\hertz} (\cref{sec:i2c-clock}) \\
+  First bench run & Straps soldered on each module & Seven modules switched to SPI together (\cref{sec:module-prep}) \\
+  After 3 Dec & A sensor is ready only if its configuration reads back and its buffer fills; diagnostic register dump; frame-count check in t04 & A module that delivered no frames passed (\cref{sec:t04}) \\
+  After 3 Dec & Rate limit \qty{\pm2}{\percent} $\rightarrow$ \qty{\pm4}{\percent} & Measured spread of the modules (\cref{sec:t05}) \\
+  After 3 Dec & Module 2 replaced by the spare (module 9) at I4; module 4 moved to I2 & Module 2 delivers no frames (\cref{sec:module-state}) \\
+  After 4 Dec & t05 distinguishes \enquote{no data} from zero, lists errors per sensor, re-initialises silent sensors & A sensor that dropped out passed (\cref{sec:t05}) \\
+  Before 9 Dec & A timeout stops the round and starts bus recovery; time limit \qty{100}{\milli\second} & A stuck bus cost one time limit per sensor (\cref{sec:fault-handling}) \\
+  9 Dec & Piezo bias network & Above \\
+  9 Dec & Piezo tests on battery & Mains interference with the charger (\cref{sec:hum}) \\
+  9 Dec & Recording script starts a new file when the knock numbers start again & Two runs were merged into one file after a restart \\
+\end{longtable}

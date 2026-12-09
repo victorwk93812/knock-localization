@@ -1,0 +1,89 @@
+\section{Results and discussion}
+\label{sec:results}
+
+The localization results do not exist yet. This section records what has been established
+so far, and lays out the structure of the results that are to come, each with the question
+it answers and the analysis of this report that it tests.
+
+\subsection{What has been established}
+
+The results available on \draftstate{} are those of the bring-up
+(\cref{sec:bringup}), on the breadboard with the modules loose.
+
+\begin{itemize}
+  \item \textbf{The sensor bus works as designed.} One million transfers without an error
+        at \qty{400}{\kilo\hertz} on the modules' own pull-ups (\cref{sec:t03}); nine
+        buffers read in \qty{14.4}{\milli\second} on average and \qty{19.4}{\milli\second}
+        at most, within the \qty{20}{\milli\second} period, for ten minutes without a lost
+        sample (\cref{sec:t04}). The margin of the worst round is
+        \qty{0.6}{\milli\second}.
+  \item \textbf{The sensors perform to their datasheet, except in output rate.} Noise per
+        axis of \qtyrange{2.1}{3.2}{\milli\gee} RMS against a typical
+        \qty{2.5}{\milli\gee} (\cref{sec:t06}); output rates between
+        \qty{-2.9}{\percent} and \qty{+1.3}{\percent} of nominal against a typical
+        \qty{\pm1}{\percent}, stable from day to day and tied to the module
+        (\cref{sec:t05}).
+  \item \textbf{The piezo input circuit works after one redesign.} The sampling ADC loads
+        each input like a resistor of about \qty{1.75}{\mega\ohm}, which pulled the first
+        bias network \qty{0.6}{\volt} low; with a tenfold smaller bias resistor the inputs
+        idle within 14 counts of the model, with a noise of 2.5 counts RMS, and hard knocks
+        are limited without harm (\cref{sec:adc-load,sec:t09}).
+  \item \textbf{The fault handling works on hardware,} shown by an unplanned event: two
+        sensors reset and one bus hang under hard knocks, all recovered within
+        \qty{2.4}{\second} while the other sensors were read (\cref{sec:t05}).
+  \item \textbf{Two tests passed on faulty hardware} and were corrected
+        (\cref{sec:t04,sec:t05}). Both checked that nothing had gone wrong instead of
+        checking that data had arrived.
+\end{itemize}
+
+Open from the bring-up: the contacts that opened under knocks; a piezo trigger that
+ignores mains interference; the cause of the module that delivered no frames; and whether
+the ADC pin stays within its ratings when the clamps conduct.
+
+\subsection{Planned results}
+
+\begin{placeholder}{results on the assembled plate}
+Each item names the measurement, the place in this report whose prediction it tests, and
+the form of the result.
+\end{placeholder}
+
+\begin{enumerate}
+  \item \textbf{Plate characterisation.} Lowest modes and ring-down time of the assembled
+        plate, from recorded knocks (T11). Tests the mode count of \cref{sec:modes} and the
+        damping estimate of \cref{sec:decay}. Form: spectrum of accelerometer windows;
+        decay curve with $T_{60}$.
+  \item \textbf{Wave speed.} Effective speed in the analysis band from knocks at known
+        positions (T10). Tests \cref{tab:speeds}: is it nearer the phase or the group
+        speed? Form: arrival-time difference against path difference, with a fitted line.
+  \item \textbf{Calibration.} Gains and symmetry check (T7); noise and trigger threshold on
+        the plate (t06). Form: table of nine gains; symmetry ratios.
+  \item \textbf{Benchmark~1.} Accuracy, confusion matrix, effect of the guard ratio,
+        position error against the floor of \qty{3.03}{\centi\metre} on the test grid
+        (\cref{sec:b1-results}).
+  \item \textbf{Benchmark~2.} Error statistics and error maps of methods 2a to 2d on both
+        splits (\cref{sec:b2-compare}). Tests three predictions: the centroid cannot
+        leave the sensor rectangle (\cref{sec:b2-centroid}); the amplitude model is biased
+        near the edges (\cref{sec:b2-amplitude}); the error of the arrival-time method
+        follows the dilution map of \cref{fig:tdoa-dop}.
+  \item \textbf{Robustness.} The robustness sets of \cref{sec:dataset}.
+  \item \textbf{System.} Latency against the budget of \cref{tab:latency}; false triggers;
+        table bumps; a \qty{30}{\minute} run with sensors unplugged (t13); supply current
+        (T14).
+\end{enumerate}
+
+\todo{Results 1 to 7 above.}
+
+\subsection{Discussion}
+
+\begin{placeholder}{discussion}
+To be written from the results. Questions it has to answer:
+(1) Does continuous localization beat the quantization floor, and by which method?
+(2) Where on the plate does each method win, and does that agree with the two regimes of
+\cref{sec:regimes} (few modes for the accelerometers, travelling waves for the discs)?
+(3) How much of the regression's accuracy survives the leave-points-out split?
+(4) What limited the result: the sensors, the layout (\cref{sec:b2-tdoa}), the mounting,
+or the size of the data set?
+(5) Which of the bring-up findings mattered for the final system?
+\end{placeholder}
+
+\todo{Discussion of the results.}

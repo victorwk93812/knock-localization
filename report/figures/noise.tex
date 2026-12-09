@@ -1,0 +1,28 @@
+% Noise of each accelerometer at rest, modules loose on the table.
+% Data: figures/plotdata/noise.csv (scripts/extract_logs.py), columns b_* from
+% 2026-12-05_165445_t06.log. Sensor 9 is the table reference (LSM6DSL).
+\begin{tikzpicture}
+  \begin{axis}[
+      report, height=6.4cm,
+      ybar, bar width=4.2pt,
+      xmin=-0.6, xmax=9.6, ymin=0, ymax=6.5,
+      xtick={0,...,9},
+      xticklabels={I0,I1,I2,I3,I4,I5,I6,I7,I8,table},
+      xlabel={Sensor}, ylabel={RMS at rest (\unit{\milli\gee})},
+      legend pos=north west, legend columns=4,
+      xmajorgrids=false,
+      area legend,
+    ]
+    \addplot[fill=cA!55, draw=cA!80!black] table[col sep=comma, x=sensor, y=b_rms_x]{figures/plotdata/noise.csv};
+    \addlegendentry{$x$}
+    \addplot[fill=cC!55, draw=cC!80!black] table[col sep=comma, x=sensor, y=b_rms_y]{figures/plotdata/noise.csv};
+    \addlegendentry{$y$}
+    \addplot[fill=cD!55, draw=cD!80!black] table[col sep=comma, x=sensor, y=b_rms_z]{figures/plotdata/noise.csv};
+    \addlegendentry{$z$}
+    \addplot[fill=cB!75, draw=cB!80!black] table[col sep=comma, x=sensor, y=b_dyn]{figures/plotdata/noise.csv};
+    \addlegendentry{dynamic magnitude}
+    \draw[black!70, dashed] (axis cs:-0.6,2.5) -- (axis cs:8.5,2.5);
+    \node[font=\scriptsize, anchor=south east, black!75] at (axis cs:8.5,2.5) {};
+    \draw[cB, thick, densely dotted] (axis cs:-0.6,4.51) -- (axis cs:8.5,4.51);
+  \end{axis}
+\end{tikzpicture}

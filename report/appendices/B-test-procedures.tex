@@ -1,0 +1,204 @@
+\section{Test procedures}
+\label{app:procedures}
+
+Condensed from the procedures in \file{docs/bench/tests/}. The full versions contain the
+wiring drawings, example output and complete fault tables. Common to all tests:
+
+\begin{itemize}
+  \item The test is built, flashed and run from \file{firmware/} with
+        \code{cargo run --release --bin <name>}; the log appears in that terminal. Piping
+        the output through \code{tee} into
+        \file{docs/bench/results/<date>_<time>_<test>.log} saves it.
+  \item Build options are added as \code{--features knock-bench/<option>}: \code{quick}
+        (a short run for a first check), \code{i2c-100k} (sensor bus at
+        \qty{100}{\kilo\hertz}), \code{verbose} (t05: print each bus error when it
+        happens), \code{long-window} (t10: \qty{500}{\milli\second} per knock).
+  \item Tests that send data need the recording script started first, from
+        \file{host/}: \code{uv run bench/capture.py --port <port> --out ../data/bench}.
+  \item The last log line is \code{RESULT: PASS} or \code{RESULT: FAIL (n failed)}; the
+        LED then blinks slowly or fast.
+\end{itemize}
+
+\newcommand{\testhead}[2]{\subsection{#1}\noindent\textbf{Proves:} #2\par\smallskip}
+\newcommand{\testpart}[1]{\par\smallskip\noindent\textbf{#1}\ }
+
+\testhead{t00\_board: board self-check}{the board, the debug probe, the serial port and
+the tool installation work, before anything is attached.}
+\testpart{Needs.} The Discovery board alone, flat and at rest.
+\testpart{Steps.} Run \code{t00_board}; the LED blinks three times. In a second terminal
+run \code{capture.py --port <port> --echo}, type a few lines and check that each comes
+back unchanged.
+\testpart{Pass.} The onboard LSM6DSL identifies itself; the acceleration is between 0.8
+and \qty{1.2}{\gee}; the echo is clean at \qty{921600}{\baud}.
+\testpart{Record.} The acceleration; whether the echo was clean.
+\testpart{Typical faults.} No probe found: a charge-only cable or the wrong USB socket.
+Echo damaged: note it; the baud rate is then lowered in the firmware.
+
+\testhead{t01\_chip\_id (T1): incoming check of each module}{each module answers at the
+address its strap selects, is a BMI160, accepts the configuration and reads
+\qty{1}{\gee}.}
+\testpart{Needs.} The ten modules, strapped and labelled; four wires; no multiplexer.
+\testpart{Steps.} Connect module 0 directly to the board (supply, ground, D15, D14). Run
+\code{t01_chip_id}. Read the result; the LED is steady for a pass and blinks for a fail.
+Exchange the module and press the button; the firmware counts the modules 0 to 9. Once per
+module, measure the supply current with the multimeter.
+\testpart{Pass, per module.} Address \texttt{0x68} (\texttt{0x69} for module~8);
+\reg{CHIP\_ID} \texttt{0xD1}; 360 to 440 samples in one second; acceleration 0.9 to
+\qty{1.1}{\gee}.
+\testpart{Record.} Address, identity, acceleration and current of each module.
+\testpart{Typical faults.} Nothing found: chip select not strapped high (the chip is in
+SPI mode; fix the strap and remove power), no power, lines swapped. Wrong address: the
+address strap.
+
+\testhead{t02\_mux\_scan (T2): multiplexer and I8}{the multiplexer answers, each channel
+reaches exactly one sensor, and I8 is visible beside it.}
+\testpart{Needs.} Multiplexer and modules 0 to 8 on the breadboard. Before power: the
+multiplexer's address pins read \qty{0}{\volt}, its reset pin \qty{3.3}{\volt}.
+\testpart{Steps.} First with one module on channel 0 and module~8 on the trunk; then all
+nine. Run \code{t02_mux_scan}.
+\testpart{Pass.} Multiplexer at \texttt{0x70}; on each channel the mask reads back, a
+BMI160 answers at \texttt{0x68}, and \texttt{0x69} and \texttt{0x70} remain visible; with
+all channels off \texttt{0x68} is absent; I8 at \texttt{0x69}.
+\testpart{Record.} Failing channels.
+\testpart{Typical faults.} One channel empty: its two wires, the module's power or straps.
+Channels that passed earlier are all empty while the multiplexer and I8 answer: the
+modules have switched to SPI; remove power for five seconds; solder the straps. Repeat
+this test after gluing.
+
+\testhead{t03\_bus\_soak (T3): bus integrity}{the bus carries one million transfers to
+nine sensors without an error.}
+\testpart{Needs.} The full array with the cables that will be used on the plate, laid as
+they will run. About three minutes at \qty{400}{\kilo\hertz}.
+\testpart{Steps.} A short run with \code{quick}; then the full run of \code{t03_bus_soak}.
+Do not touch the wiring. Optionally look at the edges with a logic analyser.
+\testpart{Pass.} \num{1000000} transfers, zero errors on every sensor.
+\testpart{Record.} The number of errors; any fallback that was needed.
+\testpart{Typical faults.} Errors on one sensor: its wires. Errors everywhere with slow
+edges: add \qty{4.7}{\kilo\ohm} pull-ups on the trunk. Low level not near \qty{0}{\volt}:
+too many pull-ups in parallel. If only \qty{100}{\kilo\hertz} is clean, the design has to
+change, because nine sensors cannot be read every \qty{20}{\milli\second} at that speed.
+
+\testhead{t04\_throughput (T4, T14): throughput and supply current}{nine buffers are
+emptied every \qty{20}{\milli\second} for ten minutes without losing a sample; the same
+run is the load for the current measurement.}
+\testpart{Needs.} The full array; t03 passed. For T14 the multimeter in series in the
+\qty{3.3}{\volt} wire to the breadboard.
+\testpart{Steps.} Run \code{t04_throughput} and leave the sensors alone for ten minutes; a
+summary appears every minute. Read the current.
+\testpart{Pass.} All nine sensors ready; every frame count within \qty{\pm4}{\percent} of
+$\qty{400}{\hertz} \times$ run time; no overflow; no bus error; longest round below
+\qty{20}{\milli\second}. T14: a few tens of milliamperes at most.
+\testpart{Record.} Longest round; highest buffer level; current; the measured rate of each
+sensor.
+\testpart{Typical faults.} A sensor not ready or without frames: read its diagnostic line.
+Rounds above \qty{20}{\milli\second} now and then: bus retries, back to t03.
+
+\testhead{t05\_odr\_sat (T5): output rate and saturation}{every sensor delivers 400
+samples per second, and the hardest knock in use stays inside \qty{\pm16}{\gee}. It also
+shows which connector does not survive knocking.}
+\testpart{Needs.} The full array; t04 passed. The knock phase is meaningful only on the
+plate.
+\testpart{Steps.} Run \code{t05_odr_sat}. Phase 1, ten seconds: touch nothing. Phase 2,
+when the LED is on: knock beside each module as hard as will ever be used, at least half a
+second apart. Press the button.
+\testpart{Pass.} Every sensor between 384 and 416 samples per second; at least one knock;
+no axis at \qty{15.5}{\gee}; no sensor silent or absent at the end. Bus errors and sensors
+that were re-initialised during knocking are reported and do not fail the test.
+\testpart{Record.} The rate of each sensor; the worst peak and its sensor; every sensor
+with bus errors or a re-initialisation.
+\testpart{Typical faults.} \code{--} for a sensor after a knock next to it, with bus
+errors on the same sensor: its connector.
+
+\testhead{t06\_noise (T6): noise floor}{how noisy each sensor is at rest; five times the
+median noise is the lowest usable trigger threshold.}
+\testpart{Needs.} The full array; a quiet minute. Run once on the breadboard and once on
+the assembled plate.
+\testpart{Steps.} Start the recording script, then \code{t06_noise}. Hands off the table
+for \qty{60}{\second}.
+\testpart{Pass.} All nine sensors and the table reference deliver samples; no sensor above
+three times the median.
+\testpart{Record.} Median dynamic RMS; the noisiest sensor; the suggested threshold.
+\testpart{Typical faults.} One sensor several times noisier: its glue joint or a cable
+touching the plate. All sensors and the table reference noisy: the table is vibrating.
+
+\testhead{t07\_capture (T7, T8): knock capture}{T8, before assembly: which mounting
+couples a module better. T7, on the plate: a gain for each sensor and a symmetry check.}
+\testpart{Needs.} T8: an offcut of the sheet, module~8 and the spare, glue and tape. T7:
+the assembled plate with t02 and t06 passed on it; about 30 minutes.
+\testpart{Steps, T8.} Two modules at equal distance from a marked knock point. Run A: both
+on tape, 20 knocks. Run B: one re-mounted with glue, 20 knocks. Compare the ratio of the
+two mean peaks between the runs.
+\testpart{Steps, T7.} Nine runs, one per sensor: 20 knocks \qty{2}{\centi\metre} from the
+sensor on the side towards the plate centre, recorded with
+\code{capture.py --mode gain --sensor K}. One run of 20 knocks at the centre. Then
+\code{capture.py --mode gain-solve} on the nine files and the centre file.
+\testpart{Pass.} T8: a decision. T7: after calibration, for centre knocks, I1 and I5 agree
+within \qty{10}{\percent}, I3 and I7 likewise, and the four corners likewise.
+\testpart{Record.} The nine gains; the symmetry numbers; the largest coefficient of
+variation.
+\testpart{Typical faults.} Coefficient of variation above about \qty{15}{\percent}: uneven
+knocks; repeat. Another sensor louder than the one knocked at: two channels swapped.
+
+\testhead{t09\_piezo\_dc (T9): piezo input circuit}{each input idles at the expected level
+with low noise, the sampling rate is right, each channel answers its disc, and a hard
+knock is limited without upsetting the board.}
+\testpart{Needs.} The input circuit on the breadboard, checked with the multimeter before
+the board is connected (mid-rail reference $1.65 \pm \qty{0.05}{\volt}$; each diode
+conducts in one direction only). The laptop on battery.
+\testpart{Steps.} Run \code{t09_piezo_dc}. Phase 1, five seconds: touch nothing. Phase 2,
+when the LED is on: tap each disc in turn, then give the hardest knock intended beside one
+disc. Hold the button to finish.
+\testpart{Pass.} Rate within \qty{1}{\percent} of \num{100000} samples per second and
+channel; idle mean $1900 \pm 150$ counts and idle noise below 8 counts RMS on all four;
+every channel responds; no samples lost; the firmware still runs after the hard knock and
+the idle level returns.
+\testpart{Record.} Rate, idle means and noise; the peak of the hardest knock and whether a
+limit was reached.
+\testpart{Typical faults.} All channels near 1300 counts: the first bias values are still
+fitted. Noise high on all channels, or knocks reported without knocking: the charger. The
+board resets on a hard knock: stop; the clamps are not working.
+
+\testhead{t10\_piezo\_time (T10, T11): arrival times and ring-down}{the disc nearest to a
+knock responds first, a centre knock arrives at all four at nearly the same time, and the
+time differences give a wave speed (T10). How long the plate rings (T11).}
+\testpart{Needs.} t09 passed; the discs glued at their positions; the plate on its feet.
+\testpart{Steps, T10.} File 1: three knocks beside each disc in the order P0 to P3. File
+2: ten knocks at the centre. File 3: ten knocks at one marked off-centre point, analysed
+with \code{capture.py --replay <file> --known-pos=x,y}.
+\testpart{Steps, T11.} The same test built with \code{long-window}; a few knocks at
+different places, one of them hard.
+\testpart{Pass.} T10, judged by the experimenter: the disc knocked at is first every time;
+the four onsets of a centre knock lie within about \qty{100}{\micro\second}; the speed
+estimate is stable from knock to knock. T11: every channel settles within
+\qty{500}{\milli\second}.
+\testpart{Record.} Arrival order; spread for centre knocks; effective speed; longest
+ring-down.
+\testpart{Typical faults.} The wrong disc first: wires crossed. One channel always late:
+that disc is poorly coupled.
+
+\testhead{t13\_recovery (T13): soak and recovery}{over 30 minutes the firmware survives
+sensors being unplugged and replugged: it notices, continues with the others, brings the
+sensor back and never hangs.}
+\testpart{Needs.} The complete set-up; t04 passed; a second person to pull wires at the
+breadboard end.
+\testpart{Steps.} Run \code{t13_recovery}. After a few undisturbed minutes pull one
+sensor's data wire, wait five seconds, replug. Repeat with a clock wire, a supply wire
+(only on a module with soldered straps), I8 on the trunk. Have everything connected at
+least a minute before the end.
+\testpart{Pass.} No watchdog reset; every sensor that came back was configured
+successfully; all sensors delivering at the end.
+\testpart{Record.} Recovery times; bus recoveries; the longest gap between readouts; every
+sensor that fell silent, and whether its wire had been pulled.
+\testpart{Typical faults.} Outages that nobody caused: a loose socket, which is the fault
+this test exists to find. All sensors down after one pull: that sensor holds the bus and
+the multiplexer cannot be told to drop it.
+
+\subsection{Tests without a program}
+
+\begin{description}[leftmargin=1.6cm, style=nextline]
+  \item[T12] Latency from video at 240 frames per second, with the knock and the screen in
+        one picture; false triggers counted over ten minutes with the table idle and with
+        typing on it; bumps on the table to check their rejection. Needs the Benchmark~1
+        firmware and laptop program.
+  \item[T14] Supply current during t04 (above).
+\end{description}

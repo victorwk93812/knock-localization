@@ -1,0 +1,89 @@
+% Sources of the report.
+%
+% Only bmi160 was read for this draft (it is the only document in the
+% project's reference folder). Every other entry carries a \verify note: the
+% bibliographic details and the statements attributed to it in the text are
+% to be checked against the document itself.
+
+@manual{bmi160,
+  author       = {{Bosch Sensortec}},
+  title        = {{BMI160}: Small, low power inertial measurement unit. Data sheet},
+  organization = {Bosch Sensortec GmbH},
+  number       = {BST-BMI160-DS000-09},
+  edition      = {Revision 1.0},
+  year         = {2020},
+  month        = nov,
+}
+
+@manual{um10204,
+  author       = {{NXP Semiconductors}},
+  title        = {{I\textsuperscript{2}C}-bus specification and user manual},
+  organization = {NXP Semiconductors},
+  number       = {UM10204},
+  note         = {\verify{UM10204: not read for this draft; revision and date to be added.}},
+}
+
+@manual{tca9548a,
+  author       = {{Texas Instruments}},
+  title        = {{TCA9548A} low-voltage 8-channel {I\textsuperscript{2}C} switch with reset. Data sheet},
+  organization = {Texas Instruments},
+  number       = {SCPS207},
+  note         = {\verify{TCA9548A data sheet: not in the reference folder, not read; document number, revision and date to be checked.}},
+}
+
+@manual{stm32l475ds,
+  author       = {{STMicroelectronics}},
+  title        = {{STM32L475xx} ultra-low-power {Arm Cortex-M4} 32-bit {MCU}. Data sheet},
+  organization = {STMicroelectronics},
+  note         = {\verify{STM32L475 data sheet: not in the reference folder, not read; document number, revision and date to be added.}},
+}
+
+@manual{rm0351,
+  author       = {{STMicroelectronics}},
+  title        = {{STM32L47xxx}, {STM32L48xxx}, {STM32L49xxx} and {STM32L4Axxx} advanced {Arm}-based 32-bit {MCUs}. Reference manual},
+  organization = {STMicroelectronics},
+  number       = {RM0351},
+  note         = {\verify{RM0351: not in the reference folder, not read; revision and date to be added.}},
+}
+
+@manual{um2153,
+  author       = {{STMicroelectronics}},
+  title        = {Discovery kit for {IoT} node, multi-channel communication with {STM32L4}. User manual},
+  organization = {STMicroelectronics},
+  number       = {UM2153},
+  note         = {\verify{UM2153: not in the reference folder, not read; revision and date to be added.}},
+}
+
+@online{embassy,
+  author = {{Embassy project contributors}},
+  title  = {Embassy: a framework for embedded applications in {Rust}},
+  url    = {https://embassy.dev},
+  note   = {\verify{Embassy: project web site; the crate versions used are listed in the appendix on reproduction. Add the date of access.}},
+}
+
+@book{graff,
+  author    = {Graff, Karl F.},
+  title     = {Wave Motion in Elastic Solids},
+  publisher = {Oxford University Press},
+  year      = {1975},
+  note      = {\verify{Graff: standard text, cited for thin-plate theory; not consulted for this draft. Check edition, publisher and chapter.}},
+}
+
+@book{cremer,
+  author    = {Cremer, Lothar and Heckl, Manfred and Petersson, Bj{\"o}rn A. T.},
+  title     = {Structure-Borne Sound: Structural Vibrations and Sound Radiation at Audio Frequencies},
+  edition   = {3},
+  publisher = {Springer},
+  year      = {2005},
+  note      = {\verify{Cremer, Heckl and Petersson: standard text, cited for bending waves and the modal density of plates; not consulted for this draft. Check edition and sections.}},
+}
+
+@book{leissa,
+  author    = {Leissa, Arthur W.},
+  title     = {Vibration of Plates},
+  publisher = {National Aeronautics and Space Administration},
+  series    = {NASA SP},
+  number    = {160},
+  year      = {1969},
+  note      = {\verify{Leissa: standard reference for plate frequencies under various edge conditions; not consulted for this draft.}},
+}

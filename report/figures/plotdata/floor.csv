@@ -1,0 +1,12 @@
+quantity,cm
+uniform_mean_closed_form,3.2270
+uniform_mean_numerical,3.2270
+uniform_rms,3.4694
+uniform_median,3.2573
+uniform_p90,4.9089
+uniform_max,6.0093
+grid_points,35
+grid_mean,3.0283
+grid_median,3.3333
+grid_max,4.8074
+square_15cm_mean,5.7390

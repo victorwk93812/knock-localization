@@ -1,0 +1,438 @@
+\section{Firmware}
+\label{sec:firmware}
+
+\subsection{Architecture}
+
+The firmware is written in Rust for the bare microcontroller (target
+\code{thumbv7em-none-eabihf}, no operating system, no heap) on the Embassy
+framework~\cite{embassy}. Embassy supplies three things: a hardware abstraction layer for
+the STM32 family (\code{embassy-stm32}), a time base with timers and deadlines
+(\code{embassy-time}), and an executor that runs \code{async} functions as cooperative
+tasks. Each program here is a single task: one \code{async fn main} that awaits timers,
+bus transfers and DMA buffers in sequence. There are no interrupt handlers of our own and
+no shared mutable state between tasks, so there is nothing to lock.
+
+The compiler version is pinned (\code{rust-toolchain.toml}: Rust 1.99.1 with the target
+and the formatting and lint tools), as are all dependencies through the lock file, so that
+every build of a given commit produces the same program. Release builds are optimised for
+size with link-time optimisation and keep arithmetic overflow checks switched on.
+
+The code is split into three crates by one rule: \emph{what can be tested without the
+microcontroller must not depend on it}.
+
+\begin{table}[htbp]
+  \centering
+  \caption{The firmware crates.}
+  \label{tab:crates}
+  \begin{tabular}{@{}L{2.7cm}L{6.3cm}L{5.2cm}@{}}
+    \toprule
+    Crate & Contents & Depends on \\
+    \midrule
+    \code{knock-drivers} & Sensor drivers (BMI160, TCA9548A, LSM6DSL), buffer parsing,
+      statistics, the knock trigger and window extraction, piezo signal processing, bus
+      recovery sequence, the zone decision and its text lines &
+      Only the portable \code{embedded-hal} traits. Unit-tested on a PC against a simulated bus \\
+    \code{knock-bench} & Board support (clocks, pins, the two buses, serial port, ADC with
+      DMA, watchdog), the nine-sensor array (bring-up, round-robin readout), test-report
+      helpers, and one binary per bench test & \code{knock-drivers}, Embassy \\
+    \code{knock-app} & \code{knock_live}, the Benchmark~1 program, and its settings &
+      Both of the above. On the branch \code{feat/b1-firmware}, not merged and not yet run on hardware \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+A driver in \code{knock-drivers} does not own the bus. It is a small copyable value that
+holds only the device address, and every method borrows the bus for the duration of one
+call:
+\begin{logtext}
+let imu = Bmi160::new(0x68);
+let n = imu.read_fifo_frames(&mut i2c, &mut buf).await?;
+\end{logtext}
+This is what lets nine sensors and a multiplexer share one bus without a mutex, and it is
+what makes the drivers testable: on the PC the same code runs against a scripted bus that
+checks every byte.
+
+Two output channels leave the microcontroller. The human-readable log is sent with
+\code{defmt} over RTT through the debug probe; formatting happens on the laptop, so a log
+line costs the microcontroller little. Data for programs goes as text lines over USART1,
+which the debug probe presents to the laptop as a serial port, at \qty{921600}{\baud}.
+
+\subsection{Board support}
+\label{sec:board}
+
+\code{Board::init()} configures the clocks and hands out every peripheral once, as typed
+values; Rust's ownership rules then guarantee at compile time that no peripheral is used
+from two places.
+
+\paragraph{Clocks.} The system clock is \qty{80}{\mega\hertz}, derived from the
+\qty{16}{\mega\hertz} internal oscillator through the PLL ($16/1 \times 10/2$). The
+internal oscillator is used rather than the low-power one because its accuracy is
+sufficient for \qty{921600}{\baud} without a crystal. \verify{A factory trim of about
+\qty{\pm1}{\percent} for this oscillator is stated in the source comments from memory of
+the STM32L475 datasheet.} This matters for two measurements: the sensors' output rates
+(\cref{sec:t05}) and the ADC sampling rate (\cref{sec:t09}) are both measured against
+this clock. The two I\textsuperscript{2}C peripherals take the \qty{16}{\mega\hertz}
+oscillator directly as their clock, for the reason given in \cref{sec:i2c-clock}. The ADC
+is clocked from the system clock.
+
+\paragraph{Pins.} The pin map is in \cref{app:pins}. \verify{The assignment of the
+Arduino-style header pins to microcontroller pins has not been checked against the board's
+user manual (UM2153), which is not in the reference folder; for D2 (PD14) the source
+comment names another open-source project's board files, from memory, as the origin.} The
+assignments that the firmware depends on have since been confirmed in practice: the
+sensors answer on D14/D15 and the piezo channels respond on A0--A3. D2 is only a timing
+output for a logic analyser and has not been used.
+
+\subsection{Sensor drivers and bring-up}
+\label{sec:drivers}
+
+\paragraph{BMI160 configuration.} \code{init_accel_fifo} brings a sensor into the project
+configuration in eight steps:
+\begin{enumerate}
+  \item soft reset (command \texttt{0xB6}), so that the result does not depend on any
+        earlier configuration; this also leaves the gyroscope suspended;
+  \item command \texttt{0x11}, accelerometer to normal mode, and a wait of
+        \qty{5}{\milli\second} (the datasheet gives a start-up time of at most
+        \qty{3.8}{\milli\second} \cite[table~2]{bmi160});
+  \item check in \reg{PMU\_STATUS} that the accelerometer reports normal mode;
+  \item \reg{ACC\_CONF} $\leftarrow$ \texttt{0x2A} (\qty{400}{\hertz}, normal filter),
+        \reg{ACC\_RANGE} $\leftarrow$ \texttt{0x0C} (\qty{\pm16}{\gee});
+  \item \reg{FIFO\_CONFIG\_1} $\leftarrow$ \texttt{0x40}: accelerometer data only, without
+        frame headers, so that the buffer contains nothing but 6-byte samples;
+  \item read the three registers back and fail if one differs from the value written;
+  \item flush the buffer, so that it starts with a whole frame;
+  \item read \reg{ERR\_REG} and fail if the chip reports an error.
+\end{enumerate}
+The wait after the soft reset (\qty{10}{\milli\second}) is a conservative choice.
+\verify{The datasheet gives no explicit time for the soft reset; the
+\qty{10}{\milli\second} are a margin over the \qty{1}{\milli\second} that the
+manufacturer's reference driver is remembered to wait.}
+
+At the full scale of \qty{\pm16}{\gee} the sensitivity is 2048 counts per \unit{\gee}
+\cite[table~2]{bmi160}, so one count is \qty{0.488}{\milli\gee}.
+
+\paragraph{What \enquote{ready} means.} Step 6 and one further check were added after the
+first bench run, in which a module passed its configuration and then delivered nothing
+(\cref{sec:t04}). After the configuration the driver waits \qty{25}{\milli\second}, ten
+sample periods, and requires at least one frame in the buffer. A sensor is \emph{ready}
+only if it identifies itself (\reg{CHIP\_ID} $=$ \texttt{0xD1}), reports normal mode,
+reads its configuration back as written, reports no error and has started to fill its
+buffer. A sensor that answers but fails one of these is reported as \code{NOT READY}, as
+distinct from \code{MISSING}, and the firmware prints one diagnostic line with the
+contents of nine registers and one sample, each decoded, anything unexpected in capitals, and a
+conclusion (\enquote{chip is back at its reset values}, \enquote{accelerometer is not in
+normal mode}, \enquote{FIFO\_LENGTH reads 0 although the FIFO is enabled}, and so on).
+The line makes a fault report from the bench self-contained; an example from a real event
+is in \cref{sec:t05}.
+
+\paragraph{Values the driver marks as unverified.} Besides the reset time, the source
+marks three points of the BMI160 driver that the datasheet leaves open.
+\begin{itemize}
+  \item \verify{The wait of \qty{25}{\milli\second} before the buffer is checked is ten
+        output periods, a margin; the datasheet gives no time to the first buffered
+        frame.} In every saved run all nine sensors passed this check.
+  \item \verify{Reading more bytes than the buffer holds returns invalid frames marked by
+        the value \texttt{0x80} \cite{bmi160}; the datasheet does not say where in the
+        frame it appears. The parser assumes the $x$ value reads $-32768$, as the
+        manufacturer's reference driver is remembered to do; this has not been observed
+        on hardware.} The readout never relies on it, because it reads only as many bytes
+        as the fill level announces.
+  \item For the register \reg{FIFO\_DOWNS} the datasheet contradicts itself: the line
+        \enquote{RESET} of the register's description gives \texttt{0x00}, its bit table
+        and the register map give \texttt{0x88} \cite{bmi160}. The driver neither writes
+        nor checks this register. The diagnostic line of a chip that had just reset showed
+        \texttt{0x88} (\cref{sec:t05}), which settles the question in favour of the
+        register map.
+\end{itemize}
+
+\paragraph{Other drivers.} The TCA9548A driver writes and reads back the channel mask.
+The LSM6DSL driver configures the onboard accelerometer for \qty{416}{\hertz} and
+\qty{\pm16}{\gee}. \verify{Its sensitivity of \qty{0.488}{\milli\gee} per count at this
+range and its register values come from the manufacturer's driver header and from memory,
+not from its datasheet.}
+
+\subsection{The bus layer: time limits and ownership}
+\label{sec:fw-i2c}
+
+Three decisions define how the firmware uses the sensor bus.
+
+\paragraph{Blocking transfers.} Transfers on the sensor bus are blocking: the processor
+waits in a loop for each byte. Nothing else runs during a transfer, which is acceptable
+because the program has nothing else to do during a readout round, and it makes the timing
+of a round easy to reason about. The driver still presents the asynchronous bus interface,
+so the code above it would not change if the transfers became DMA-driven again.
+
+\paragraph{Every transfer has a time limit.} A stuck bus (data line held low, a missing
+pull-up, a device stretching the clock for ever) would otherwise hang the program. The
+limit has to cover the longest legitimate transfer, a burst read of a full buffer: 1020
+data bytes and 3 bytes of addressing, nominally
+$1023 \times 9 / \qty{400}{\kilo\hertz} = \qty{23.0}{\milli\second}$ and about
+\qty{28}{\milli\second} on the real bus. The limit is \qty{100}{\milli\second} at
+\qty{400}{\kilo\hertz} (and \qty{250}{\milli\second} for the \qty{100}{\kilo\hertz}
+fallback build). A compile-time assertion keeps it at no less than twice the nominal
+burst. A transfer that exceeds the limit ends with a \emph{timeout} error, which is
+treated differently from every other bus error (\cref{sec:fault-handling}).
+
+\paragraph{The port lends the pins.} Recovering a stuck bus means driving the clock pin by
+hand, which the bus driver must not be doing at the same time. The board support therefore
+hands out not a bus but a \emph{port} that owns the peripheral and its two pins and lends
+them either to a bus object or to the recovery routine. The borrow checker enforces that
+the bus has been dropped before recovery can run and that a fresh, re-initialised bus is
+built afterwards.
+
+\subsection{Readout timing}
+\label{sec:readout}
+
+All programs that acquire accelerometer data use the same loop: a ticker fires every
+\qty{20}{\milli\second}, and each tick starts one round over the nine sensors in the order
+I0 to I8 (\cref{fig:readout-timing}). For each sensor the round selects its multiplexer
+channel, reads the fill level, notes the microcontroller time, and reads that many bytes,
+rounded down to whole frames.
+
+\ownfig{readout-timing}{One readout round. Top: the nine sensors are read one after the
+other at the start of every \qty{20}{\milli\second} period; the red marks are the shortest,
+average and longest round measured over \num{29999} rounds
+(\logfile{2026-12-05_132410_t04.log}). Bottom: the three transfers for one sensor, drawn to
+scale in bytes.}{fig:readout-timing}
+
+\paragraph{Multiplexer policy.} The channel of the sensor read last stays selected. Each
+visit starts with one write of the new channel mask, which replaces the previous channel
+in a single transfer; the multiplexer is never switched to \enquote{all off} in between,
+which would double the number of multiplexer transfers. I8 is read last, with channel~7
+still connected, which is harmless because the addresses differ. Leaving a channel
+selected is also what bus recovery needs: the recovery clock pulses reach the trunk and
+the selected channel, and a transfer that hung was by construction on one of those.
+
+\paragraph{Time stamps.} The frames in the buffer carry no time information. After each
+burst the newest frame is taken to have been sampled at the time the fill level was read,
+and older frames are spaced one nominal sample period (\qty{2.5}{\milli\second}) apart.
+The newest frame is in fact up to one period older than the stamp, and the nine sensors
+sample independently of each other, so the windows of different sensors are aligned to
+about one sample, \qty{\pm2.5}{\milli\second}. That is sufficient for peak amplitudes and
+useless for arrival times, which is one more reason why timing is left to the piezo
+channels.
+
+\paragraph{Unequal sample rates.} Each sensor times its samples with its own oscillator.
+The measured rates range from \qtyrange{388.6}{405.1}{\per\second}
+(\cref{tab:modules}), so over one second the fastest sensor delivers 16 samples more than
+the slowest. Nothing in the design assumes exactly \qty{400}{\hertz}: every burst is
+stamped with the microcontroller's time, and the laptop-side analysis is to use each
+sensor's measured rate. \todo{The firmware does not yet read the BMI160's own
+\qty{39}{\micro\second} sample-time counter; using it would remove the one-sample
+uncertainty of the stamps.}
+
+\paragraph{Overflow detection.} A buffer overflow would silently drop samples. The
+readout flags one if a fill level of \qty{1000}{\byte} or more is seen, or if the time
+since the last successful readout of a sensor exceeds what its buffer can hold. No
+overflow has occurred in any saved run.
+
+\subsection{Knock detection}
+\label{sec:detection}
+
+\subsubsection{Accelerometers}
+
+A resting accelerometer measures gravity, about \qty{1}{\gee} in a direction that depends
+on how the module lies. The quantity of interest is the departure from that resting value.
+
+\paragraph{Baseline.} For every sensor the firmware keeps a slowly varying estimate
+$\mathbf g$ of the resting acceleration vector, an exponential average with a weight of
+$1/64$ per sample (a time constant of 64 samples, \qty{160}{\milli\second}). The
+\emph{dynamic acceleration} of a sample $\mathbf a$ is
+\begin{equation}
+  d = \lVert \mathbf a - \mathbf g \rVert ,
+\end{equation}
+the length of the difference vector over all three axes. A sample whose $d$ exceeds the
+trigger threshold does not update the baseline, so a knock cannot drag the estimate along;
+if that persists for 400 samples (one second), the plate has been moved, and the baseline
+restarts from the current sample.
+
+\paragraph{Trigger.} A knock is declared when $d$ of any sensor exceeds the threshold. The
+threshold is \qty{300}{\milli\gee}, a first guess that is far above the measured noise:
+the dynamic acceleration of a resting sensor has a standard deviation of about
+\qty{4.5}{\milli\gee} (\cref{sec:t06}), and five times that, \qty{22.6}{\milli\gee}, is
+the lowest threshold the noise would allow. \todo{Set the threshold from the noise
+measured on the assembled plate and from recorded knocks.} If several sensors cross in the
+same round, the earliest crossing by time stamp defines the trigger instant.
+
+\paragraph{Window and peak.} For each sensor a window of 20 samples is cut from its ring
+buffer: 4 before the trigger instant and 16 from it on, that is \qty{-10}{\milli\second}
+to \qty{+37.5}{\milli\second}. The peak of sensor $i$ is
+\begin{equation}
+  A_i = \max_{t \in \text{window}} \lVert \mathbf a_i(t) - \mathbf g_i \rVert ,
+  \label{eq:peak}
+\end{equation}
+where $\mathbf g_i$ is here the mean of the four pre-trigger samples of that window. A
+window in which any axis reached \qty{15.5}{\gee} is flagged as saturated: its peak is
+clipped and too small. The post-trigger samples do not exist yet when the knock is
+detected, so the program waits for them; if a sensor has not delivered its window within
+\qty{200}{\milli\second}, the knock is evaluated with the windows that are complete.
+
+\paragraph{Hold-off.} For \qty{300}{\milli\second} after a trigger no new knock is
+accepted, so that the ringing of the plate is not counted as further knocks. The value is
+a first guess. \todo{Set the hold-off from the measured ring-down time of the plate (test
+T11).}
+
+\Cref{fig:knock-fsm} summarises the sequence as implemented in the Benchmark~1 program.
+
+\ownfig{knock-fsm}{Knock detection in the live firmware. The hold-off is counted from the
+trigger instant, so it is already running while the windows are
+collected.}{fig:knock-fsm}
+
+\subsubsection{Piezo channels}
+\label{sec:piezo-processing}
+
+The piezo processing exists in the drivers and is used by the bench tests t09 and t10; it
+is not yet part of the live program.
+
+\begin{itemize}
+  \item \textbf{Trigger:} each channel has its own baseline (its idle level); a knock is
+        declared when any channel deviates from its baseline by more than 60 counts. This
+        fixed threshold is the one that the mains interference defeats (\cref{sec:hum}).
+  \item \textbf{Recorder:} on a trigger, a window from \qty{1}{\milli\second} before to
+        \qty{10}{\milli\second} after is kept from the circular buffer. A long-window mode
+        records \qty{500}{\milli\second} with peak-hold decimation, for measuring the
+        ring-down.
+  \item \textbf{Onset:} the arrival time on a channel is the first sample that leaves that
+        channel's own pre-trigger noise band, defined as 8 standard deviations and at least
+        6 counts, linearly interpolated between samples. Channel $k$ is converted
+        $k \times \qty{2.5}{\micro\second}$ after channel 0, and the onset times are
+        corrected for this skew.
+  \item \textbf{Limiting:} a window is flagged if at least five consecutive samples sit at
+        its extreme value (a flat top) or if a sample equals 0 or 4095 (the ADC's limits).
+\end{itemize}
+
+\subsection{Fault handling}
+\label{sec:fault-handling}
+
+Thirty-six jumper wires on header pins are the least reliable part of the system, and a
+demonstration must not end because one of them moved. The firmware therefore treats a
+failing sensor as a normal condition.
+
+\paragraph{Classes of bus errors.} Every failed transfer is put in one of four classes: no
+acknowledge (the device did not answer), timeout (the transfer did not finish within its
+time limit), wrong identity, and other. The first affects only the sensor being read. A
+timeout is different in kind: the transfer was abandoned half-way and the state of the
+bus is unknown.
+
+This distinction was sharpened by a finding on the bench. In the first version a timeout
+was counted like any other error: the round went on, every remaining sensor then ran into
+the same stuck bus and cost another time limit, nine sensors took longer than the
+watchdog period, and the bus was never recovered. Since the correction a timeout stops the
+round at once and triggers bus recovery, and the sensor that was being read is treated as
+disconnected.
+
+\paragraph{Bus recovery.} A device that was interrupted while sending a byte can hold the
+data line low indefinitely, waiting for clock pulses. The remedy described in the
+I\textsuperscript{2}C specification \cite{um10204} is to clock it out by hand. The
+routine takes the two pins as open-drain outputs, releases both, generates nine clock
+pulses at \qty{10}{\kilo\hertz} (a full byte and its acknowledge bit) and then a stop
+condition. It reports what it saw: whether the data line was low before, after how many
+pulses it was released, whether the clock line was free, and the final level. The report
+of the event in \cref{sec:dips} reads \code{sda_high_before: false},
+\code{sda_released_after: None}, \code{scl_high: false}: the bus was not stuck in the
+classical way but held low on both lines, and pulses could not free it. The log shows the
+other sensors being read normally at the next knock, \qty{0.7}{\second} later.
+
+\paragraph{Per-sensor handling.} \Cref{fig:fault-fsm} shows the states of one sensor in
+the live program. The bench tests t05 and t13 use the same mechanisms with slightly
+different retry intervals.
+
+\ownfig{fault-fsm}{Fault handling for one sensor in the live firmware. No sensor is probed
+or re-initialised while a knock is being collected, and at most one per
+round.}{fig:fault-fsm}
+
+\begin{itemize}
+  \item \textbf{Not answering.} A sensor whose readout fails in three consecutive rounds
+        (or once with a timeout) leaves the readout. The others continue every
+        \qty{20}{\milli\second}. The absent sensor is probed every \qty{500}{\milli\second},
+        or every \qty{2}{\second} if probing it hangs the bus again, and is set up again
+        when it answers.
+  \item \textbf{Silent.} A sensor that answers but has delivered no frames for more than
+        \qty{1}{\second} has usually been reset by a dip in its supply: it is back in its
+        power-on state with the accelerometer and the buffer switched off. Its registers
+        are logged once, then it is reset and configured as at start-up.
+  \item \textbf{Cost.} One re-initialisation holds the loop for about
+        \qty{42}{\milli\second}. The other sensors are then read about
+        \qty{46}{\milli\second} after their previous readout, once; their buffers hold
+        \qty{425}{\milli\second}. For \qty{100}{\milli\second} afterwards the
+        re-initialised sensor's samples are ignored, so that its start-up samples cannot
+        look like a knock.
+  \item \textbf{Watchdog.} An independent watchdog with a period of \qty{2}{\second}
+        resets the board if the program itself stops. A compile-time check ensures that the
+        period covers the longest possible round, including time limits. After such a
+        reset the program reports it.
+\end{itemize}
+
+\paragraph{What the firmware cannot recover.}
+\begin{itemize}
+  \item A module whose interface has switched to SPI (\cref{sec:module-prep}) ignores the
+        bus, including the reset command. Only removing power brings it back.
+  \item A sensor that holds the data line low and does not release it under the recovery
+        pulses takes all sensors down, because the multiplexer's reset pin is not wired
+        and the command to drop the channel needs the bus.
+  \item The watchdog also runs while a debugger halts the program.
+\end{itemize}
+
+\paragraph{Evidence.} The handling of an unplugged sensor has a dedicated 30-minute test
+(t13), which has not been run yet. The silent-sensor and timeout paths ran for the first
+time on hardware, unplanned, in the run of 9 December described in \cref{sec:t05}: one
+sensor was re-initialised \qty{1.05}{\second} after a reset, and after a hung bus another
+was back in service after \qty{2.36}{\second}, with the remaining sensors read throughout.
+
+\subsection{ADC and DMA}
+\label{sec:adc}
+
+The four piezo inputs are converted by ADC1 in a continuous scan: the converter runs
+through the four channels and starts again immediately, and a DMA channel copies every
+result into a circular buffer in memory without involving the processor. The version of
+the hardware abstraction layer in use offers only this free-running mode for this ADC
+family, so the sampling rate is set by the ADC clock and the length of a conversion alone:
+\begin{align}
+  \text{ADC clock} &= \qty{80}{\mega\hertz} / 8 = \qty{10}{\mega\hertz}, \notag\\
+  \text{one conversion} &= 12.5 \text{ (sampling)} + 12.5 \text{ (conversion)} = 25 \text{ clock periods} = \qty{2.5}{\micro\second}, \notag\\
+  \text{one scan of four channels} &= \qty{10}{\micro\second}
+  \;\Rightarrow\; \qty{100000}{\sample\per\second} \text{ per channel}.
+  \label{eq:adc-rate}
+\end{align}
+Adjacent channels are sampled \qty{2.5}{\micro\second} apart. There is no jitter, because
+no software is involved in starting a conversion; the rate is as accurate as the
+oscillator.
+
+Without the division by 8 the available sampling times would give \qty{76.9}{\kilo\hertz}
+or \qty{190.5}{\kilo\hertz} per channel, neither a round number. The divider is therefore
+set by writing the register field directly, because the abstraction layer has no function
+for it. \verify{The position and encoding of this field (\reg{ADC\_CCR.PRESC}) and the
+12.5 clock periods of the conversion phase are from memory of the reference manual
+(RM0351), which is not in the reference folder.} Because of this, the test of the front
+end measures the delivered rate against the system time base and fails if it is off by
+more than \qty{1}{\percent}. It measured \qty{100006}{\sample\per\second}
+(\cref{sec:t09}), which confirms both remembered values in practice.
+
+The circular buffer holds 2048 scans (\qty{20.48}{\milli\second}) and is read in halves.
+If the reader falls a whole buffer behind, the next read reports an overrun and
+resynchronises on a scan boundary, so the channels never shift relative to each other. The
+conversion from counts to volts assumes a supply of exactly \qty{3.3}{\volt}; the actual
+analog supply is not measured.
+
+\subsection{Serial protocols}
+\label{sec:protocols}
+
+Two line-oriented text protocols are used on the serial port. Both are described in full
+in \cref{app:formats}.
+
+\paragraph{Recorded data (bench tests).} A stream starts with a header line naming the
+test and its columns, followed by rows of comma-separated numbers, comment lines that
+start with \texttt{\#}, and \texttt{\# end}. The knock tests repeat the header before every
+knock, so that a recording program attached in mid-run still captures the knocks that
+follow. Lines are limited to 192 bytes.
+
+\paragraph{Live knocks (Benchmark~1).} Every knock produces exactly one \code{HIT} line
+with the decided zone (or \code{?}), sent as soon as the decision exists, followed by one
+\code{FEAT} line with the knock number and the nine scaled peaks, with fields reserved for
+the piezo arrival times and amplitudes. Comment lines carry the settings in use and the
+state of the sensors. The exact text of each line is fixed by unit tests, and its maximum
+length is checked at compile time against the line buffer.
+
+Text was chosen over a binary format because the data rates are small (a knock is a few
+hundred bytes), a text stream can be inspected and saved with any terminal program, and a
+damaged line is easy to recognise and skip.

@@ -1,0 +1,106 @@
+\section{Introduction}
+\label{sec:intro}
+
+\subsection{Problem}
+
+A knock on a plate starts a bending wave that travels outwards, reflects at the edges and
+dies away within a fraction of a second. Sensors fixed to the plate each see a different
+version of that event: nearer sensors see it earlier and, as a rule, larger. The project
+asks how well the position of the knock can be recovered from those signals with
+inexpensive parts and a microcontroller, and uses the answer to drive an interactive
+display on a laptop.
+
+The sensing surface is an acrylic sheet of \qtyproduct{30 x 20}{\centi\metre},
+\qty{2}{\milli\metre} thick. It carries nine BMI160 accelerometer modules and four
+piezoelectric discs. An STM32L475 Discovery board (B-L475E-IOT01A) beside the plate reads
+all of them and talks to the laptop over its USB serial port. The firmware is written in
+Rust on the Embassy asynchronous framework; the laptop-side tools are written in Python.
+
+\subsection{Two benchmarks}
+
+The work is organised as two benchmarks on the same hardware, the same acquisition
+firmware and the same recorded knocks, so that their results can be compared directly
+(\cref{tab:benchmarks}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{The two benchmarks.}
+  \label{tab:benchmarks}
+  \begin{tabular}{@{}L{2.4cm}L{5.9cm}L{6.3cm}@{}}
+    \toprule
+    & Benchmark~1: zone classification & Benchmark~2: continuous localization \\
+    \midrule
+    Question & Which of the $3\times3$ cells was knocked? & Where was the knock, as $(x, y)$ in centimetres? \\
+    Principle & The sensor with the largest vibration amplitude is the nearest one &
+      An amplitude model, arrival times at the piezo discs, and regression on recorded knocks \\
+    Output & One of nine zones, mapped to an avatar action &
+      A point on the plate, shown as a ripple and as the direction in which the avatar looks \\
+    Computed on & The microcontroller, in real time & The laptop; the simplest method may be moved to the microcontroller \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Benchmark~1 is the baseline. A classifier that names the right cell every time and reports
+the cell centre still has a position error, because the knock can be anywhere in the cell:
+for \qtyproduct{10 x 6.67}{\centi\metre} cells the mean distance from a uniformly
+distributed point to the cell centre is \qty{3.23}{\centi\metre} (\cref{sec:floor}).
+Benchmark~2 has to beat this quantization floor to be worth its extra effort.
+
+\subsection{Success criteria}
+\label{sec:criteria}
+
+The criteria were fixed in the project proposal before any measurement:
+
+\begin{itemize}
+  \item \textbf{Benchmark~1:} at least \qty{95}{\percent} of knocks near the cell centres
+        are assigned to the right zone.
+  \item \textbf{Benchmark~2:} a median position error of at most \qty{2}{\centi\metre},
+        clearly below the \qty{3.2}{\centi\metre} floor of Benchmark~1, on knock positions
+        that were not in the training data.
+  \item \textbf{Latency:} at most \qty{100}{\milli\second} from the knock to the reaction on
+        the screen.
+  \item \textbf{Robustness:} close to zero false triggers in ten minutes, idle and with
+        activity on the same table.
+\end{itemize}
+
+None of these has been measured yet. \Cref{sec:dataset} gives the protocol with which they
+will be.
+
+\subsection{What this report contributes}
+
+\begin{enumerate}
+  \item A complete hardware design for a thirteen-channel vibration sensor array on a thin
+        plate, with the reasoning behind each part and each value
+        (\cref{sec:hardware,sec:circuits}).
+  \item An analysis of the piezo input circuit that includes the load of the sampling ADC.
+        The first design, biased through \qty{1}{\mega\ohm}, idled \qty{0.6}{\volt} below its
+        intended level because the ADC, converting \num{100000} times per second, draws an
+        average current like a resistor of about \qty{1.75}{\mega\ohm}. The section derives
+        the effect, compares it with the measurements and documents the redesign
+        (\cref{sec:frontend}).
+  \item Firmware in Rust that reads nine sensors every \qty{20}{\milli\second} over one bus,
+        detects knocks, and keeps running when a sensor is unplugged, resets itself or
+        blocks the bus (\cref{sec:firmware}).
+  \item A bring-up method of one firmware binary per test, each with a written pass
+        criterion and a saved log, and the findings it produced, including two cases in which
+        a test passed although the hardware was faulty, and how the tests were changed
+        (\cref{sec:bringup}).
+  \item The physical background that explains why the two sensor types see different
+        regimes of the same plate: a few standing modes below \qty{200}{\hertz} for the
+        accelerometers, travelling dispersive waves in the kilohertz range for the piezo
+        discs (\cref{sec:physics}).
+  \item \todo{Results of Benchmark~1 and Benchmark~2 and the comparison of the localization
+        methods (\cref{sec:results}).}
+\end{enumerate}
+
+\subsection{State of the work}
+
+As of \draftstate{} the electronics have been built and tested on a breadboard with the
+sensor modules loose on the table. The tests of the board, each module, the multiplexer,
+the bus, the readout rate, the sensors' noise and the piezo input circuit have run (t00 to
+t06 and t09 in \cref{sec:bringup}). The plate is being assembled. The Benchmark~1 firmware
+exists and its decision logic is unit-tested on a PC, but it has not run on the hardware;
+its laptop program is written and tested with simulated and replayed knocks only.
+Benchmark~2 has not been started.
+\Cref{sec:dataset,sec:b1,sec:b2,sec:results,sec:conclusion} therefore describe methods and
+plans and contain placeholders where results will go.
