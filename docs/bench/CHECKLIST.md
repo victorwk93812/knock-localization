@@ -99,11 +99,12 @@ Date started: ________  Tested by: ________  Computer (OS): ________
       with I0 on cyanoacrylate: ______ · chosen mounting: ______
 Steps: [assembly.md](assembly.md).
 
-- [ ] Paper template printed 1:1 and taped under the plate
-- [ ] 9 modules glued at the cell centers, same orientation
-- [ ] 4 piezos glued at (±5, ±3.33) cm, brass face down
-- [ ] Cables taped flat, one exit edge, strain relief at the plate edge and breadboard
-- [ ] 4 foam feet, about 2 cm in from each corner
+- [ ] Feet as tall as the measured gap needs (connector and wire bend + 5 mm): ____ mm
+- [ ] Cell lines, part positions and the 35 test points copied from the 1:1 template to the top face
+- [ ] 9 modules glued to the underside at the cell centers, same orientation, on the marks seen through the plate
+- [ ] 4 piezos glued to the underside at (±5, ±3.33) cm, brass face against the plate
+- [ ] Each bundle drops to the base in a slack arc and is taped there; nothing touches the plate; one exit edge; strain relief at the breadboard
+- [ ] 4 foam feet in the corners, clear of the corner modules, equally tall
 - [ ] t02 re-run on the assembled plate: all sensors still found
 - [ ] **T5 (t05), knocks, mounted:** hardest knock peak: ______ g on I__ (< 15.5)
 - [ ] **T6 (t06), mounted:** median noise RMS ______ mg · suggested threshold

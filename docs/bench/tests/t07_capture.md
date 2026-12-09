@@ -96,8 +96,8 @@ ratios and the choice in the checklist.
 
 ### You need
 
-The assembled plate on its feet, t02 and t06 passing on it, the paper template
-underneath showing the sensor positions. About 30 minutes.
+The assembled plate on its feet, t02 and t06 passing on it, the sensor
+positions and knock points marked on its top face. About 30 minutes.
 
 ### Wiring
 
@@ -122,9 +122,8 @@ The full array as in [t02](t02_mux_scan.md).
    `--sensor`, or two cables are wrong. It also notes if the file doesn't hold
    exactly 20 knocks. Stop the script and rename or note the file as "sensor K".
 2. **One center run.** Same commands without `--mode gain --sensor K`. Knock 20
-   times at the plate center. I8 sits there, so knock on the plate directly
-   beside it, as close to the center mark as you can, and always on the same
-   spot. Press the blue button. Being 1–2 cm off center tilts the symmetry
+   times at the plate center. I8 hangs under that point, so knock on the
+   center mark itself, and always on the same spot. Press the blue button. Being 1–2 cm off center tilts the symmetry
    numbers a little; if a pair fails narrowly, repeat with knocks on the
    opposite side of I8 and average the two.
 3. **Solve.** With the nine files in sensor order and the center file:

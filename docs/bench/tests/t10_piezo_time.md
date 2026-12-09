@@ -8,11 +8,12 @@ sets the minimum time between knocks.
 ## You need
 
 - t09 passing.
-- The four discs **glued to the plate** at their positions, brass face down, and
+- The four discs **glued to the underside of the plate** at their positions, brass face
+  against the plate, and
   the plate on its feet. Positions in cm from the plate center:
   P0 (−5, +3.33), P1 (+5, +3.33), P2 (+5, −3.33), P3 (−5, −3.33); P0 on A0, P1
   on A1, and so on.
-- The paper template under the plate.
+- The disc positions and the center marked on the top face.
 
 ## Wiring
 
@@ -46,8 +47,8 @@ ignores them.
    order, so you know which knock numbers belong to which disc.
 4. Hold the blue button half a second. Stop the script. This is file 1.
 5. Start script and test again; knock **at the plate center** 10 times; finish
-   the same way. This is file 2. (The center is where I8 sits: knock directly
-   beside it, always on the same spot.)
+   the same way. This is file 2. (I8 hangs under the center: knock on the center
+   mark, always on the same spot.)
 6. **Wave speed, file 3.** A center knock is equally far from all four discs, so
    it cannot give a speed. Record one more file with 10 knocks at a single marked
    off-center point, for example (−10, 0) cm, then:

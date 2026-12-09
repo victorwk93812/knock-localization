@@ -46,7 +46,7 @@ The plate is 30 cm (x) × 20 cm (y), divided into a 3 × 3 grid of **10 × 6.67 
 - **P0–P3:** Φ27 piezo discs at the four inner grid intersections.
 - **Electronics off the plate.** The plate itself weighs only about **140 g**. The Discovery board plus breadboard would add a comparable mass, cover most of the center cell and dominate the plate's vibration modes. They sit on the table next to the plate instead, and all sensor cables leave from one edge.
 - **Table reference sensor (new):** the Discovery board's onboard LSM6DSL now sits on the table, so it measures **table-borne** vibration. It is used to reject false triggers (someone bumping the table), see §4.2.
-- **Grid marking:** print a 1:1 paper template (cell lines + the test grid of §7.1) and tape it under the transparent plate. The same template provides the labeled knock points for the Benchmark 2 dataset.
+- **Grid marking:** print a 1:1 paper template (cell lines + the test grid of §7.1) and copy its cell lines, part positions and test points to the top face of the plate with a fine marker; the marks show through the transparent plate when the parts are glued to the underside. The same template provides the labeled knock points for the Benchmark 2 dataset.
 - **Sensor orientation:** all nine modules glued with the same orientation (silkscreen axes pointing the same way).
 
 ---
@@ -118,10 +118,11 @@ Dropped from v1: M2.5 screws, standoffs and laser-cut holes (not usable on a 2 m
 
 Rule: **sensors rigidly coupled to the plate; plate isolated from the table; as little extra mass on the plate as possible.**
 
+- **Side:** modules, piezos and wires are all on the **underside**. The top face is the knocking surface and stays empty, so every test point can be knocked where it is drawn and no part can be hit.
 - **BMI160 modules:** thin layer of cyanoacrylate under the flush-trimmed PCB. No foam tape (it damps exactly what we measure). Cyanoacrylate may leave a white haze on acrylic; this is cosmetic only.
 - **Piezos:** brass face glued directly to the plate with a thin layer of cyanoacrylate. Solder the leads first: brass rim (black or yellow), silver ceramic (red, quick and light so the silver does not lift).
-- **Cables:** route all spokes toward one long edge, tape them flat, bundle with CV-150 ties **off** the plate, and add strain relief at the plate edge and the breadboard. A cable slapping the plate is a fake knock.
-- **Feet:** four EVA pads about 2 cm in from each corner.
+- **Cables:** each bundle drops from its module to the base in a slack arc and is taped to the base; from there all bundles run on the base toward one long edge, tied with CV-150 ties on the base, with strain relief at the breadboard. No wire touches the plate and no arc is taut: a cable slapping the plate is a fake knock, and a taut one carries table vibration to the sensor.
+- **Feet:** four foam feet in the corners, clear of the corner modules, tall enough for the downward connectors and the wire bend plus 5 mm (about 30 mm).
 - **Handling:** 2 mm acrylic flexes and can crack; knock with fingertip or knuckle, and use pens only gently for the robustness set.
 
 ---
@@ -224,7 +225,7 @@ In the accelerometer band (≲ 200 Hz at 400 Hz ODR) the wavelength is comparabl
 ## 7. Evaluation protocol
 
 ### 7.1 Dataset
-- **Test grid:** 7 × 5 points, x ∈ {−12, −8, −4, 0, 4, 8, 12} cm, y ∈ {−8, −4, 0, 4, 8} cm (35 points, on the template). Where a point falls on a sensor module, knock 1 cm beside it and record the actual position.
+- **Test grid:** 7 × 5 points, x ∈ {−12, −8, −4, 0, 4, 8, 12} cm, y ∈ {−8, −4, 0, 4, 8} cm (35 points, marked on the plate). The parts are under the plate, so every point is knocked where it is drawn.
 - **15 knocks per point**, ≥ 2 people, medium fingertip/knuckle force → ≈ 525 knocks in collection mode.
 - **Robustness sets:** soft vs. hard knocks; light pen tap vs. knuckle; an object resting on the plate; a person not in the training set; someone typing on the same table.
 - All methods evaluated **offline on identical recordings**; the best ones then run live.
