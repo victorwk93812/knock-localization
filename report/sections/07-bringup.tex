@@ -487,8 +487,9 @@ The first three steps are recorded in the status notes, not in saved logs.
   \item \textbf{Sampling rate:} \qty{100006}{\sample\per\second} per channel,
         \qty{0.006}{\percent} from nominal. This confirms the ADC clock setting that could
         not be checked against the reference manual (\cref{sec:adc}).
-  \item \textbf{Idle level:} repeatable to 0.2 counts between the two runs, and within
-        6 counts of the model's 1907 (\cref{tab:idle}).
+  \item \textbf{Idle level:} repeatable to 0.2 counts between the two runs, and between 1
+        and 14 counts from the model's 1907; the mean of the four channels is 6 counts
+        below it (\cref{tab:idle}).
   \item \textbf{Noise:} about 2.5 counts RMS (\qty{2}{\milli\volt}) on three channels and
         1.0 to 1.4 on A2, against a limit of 8. The trigger threshold of 60 counts is
         about 24 times the noise.

@@ -8,8 +8,9 @@ measured.
 
 \textbf{State on \draftstate:} the firmware (\code{knock_live}) is written, builds, and
 its decision logic and line formats are unit-tested on a PC; it is on the branch
-\code{feat/b1-firmware}, not merged, and has not run on the hardware. The laptop program is
-specified but not written. There are no results.
+\code{feat/b1-firmware}, not merged, and has not run on the hardware. The laptop program
+is written, on the branch \code{feat/b1-host}, and has been exercised with simulated and
+replayed lines only. Neither has seen a real knock. There are no results.
 
 \subsection{Method}
 \label{sec:b1-method}
@@ -168,15 +169,20 @@ with this budget.}
 \subsection{Laptop program}
 \label{sec:b1-host}
 
-\begin{placeholder}{laptop program (specified, not written)}
-The following describes the specification of the program, not an implementation.
-\end{placeholder}
+The laptop side consists of two Python programs in \file{host/live/}. Both were developed
+without the board and \textbf{have not been run with it}: everything below has been tried
+with simulated and replayed lines only.
 
-The laptop program reads the lines of \cref{app:live-format} from the serial port and
-drives an animated figure through a state machine: an idle loop (breathing), an action
-when a \code{HIT} arrives, and back to idle. Each zone has its own action
-(\cref{tab:actions}); an uncertain knock plays none. The figure is drawn by code, so that
-the program needs no image files.
+\paragraph{The display (\code{knock_live.py}).} The program reads the lines of
+\cref{app:live-format} from the serial port and shows three things: an animated figure, a
+plan view of the plate in which the cell that was hit lights up, and one bar per sensor
+with the scaled peaks of the last knock. The figure follows a state machine: an idle loop
+(breathing, blinking), the action of the zone when a \code{HIT} arrives
+(\cref{tab:actions}), and back to idle. An uncertain knock gives a short
+\enquote{not sure} reaction and no action, and the plate view then frames the two sensors
+that were too close to call. A new knock during an action replaces it at once, so the
+display always follows the latest knock. The figure is drawn from shapes by code; the
+program needs no image files. Drawing uses pygame-ce.
 
 \begin{table}[htbp]
   \centering
@@ -195,20 +201,42 @@ the program needs no image files.
   \end{tabular}
 \end{table}
 
-Planned parts:
-\begin{itemize}
-  \item a parser for the line protocol that tolerates unknown comment lines, damaged lines
-        and a restart of the board;
-  \item the state machine and the drawing, with a plan view of the plate that marks the
-        zone and shows the nine scaled peaks as bars;
-  \item three sources of knocks: the serial port, a recorded file played back, and a
-        simulator, so that the program can be developed and demonstrated without the
-        hardware;
-  \item a log of every received line with the laptop's time stamp;
-  \item a guided evaluation session: the program asks for knocks zone by zone, records the
-        answers and prints the confusion matrix.
-\end{itemize}
-\todo{Write the laptop program and test it against recorded and simulated knocks.}
+The program takes its knocks from three sources: the serial port; a logged session played
+back with its original timing; and the keyboard, where the digits of the numeric keypad
+stand for the cells of the plate. The second and third make it possible to develop and
+rehearse the demonstration without the hardware. Every received line is written with the
+laptop's time to a log file under \file{data/live/} at the top of the repository (a
+directory that is not under version control). Damaged and unknown lines are counted and
+otherwise ignored; a restart of the board is recognised and shown; the serial port may be
+unplugged and plugged in again.
+
+For every \code{HIT} line the program measures the time from the line's arrival to the end
+of the first screen frame that shows it. This is the laptop's share of the
+\qty{100}{\milli\second} budget. It does not include the board or the USB link, and it has
+not been measured on a real display. \todo{Measure the laptop's share of the latency on the
+demonstration laptop and screen.}
+
+\paragraph{The evaluation (\code{evaluate.py}).} A guided session in the terminal asks for
+knocks zone by zone, by default ten per zone in shuffled order with a recorded seed, and
+takes the next \code{HIT} with its \code{FEAT} as the answer. A slip can be taken back and
+a zone skipped. A second \code{HIT} within \qty{0.4}{\second} of an answer is not taken as
+the next answer but reported and counted. At the end the program prints the accuracy over
+all scored knocks, with an uncertain result counting as not correct, and beside it the
+accuracy over the knocks for which the board named a zone; the share of uncertain results;
+the mean distance between the centre of the knocked cell and that of the reported cell;
+and the $9 \times 9$ confusion matrix with a column for uncertain results. It saves the
+log, the labels, the trials and the matrix. A saved log can be scored again later.
+
+\paragraph{Structure and tests.} The program is divided so that everything except the
+window and the serial port is free of side effects and can be tested directly: the line
+parser, the state machine and poses of the figure (time is an argument), the bookkeeping
+of what the screen shows, and the scoring. The serial path is tested with a simulated
+stream and the drawing without a screen. \verify{The test suite is reported as 186 tests,
+all passing; it was not re-run for this draft.}
+
+\todo{Run the display and the evaluation with the board: the port at
+\qty{921600}{\baud} without damaged lines, the full-screen display on the projector, and
+whether the nine actions can be told apart from the back of the room.}
 
 \subsection{Results}
 \label{sec:b1-results}

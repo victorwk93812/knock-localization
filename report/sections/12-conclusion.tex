@@ -1,0 +1,65 @@
+\section{Conclusion and future work}
+\label{sec:conclusion}
+
+\subsection{Conclusion so far}
+
+The conclusions that can be drawn on \draftstate{} concern the instrument, not yet the
+localization.
+
+The acquisition hardware and firmware do what the design asked of them: nine accelerometers
+are read without loss over one multiplexed bus, four piezo channels are sampled at exactly
+the intended rate, and the firmware keeps running when sensors drop out. The design
+calculations held where they were made (bus budget, filter corners, clamp currents) and
+failed where one was missing: the load of a sampling ADC on a high-impedance bias network.
+That fault was found because the test had a numerical criterion written before the
+measurement, and it was understood because one earlier test happened to measure the same
+node without the sampling load.
+
+The more general lesson of the bring-up is about tests. Both tests that passed on faulty
+hardware checked for the absence of errors, and a sensor that delivers nothing produces no
+errors. A test must check that the expected data arrived.
+
+Two analyses of this report qualify the expectations of the proposal before any knock is
+recorded. The perfect zone classifier scores a mean error of \qty{3.03}{\centi\metre} on
+the planned test grid, not the \qty{3.2}{\centi\metre} of uniformly distributed knocks
+(\cref{sec:floor}). And with the discs where they are, the arrival-time method is well
+conditioned only in the central part of the plate (\cref{sec:b2-tdoa}).
+
+\begin{placeholder}{conclusion}
+The conclusion on the localization itself: which criteria of \cref{tab:criteria} were met,
+by which method, and what the comparison of methods says about the physics of the plate.
+\end{placeholder}
+
+\todo{Conclusion on the localization results.}
+
+\subsection{Remaining work}
+
+In the order in which each item unblocks the next:
+\begin{enumerate}
+  \item Finish the plate; secure the supply contacts; repeat t02, t03, t05 and t06 on it.
+  \item First run of the Benchmark~1 firmware and laptop program; gain calibration (T7);
+        ring-down and wave speed (T10, T11); latency and false triggers (T12); recovery
+        test (t13).
+  \item A piezo trigger that rejects mains interference; piezo features in the live
+        program; the collection mode.
+  \item Record the data set.
+  \item Implement and evaluate methods 2a to 2d; write the results and the discussion.
+\end{enumerate}
+
+\subsection{Future work}
+
+Beyond the scope of the project as proposed:
+\begin{itemize}
+  \item \textbf{Layout.} Piezo discs near the corners for a better-conditioned arrival-time
+        estimate (\cref{sec:b2-tdoa}).
+  \item \textbf{Bus.} The bus is at \qty{72}{\percent} of its period on average
+        (\cref{sec:bus-budget}). A second bus for some of the sensors, or SPI, would allow
+        a higher output rate and with it a wider band for the accelerometers.
+  \item \textbf{Time stamps.} Reading the sensors' own sample-time counters would align the
+        windows of different sensors to better than a sample (\cref{sec:readout}).
+  \item \textbf{Hardware robustness.} Soldered connections instead of jumper wires; the
+        multiplexer's reset line wired to the microcontroller, so that a stuck sensor can
+        be isolated (\cref{sec:fault-handling}).
+  \item \textbf{On-board localization.} The best light-weight method of Benchmark~2 on the
+        microcontroller; output over Wi-Fi.
+\end{itemize}
