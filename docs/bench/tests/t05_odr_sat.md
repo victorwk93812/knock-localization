@@ -43,9 +43,10 @@ Same as [t02](t02_mux_scan.md).
    ```
 2. **Phase 1, 10 s: don't touch anything.** The firmware counts the samples each
    sensor delivers.
-3. **Phase 2 starts when LED2 turns on.** Knock right next to each module, as
-   hard as you ever would in use, a few times each. Leave at least half a second
-   between knocks; knocks closer than 300 ms count as one.
+3. **Phase 2 starts when LED2 turns on.** Knock on the top face right above each
+   module (they hang under the plate), as hard as you ever would in use, a few
+   times each. Leave at least half a second between knocks; knocks closer than
+   300 ms count as one.
    On the breadboard set-up, just tap one module so that at least one knock is
    registered.
 4. Press the **blue button** to finish.
