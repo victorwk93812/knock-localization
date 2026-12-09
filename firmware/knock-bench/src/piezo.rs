@@ -45,14 +45,54 @@
 //! charge sharing: each conversion moves the pin by at most 5 pF / 1 nF =
 //! 0.5 % of the difference to the previously converted channel, and the 10 kΩ
 //! refills the 1 nF with τ = 10 µs, one scan period. With all channels idling
-//! at mid-rail that is far below one count; during a knock it is a crosstalk
-//! term of well under 1 % of the difference between adjacent channels. A
-//! longer sampling time would not reduce it (the 10 kΩ cannot recharge 1 nF
-//! within any available sampling time) and would cost the 100 kS/s rate.
+//! at the same level that is far below one count; during a knock it is a
+//! crosstalk term of well under 1 % of the difference between adjacent
+//! channels. A longer sampling time would not reduce it (the 10 kΩ cannot
+//! recharge 1 nF within any available sampling time) and would cost the
+//! 100 kS/s rate.
 //!
 //! UNVERIFIED: the ADC figures above (5 pF, 1 kΩ, required sampling time per
 //! source resistance) are from memory of the STM32L475 datasheet, which is
 //! not in `references/`.
+//!
+//! # Average input current and the idle level
+//!
+//! Settling and charge sharing are not the whole story: every conversion
+//! takes a charge of about C_adc × V_pin from the pin, and the sample
+//! capacitor loses it again before the pin's next conversion (the idle level
+//! measured below says so; the mechanism inside the ADC is not established).
+//! Averaged over time the pin therefore draws V_pin × f × C_adc, i.e. while
+//! the scan runs the ADC input looks like a resistor to ground of
+//!
+//! ```text
+//! R_adc = 1 / (f × C_adc) = 1 / (100 kS/s × 5.7 pF) ≈ 1.75 MΩ
+//! ```
+//!
+//! and forms a divider with the bias resistor between the pin and VMID. The
+//! 5.7 pF is not a datasheet figure: it is fitted to the first measurement
+//! below (it is close to the UNVERIFIED 5 pF above).
+//!
+//! - First front end, 1 MΩ bias, VMID from 100 kΩ + 100 kΩ: 1.65 V × 1.75 /
+//!   2.75 = 1.05 V expected. Measured by `t09_piezo_dc` on 9 December 2026:
+//!   1048, 1050, 1010, 1032 mV (idle mean about 1300 counts instead of 2048).
+//!   The current of the four channels also pulled VMID itself down through
+//!   the 50 kΩ source resistance of that divider. `t00_board`, which converts
+//!   each pin only a few times ([`read_levels`]), read 1594..1601 mV on the
+//!   same wiring.
+//! - Present front end, 100 kΩ bias, VMID from 10 kΩ + 10 kΩ: 1.65 V × 1.75 /
+//!   1.85 = 1.56 V; counting the 10 kΩ series resistor and the 5 kΩ source
+//!   resistance of the divider as well, about 1.54 V (1907 counts). Measured:
+//!   1908.1, 1908.4, 1894.3, 1893.2 counts (1538, 1538, 1526, 1525 mV), RMS
+//!   2.3..2.6 counts.
+//!
+//! So the inputs idle near 1900 counts, not at mid-scale, whenever the scan
+//! is running; `t09_piezo_dc` checks against that level. Nothing in the
+//! acquisition depends on the absolute level: the trigger, the recorder and
+//! the onset search all work relative to a measured baseline. The headroom is
+//! slightly asymmetric (about 1900 counts down, 2195 up). The price of the
+//! smaller bias resistor is a higher high-pass corner with the disc's
+//! capacitance (1 / (2π × 100 kΩ × 10..30 nF) = 53..160 Hz, was 5..16 Hz) and
+//! 165 µA through the VMID divider (was 16.5 µA).
 //!
 //! # Buffers and overruns
 //!

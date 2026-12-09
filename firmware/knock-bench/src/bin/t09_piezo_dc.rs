@@ -1,13 +1,15 @@
 //! T9: piezo front end: idle level, noise, and what a hard knock does.
 //!
 //! Wiring: the four piezo channels on Arduino A0..A3 through the front end of
-//! proposal §3.3 (shared VMID ≈ 1.65 V, 1 MΩ bleed, 10 kΩ series, two 1N4148
-//! clamps, 1 nF to ground). Measure VMID with the multimeter separately.
+//! proposal §3.3 (shared VMID ≈ 1.65 V from 10 kΩ + 10 kΩ, 100 kΩ bias, 10 kΩ
+//! series, two 1N4148 clamps, 1 nF to ground). Measure VMID with the
+//! multimeter separately.
 //! Optional: `host/bench/capture.py` on the virtual COM port for the CSV.
 //!
 //! Phase 1 (5 s, do not touch the plate): mean and RMS noise per channel.
-//! Pass: every mean within 2048 ± 150 counts, every RMS below 8 counts, and
-//! the delivered sample rate within 1 % of 100 kS/s per channel.
+//! Pass: every mean within 1900 ± 150 counts (below mid-scale because the
+//! running ADC loads the bias resistor, see [`IDLE_TARGET`]), every RMS below
+//! 8 counts, and the delivered sample rate within 1 % of 100 kS/s per channel.
 //!
 //! Phase 2 (until the blue button is pressed): LED2 on = armed. Knock on or
 //! near each piezo, including the hardest knock you intend to use. For every
@@ -62,8 +64,22 @@ const KNOCK_PHASE_LIMIT: Option<Duration> = None;
 #[cfg(feature = "quick")]
 const KNOCK_PHASE_LIMIT: Option<Duration> = Some(Duration::from_secs(10));
 
-/// Expected idle level and its tolerance, in counts.
-const IDLE_TARGET: f32 = 2048.0;
+/// Expected idle level in counts while the scan is running.
+///
+/// Not mid-scale (2048): at 100 kS/s per channel the ADC input draws an
+/// average current like a resistor R_adc ≈ 1.75 MΩ to ground (see "Average
+/// input current and the idle level" in `knock_bench::piezo`), which forms a
+/// divider with the 100 kΩ bias resistor:
+///
+/// ```text
+/// V_idle = VMID × R_adc / (R_adc + R_bias) = 1.65 V × 1.75 / 1.85 = 1.56 V
+/// ```
+///
+/// less the sag of VMID under the four channels' current and the drop across
+/// the 10 kΩ series resistor: about 1.54 V = 1907 counts. Measured on
+/// 9 December 2026: 1908.1, 1908.4, 1894.3, 1893.2 counts on A0..A3.
+const IDLE_TARGET: f32 = 1900.0;
+/// Accepted distance of the idle mean from [`IDLE_TARGET`], in counts.
 const IDLE_TOLERANCE: f32 = 150.0;
 /// Idle RMS noise limit in counts (8 counts = 6.4 mV).
 const IDLE_RMS_LIMIT: f32 = 8.0;
@@ -133,7 +149,7 @@ async fn idle_phase(report: &mut Report, adc: &mut Piezo) -> Option<sig::Frame> 
         check!(
             report,
             (mean - IDLE_TARGET).abs() <= IDLE_TOLERANCE,
-            "A{}: idle mean {:.1} counts (expected {:.0} +- {:.0}; far off: check VMID, the 1 M bleed and this channel's wiring)",
+            "A{}: idle mean {:.1} counts (expected {:.0} +- {:.0}; far off: check VMID, the 100 k bias resistor and this channel's wiring)",
             ch,
             mean,
             IDLE_TARGET,
