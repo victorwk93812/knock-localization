@@ -76,12 +76,12 @@ oscillator directly as their clock, for the reason given in \cref{sec:i2c-clock}
 is clocked from the system clock.
 
 \paragraph{Pins.} The pin map is in \cref{app:pins}. \verify{The assignment of the
-Arduino-style header pins to microcontroller pins (D14/D15 to PB9/PB8, A0--A3 to
-PC5/PC4/PC3/PC2, D2 to PD14) was cross-checked against the board description files of
-another open-source project, not against the board's user manual (UM2153), which is not in
-the reference folder.} The assignments that the firmware depends on have since been
-confirmed in practice: the sensors answer on D14/D15 and the piezo channels respond on
-A0--A3.
+Arduino-style header pins to microcontroller pins has not been checked against the board's
+user manual (UM2153), which is not in the reference folder; for D2 (PD14) the source
+comment names another open-source project's board files, from memory, as the origin.} The
+assignments that the firmware depends on have since been confirmed in practice: the
+sensors answer on D14/D15 and the piezo channels respond on A0--A3. D2 is only a timing
+output for a logic analyser and has not been used.
 
 \subsection{Sensor drivers and bring-up}
 \label{sec:drivers}
@@ -103,8 +103,10 @@ configuration in eight steps:
   \item flush the buffer, so that it starts with a whole frame;
   \item read \reg{ERR\_REG} and fail if the chip reports an error.
 \end{enumerate}
-The wait after the soft reset (\qty{10}{\milli\second}) is a conservative choice; the
-datasheet gives no figure for it.
+The wait after the soft reset (\qty{10}{\milli\second}) is a conservative choice.
+\verify{The datasheet gives no explicit time for the soft reset; the
+\qty{10}{\milli\second} are a margin over the \qty{1}{\milli\second} that the
+manufacturer's reference driver is remembered to wait.}
 
 At the full scale of \qty{\pm16}{\gee} the sensitivity is 2048 counts per \unit{\gee}
 \cite[table~2]{bmi160}, so one count is \qty{0.488}{\milli\gee}.
@@ -122,6 +124,26 @@ conclusion (\enquote{chip is back at its reset values}, \enquote{accelerometer i
 normal mode}, \enquote{FIFO\_LENGTH reads 0 although the FIFO is enabled}, and so on).
 The line makes a fault report from the bench self-contained; an example from a real event
 is in \cref{sec:t05}.
+
+\paragraph{Values the driver marks as unverified.} Besides the reset time, the source
+marks three points of the BMI160 driver that the datasheet leaves open.
+\begin{itemize}
+  \item \verify{The wait of \qty{25}{\milli\second} before the buffer is checked is ten
+        output periods, a margin; the datasheet gives no time to the first buffered
+        frame.} In every saved run all nine sensors passed this check.
+  \item \verify{Reading more bytes than the buffer holds returns invalid frames marked by
+        the value \texttt{0x80} \cite{bmi160}; the datasheet does not say where in the
+        frame it appears. The parser assumes the $x$ value reads $-32768$, as the
+        manufacturer's reference driver is remembered to do; this has not been observed
+        on hardware.} The readout never relies on it, because it reads only as many bytes
+        as the fill level announces.
+  \item For the register \reg{FIFO\_DOWNS} the datasheet contradicts itself: the line
+        \enquote{RESET} of the register's description gives \texttt{0x00}, its bit table
+        and the register map give \texttt{0x88} \cite{bmi160}. The driver neither writes
+        nor checks this register. The diagnostic line of a chip that had just reset showed
+        \texttt{0x88} (\cref{sec:t05}), which settles the question in favour of the
+        register map.
+\end{itemize}
 
 \paragraph{Other drivers.} The TCA9548A driver writes and reads back the channel mask.
 The LSM6DSL driver configures the onboard accelerometer for \qty{416}{\hertz} and

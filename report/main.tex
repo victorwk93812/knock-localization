@@ -159,9 +159,20 @@
 % ---------------------------------------------------------------------------
 % Text macros
 % ---------------------------------------------------------------------------
-\DeclareRobustCommand{\logfile}[1]{\texttt{\detokenize{#1}}}
-\DeclareRobustCommand{\code}[1]{\texttt{\detokenize{#1}}}
-\DeclareRobustCommand{\file}[1]{\texttt{\detokenize{#1}}}
+% Literal text in typewriter: file names, code, log lines. The argument is
+% taken as characters (underscores, angle brackets and hashes need no
+% escaping); \detokenize doubles each hash, which is undone here.
+\ExplSyntaxOn
+\tl_new:N \l__report_lit_tl
+\NewDocumentCommand{\code}{m}
+  {
+    \tl_set:Nx \l__report_lit_tl { \tl_to_str:n {#1} }
+    \regex_replace_all:nnN { \#\# } { \cO\# } \l__report_lit_tl
+    \texttt { \l__report_lit_tl }
+  }
+\ExplSyntaxOff
+\NewDocumentCommand{\logfile}{m}{\code{#1}}
+\NewDocumentCommand{\file}{m}{\code{#1}}
 \DeclareRobustCommand{\reg}[1]{\textsc{\MakeLowercase{#1}}}
 \newcommand{\vmid}{V_\mathrm{MID}}
 \newcommand{\Rb}{R_\mathrm{b}}
@@ -220,7 +231,7 @@ of the knocked cell on the microcontroller (Benchmark~1), and estimation of the 
 position in centimetres on a laptop (Benchmark~2). This draft documents the design, the
 theory behind each circuit and method, and the bring-up tests run on the breadboard, with
 their results: an error-free bus over $10^6$ transfers, the readout of nine sensors within
-the \qty{20}{\milli\second} period, a spread of the sensors' output rates from \qty{-2.8}{\percent}
+the \qty{20}{\milli\second} period, a spread of the sensors' output rates from \qty{-2.9}{\percent}
 to \qty{+1.3}{\percent}, a noise floor of \qty{4.5}{\milli\gee} RMS, and a redesign of the
 piezo bias network after the sampling ADC was found to load the input like a
 \qty{1.75}{\mega\ohm} resistor. The localization results are not available yet; their
