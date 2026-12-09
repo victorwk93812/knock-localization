@@ -25,6 +25,8 @@
 \usepackage{csquotes}
 \usepackage[a4paper,margin=2.5cm]{geometry}
 \usepackage{microtype}
+% Keep "--" as two hyphens in typewriter text (command-line options, logs).
+\DisableLigatures[-]{encoding = T1, family = tt*}
 \usepackage{amsmath,amssymb}
 \usepackage{siunitx}
 \usepackage{booktabs,array,longtable}
@@ -46,7 +48,7 @@
 % ---------------------------------------------------------------------------
 % Layout details
 % ---------------------------------------------------------------------------
-\captionsetup{font=small,labelfont=bf}
+\captionsetup{font=small,labelfont=bf,justification=raggedright,singlelinecheck=true}
 \setlist{itemsep=0.2ex,topsep=0.6ex}
 \setlength{\emergencystretch}{2em}
 \renewcommand{\arraystretch}{1.15}
@@ -87,11 +89,11 @@
 \newcounter{verifyctr}
 \makeatletter
 \DeclareRobustCommand{\todo}[1]{%
-  \refstepcounter{todoctr}%
+  \leavevmode\refstepcounter{todoctr}%
   \addcontentsline{opn}{openitem}{\protect\numberline{T\arabic{todoctr}}#1}%
   {\color{todocolor}\textbf{[TODO~T\arabic{todoctr}:} #1\textbf{]}}}
 \DeclareRobustCommand{\verify}[1]{%
-  \refstepcounter{verifyctr}%
+  \leavevmode\refstepcounter{verifyctr}%
   \addcontentsline{opn}{openitem}{\protect\numberline{V\arabic{verifyctr}}#1}%
   {\color{verifycolor}\textbf{[VERIFY~V\arabic{verifyctr}:} #1\textbf{]}}}
 \newcommand{\l@openitem}{\@dottedtocline{1}{0em}{2.8em}}
@@ -242,6 +244,8 @@ sections give the methods, the evaluation protocol and the planned comparisons.
 \input{sections/12-conclusion}
 
 \clearpage
+% Documents named in the text for values that still have to be checked.
+\nocite{tca9548a,stm32l475ds,rm0351,um2153}
 \printbibliography[heading=bibintoc]
 
 \clearpage

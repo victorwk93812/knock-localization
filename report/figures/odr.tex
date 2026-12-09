@@ -6,7 +6,7 @@
 \begin{tikzpicture}
   \begin{axis}[
       report, height=6.6cm,
-      xmin=-0.6, xmax=8.6, ymin=-5, ymax=5,
+      xmin=-0.6, xmax=8.6, ymin=-5, ymax=6.6,
       xtick={0,...,8},
       xticklabels={I0,I1,I2,I3,I4,I5,I6,I7,I8},
       extra x ticks={0,...,8},
@@ -22,7 +22,7 @@
     \draw[cB, thick, dashed] (axis cs:-0.6,4) -- (axis cs:8.6,4);
     \draw[cB, thick, dashed] (axis cs:-0.6,-4) -- (axis cs:8.6,-4);
     \node[font=\scriptsize, anchor=south west, cB] at (axis cs:-0.55,-4) {test limit $\pm4$\,\%};
-    \node[font=\scriptsize, anchor=south west, cC!70!black] at (axis cs:-0.55,-1) {datasheet, typical $\pm1$\,\%};
+    \node[font=\scriptsize, anchor=north west, cC!70!black] at (axis cs:-0.55,1) {datasheet, typical $\pm1$\,\%};
     \addplot[only marks, mark=square*, mark size=2.6pt, cA]
       table[col sep=comma, x=sensor, y=t04_dev_pct]{figures/plotdata/odr.csv};
     \addlegendentry{t04, \qty{600}{\second}}

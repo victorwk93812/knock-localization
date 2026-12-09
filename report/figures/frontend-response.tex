@@ -6,7 +6,7 @@
       xmin=1, xmax=1e5, ymin=-40, ymax=3,
       xlabel={Frequency (Hz)}, ylabel={$|V_\mathrm{ADC}/V_\mathrm{p}|$ (dB)},
       ytick={-40,-30,-20,-10,0},
-      legend pos=south east,
+      legend style={at={(0.56,0.04)}, anchor=south},
     ]
     \fill[black!8] (axis cs:2000,-40) rectangle (axis cs:8000,3);
     \addplot[cA, very thick] table[col sep=comma, x=f_hz, y=new_10n_db]{figures/plotdata/frontend.csv};
@@ -20,6 +20,6 @@
     \draw[black!55, thin] (axis cs:1,-3) -- (axis cs:1e5,-3);
     \node[font=\scriptsize, anchor=south west, black!65] at (axis cs:1.15,-3) {$-3$ dB};
     \draw[black!55, densely dotted] (axis cs:50000,-40) -- (axis cs:50000,3);
-    \node[font=\scriptsize, anchor=north east, black!65, rotate=90] at (axis cs:50000,3) {half the sample rate};
+    \node[font=\scriptsize, anchor=south west, black!65, rotate=90] at (axis cs:47000,-39) {half the sampling rate};
   \end{semilogxaxis}
 \end{tikzpicture}

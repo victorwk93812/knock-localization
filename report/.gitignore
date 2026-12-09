@@ -1,0 +1,19 @@
+# LaTeX by-products. main.pdf is committed; nothing else that the build writes.
+*.aux
+*.bbl
+*.bcf
+*.blg
+*.fdb_latexmk
+*.fls
+*.lof
+*.log
+*.lot
+*.opn
+*.out
+*.run.xml
+*.synctex.gz
+*.toc
+# Page pictures made while checking the layout
+pages/
+# Python
+__pycache__/

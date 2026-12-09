@@ -244,14 +244,15 @@ def hdop(x: float, y: float, discs: list[tuple[float, float]] | None = None) -> 
 def tdoa() -> None:
     with (OUT / "tdoa_dop.csv").open("w", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
-        w.writerow(["x_cm", "y_cm", "dop"])
+        w.writerow(["x_cm", "y_cm", "dop", "log10_dop"])
         for iy in range(41):
             y = -10 + 0.5 * iy
             for ix in range(61):
                 x = -15 + 0.5 * ix
                 # The discs (y = +-3.33 cm) are not on this 0.5 cm grid, so
                 # no node is singular. Values are capped at 40 for the plot.
-                w.writerow([f"{x:.1f}", f"{y:.1f}", f"{min(hdop(x, y), 40.0):.3f}"])
+                d = min(hdop(x, y), 40.0)
+                w.writerow([f"{x:.1f}", f"{y:.1f}", f"{d:.3f}", f"{math.log10(d):.4f}"])
             fh.write("\n")
     print("arrival-time method: dilution of precision (position RMS / (v sigma_t))")
     for pt in [(0, 0), (4, 0), (0, 4), (8, 0), (8, 4), (12, 0), (0, 8), (12, 8)]:

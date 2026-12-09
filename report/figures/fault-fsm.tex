@@ -2,28 +2,28 @@
 \begin{tikzpicture}[
     font=\small,
     state/.style={draw=cA!70!black, fill=cA!10, rounded corners=3pt, thick,
-                  minimum height=1.2cm, text width=3.1cm, align=center},
+                  minimum height=1.25cm, text width=3.5cm, align=center},
     bad/.style={state, draw=cB!80!black, fill=cB!10},
     act/.style={state, draw=cC!70!black, fill=cC!10},
     lbl/.style={font=\footnotesize, align=center},
     arr/.style={-{Stealth[length=2.4mm]}, thick},
   ]
   \node[state] (ok) at (0,0) {\textbf{In the readout}\\ read every \qty{20}{\milli\second}};
-  \node[bad] (out) at (9.2,0) {\textbf{Out of the readout}\\ probed every \qty{500}{\milli\second}};
-  \node[act] (rec) at (4.6,2.5) {\textbf{Bus recovery}\\ 9 clock pulses, stop};
-  \node[act] (init) at (4.6,-3.0) {\textbf{Re-initialise}\\ reset, configure, check ($\approx$\qty{42}{\milli\second})};
-  \node[state] (settle) at (0,-3.0) {\textbf{Settling}\\ frames ignored for \qty{100}{\milli\second}};
+  \node[bad] (out) at (11.2,0) {\textbf{Out of the readout}\\ probed every \qty{0.5}{\second}\\ (\qty{2}{\second} after a hung probe)};
+  \node[act] (rec) at (5.6,2.7) {\textbf{Bus recovery}\\ 9 clock pulses, stop};
+  \node[act] (init) at (5.6,-3.2) {\textbf{Re-initialise}\\ reset, configure, check\\ (about \qty{42}{\milli\second})};
+  \node[state] (settle) at (0,-3.2) {\textbf{Settling}\\ frames ignored for \qty{100}{\milli\second}};
 
   \draw[arr] (ok.north) |- node[lbl, pos=0.75, above] {a transfer runs into\\ its time limit} (rec.west);
-  \draw[arr] (rec.east) -| node[lbl, pos=0.25, above] {round abandoned;\\ next probe after \qty{0.5}{\second}, then \qty{2}{\second}} (out.north);
+  \draw[arr] (rec.east) -| node[lbl, pos=0.25, above] {round abandoned} (out.north);
   \draw[arr] (ok) -- node[lbl, above] {3 failed rounds in a row} (out);
   \draw[arr] (out.south) |- node[lbl, pos=0.75, below] {answers again} (init.east);
-  \draw[arr] (ok.south east) -- node[lbl, right, xshift=1mm] {no frames\\ for \qty{1}{\second}} (init.north west);
-  \draw[arr] (init) -- node[lbl, below] {succeeded} (settle);
+  \draw[arr] (ok.south east) -- node[lbl, right, xshift=1.5mm, yshift=2mm] {no frames\\ for \qty{1}{\second}} (init.north west);
+  \draw[arr] (init) -- node[lbl, above] {succeeded} (settle);
   \draw[arr] (settle) -- (ok);
-  \draw[arr, cB!80!black] (init.north east) -- node[lbl, right, xshift=1mm, text=cB!80!black] {failed: retry\\ after \qty{5}{\second}} (out.south west);
+  \draw[arr, cB!80!black] (init.north east) -- node[lbl, left, xshift=-1.5mm, yshift=2mm, text=cB!80!black] {failed: retry\\ after \qty{5}{\second}} (out.south west);
 
-  \node[draw=black!50, dashed, rounded corners=3pt, text width=14.2cm, align=center, font=\footnotesize]
-     at (4.6,-5.0) {Independent watchdog, \qty{2}{\second}: fed once per round, before a re-initialisation and after a bus
+  \node[draw=black!50, dashed, rounded corners=3pt, text width=14.4cm, align=center, font=\footnotesize]
+     at (5.6,-5.1) {Independent watchdog, \qty{2}{\second}: fed once per round, before a re-initialisation and after a bus
      recovery. If the program stops, the board resets and reports it.};
 \end{tikzpicture}

@@ -5,7 +5,7 @@
 \begin{tikzpicture}
   \begin{semilogxaxis}[
       report, height=6.0cm,
-      xmin=10, xmax=3000, ymin=0.6, ymax=1.75,
+      xmin=10, xmax=3000, ymin=0.6, ymax=1.85,
       xlabel={Bias resistor $R_\mathrm{b}$ (\unit{\kilo\ohm})},
       ylabel={Idle level at the pin (V)},
       domain=10:3000, samples=120,
@@ -22,7 +22,7 @@
     \addlegendentry{model, \qty{5.9}{\pico\farad}}
     \addplot[only marks, mark=*, mark size=2.6pt, cB] coordinates {(100,1.532) (1000,1.035)};
     \addlegendentry{measured (mean of A0--A3)}
-    \node[font=\scriptsize, anchor=south west] at (axis cs:105,1.545) {present network};
+    \node[font=\scriptsize, anchor=north east] at (axis cs:95,1.515) {present network};
     \node[font=\scriptsize, anchor=south west] at (axis cs:1050,1.045) {first network};
   \end{semilogxaxis}
 \end{tikzpicture}

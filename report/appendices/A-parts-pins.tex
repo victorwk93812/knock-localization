@@ -1,0 +1,106 @@
+\section{Parts list and pin map}
+\label{app:parts}
+
+\subsection{Parts}
+
+\Cref{tab:bom} lists the parts as bought, from the proposal's bill of materials and the
+bench notes. Prices are not listed.
+
+\begin{longtable}{@{}L{5.6cm}L{2.2cm}L{6.4cm}@{}}
+  \caption{Parts list.}\label{tab:bom}\\
+  \toprule
+  Item & Quantity & Purpose and notes \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Item & Quantity & Purpose and notes \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  B-L475E-IOT01A Discovery board & 1 & Microcontroller (STM32L475), debug probe with serial port, onboard LSM6DSL as table reference \\
+  Acrylic sheet, \qtyproduct{30 x 20}{\centi\metre}, \qty{2}{\milli\metre} & 1 & Sensing surface; not drilled, everything is glued \\
+  GY-BMI160 module & 10 (9 + 1 spare) & Accelerometers I0 to I8. The spare is in use (\cref{sec:module-state}) \\
+  TCA9548A multiplexer module & 1 (+ 1 spare) & Eight bus channels for I0 to I7 \\
+  Jumper wire, female--female, \qty{30}{\centi\metre} & about 40 & Sensor cables, four per module \\
+  Jumper wire, male--male and male--female, \qtyrange{10}{20}{\centi\metre} & about 20 & Breadboard connections \\
+  Half-size breadboard & 1 & Multiplexer and piezo input circuit \\
+  Piezo disc, \qty{27}{\milli\metre}, bare brass & 6 (4 + 2 spare) & Arrival times and amplitudes \\
+  Stranded wire, 26~AWG & about \qty{6}{\metre} & Piezo leads, twisted pairs \\
+  Metal-film resistors \qty{10}{\kilo\ohm} & 6 & Four series resistors, two for the divider \\
+  Metal-film resistors \qty{100}{\kilo\ohm} & 4 & Bias resistors \\
+  Metal-film resistors \qty{1}{\mega\ohm} & 6 & First bias network; no longer used (\cref{app:history}) \\
+  Electrolytic capacitor \qty{10}{\micro\farad}, 16 to \qty{25}{\volt} & 2 (1 used) & Decoupling of the mid-rail reference \\
+  Ceramic capacitor \qty{100}{\nano\farad} & 4 (1 used) & Decoupling of the mid-rail reference \\
+  Ceramic capacitor \qty{1}{\nano\farad} & 6 (4 used) & Input filters \\
+  1N4148 diode & 10 (8 used) & Input clamps \\
+  Pin headers, 2.54~mm & 2 strips & Module headers, adapters \\
+  Cable ties & 100 & Bundling the cables off the plate \\
+  Cyanoacrylate glue; thin double-sided tape; adhesive tape & --- & Mounting; fixing cables \\
+  Foam, \qty{2}{\milli\metre} sheet & --- & Feet: four stacks of 5 to 6 squares of \qtyproduct{2 x 2}{\centi\metre} \\
+  Corrugated board, \qtyproduct{30 x 50}{\centi\metre} & 1 & Base under plate, breadboard and Discovery board \\
+  Micro-USB cable & 1 & Power, flashing, log, serial port \\
+  Multimeter; soldering tools & --- & Checks and assembly \\
+\end{longtable}
+
+\subsection{Pin map}
+\label{app:pins}
+
+\Cref{tab:pins} gives the pins of the Discovery board that the project uses. The source is
+the firmware's board-support module (\file{firmware/knock-bench/src/board.rs}).
+\verify{The mapping of the header labels to microcontroller pins has not been checked
+against the board's user manual (UM2153). The entries for D14, D15 and A0 to A3 are
+confirmed by the running system; D2 is not.}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Pins and peripherals in use.}
+  \label{tab:pins}
+  \begin{tabular}{@{}L{3.1cm}L{2.2cm}L{3.5cm}L{5.2cm}@{}}
+    \toprule
+    Function & Header pin & Microcontroller & Notes \\
+    \midrule
+    Sensor bus, clock & D15 & PB8, I2C1 SCL & \qty{400}{\kilo\hertz}; clocked from the \qty{16}{\mega\hertz} oscillator \\
+    Sensor bus, data & D14 & PB9, I2C1 SDA & \\
+    Piezo P0 & A0 & PC5, ADC1 input 14 & \\
+    Piezo P1 & A1 & PC4, ADC1 input 13 & \\
+    Piezo P2 & A2 & PC3, ADC1 input 4 & \\
+    Piezo P3 & A3 & PC2, ADC1 input 3 & \\
+    Timing output & D2 & PD14 & High during a readout round; for a logic analyser; not verified \\
+    Supply and ground & 3V3, GND & --- & To the breadboard rails \\
+    \midrule
+    Onboard accelerometer & (internal) & PB10, PB11, I2C2 & LSM6DSL at address \texttt{0x6A} \\
+    Serial port & (debug probe) & PB6 (TX), PB7 (RX), USART1 & \qty{921600}{\baud}, 8 data bits, no parity, 1 stop bit \\
+    LED & LED2 & PB14 & Status, knock indicator \\
+    Button & blue button & PC13 & Ends a test, steps to the next module \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+DMA channels: ADC1 on DMA1 channel~1; I2C2 on DMA1 channels 4 and 5; USART1 on DMA2
+channels 6 and 7. Timer TIM15 is the time base of the Embassy time driver. The sensor bus
+uses no DMA (blocking transfers, \cref{sec:fw-i2c}).
+
+\subsection{Bus addresses and channels}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Devices on the two I\textsuperscript{2}C buses.}
+  \begin{tabular}{@{}L{4.2cm}L{2.2cm}L{7.6cm}@{}}
+    \toprule
+    Device & Address & Where \\
+    \midrule
+    TCA9548A & \texttt{0x70} & Sensor bus, trunk (address pins low) \\
+    BMI160, I0 to I7 & \texttt{0x68} & Sensor bus, multiplexer channel $k$ for I$k$ (address strap low) \\
+    BMI160, I8 & \texttt{0x69} & Sensor bus, trunk (address strap high) \\
+    LSM6DSL & \texttt{0x6A} & Onboard bus (I2C2) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Module wiring}
+
+Each module has four wires: supply, ground, clock, data. The two straps are on the module:
+chip select to the module's \qty{3.3}{\volt}, address select to ground (to
+\qty{3.3}{\volt} on module~8). The exception is the spare, module~9 at position I4, whose
+straps are still made on the breadboard (\cref{sec:module-state}).
