@@ -24,7 +24,6 @@ import argparse
 import json
 import math
 import re
-import subprocess
 import sys
 from pathlib import Path
 
@@ -52,10 +51,11 @@ OLD_T04 = "2026-12-03_t04_full.log"
 OLD_T05 = "2026-12-04_t05_breadboard.log"
 LAST_T05 = "2026-12-09_164726_t05_verbose.log"
 
+# The one place where the piezo positions are defined (see that file).
+PLATE_FIGURE = REPO / "figures" / "plate-layout.tex"
+
 FIRMWARE_DOC = REPO / "docs" / "app" / "benchmark1.md"
-# The host program is on its own branch until it is merged.
 HOST_DOC = REPO / "host" / "live" / "README.md"
-HOST_DOC_REF = "origin/feat/b1-host:host/live/README.md"
 
 _PREFIX = re.compile(r"^\d+\.\d+ \[\w+ *\] ")
 _SUFFIX = re.compile(r" \([a-z0-9_]+ [^()]*:\d+\)$")
@@ -238,17 +238,6 @@ def parse_t09(name: str, needs_result: bool) -> dict:
 # --------------------------------------------------------------------------
 
 
-def host_doc_text() -> str:
-    """The host program's README: from the checkout once it is merged, from
-    its branch before that."""
-    if HOST_DOC.exists():
-        return HOST_DOC.read_text(encoding="utf-8")
-    shown = subprocess.run(["git", "show", HOST_DOC_REF], cwd=REPO, capture_output=True, text=True)
-    if shown.returncode != 0:
-        raise SourceError(f"host program: neither {HOST_DOC.relative_to(REPO)} nor {HOST_DOC_REF} can be read")
-    return shown.stdout
-
-
 def parse_benchmark1() -> dict:
     fw = re.sub(r"^> ?", "", FIRMWARE_DOC.read_text(encoding="utf-8"), flags=re.M)  # block quotes
     fw = re.sub(r"\s+", " ", fw)
@@ -259,7 +248,7 @@ def parse_benchmark1() -> dict:
     wait = find(r"\| Waiting for the next readout round to start \| 0 … (\d+) ms \|", fw, "firmware: wait for the round")
     line = find(r"\| The `HIT` line: (\d) bytes at (\d+) baud \| (\d\.\d+) ms \|", fw, "firmware: HIT line")
     total = find(r"\*\*about (\d+) ms at best, (\d+) ms typical, (\d+) ms at worst\*\*", fw, "firmware: latency total")
-    host = re.sub(r"\s+", " ", host_doc_text())
+    host = re.sub(r"\s+", " ", HOST_DOC.read_text(encoding="utf-8"))
     find(r"## Not yet tried on real hardware Everything above was developed with simulated and replayed lines only", host, "host: status")
     host_lat = find(r"without a screen, through the reader thread with a fake port, the median was (\d)–(\d) ms and the largest value (\d+) ms", host, "host: latency")
     return {
@@ -283,7 +272,7 @@ def parse_benchmark1() -> dict:
             },
         },
         "host": {
-            "source": "host/live/README.md (on branch feat/b1-host until it is merged)",
+            "source": "host/live/README.md",
             "run_on_hardware": False,
             "latency_median_ms": [int(host_lat.group(1)), int(host_lat.group(2))],
             "latency_max_ms": int(host_lat.group(3)),
@@ -399,6 +388,7 @@ def parse_design() -> dict:
     lat = find(r"\*\*Latency:\*\* ≤ (\d+) ms knock", text, "proposal: latency criterion")
     target = find(r"Target: median error ≤ (\d) cm", text, "proposal: Benchmark 2 target")
     grid = find(r"\*\*Test grid:\*\* (\d) × (\d) points", text, "proposal: test grid")
+    grid_xy = find(r"x ∈ \{([^}]*)\} cm, y ∈ \{([^}]*)\} cm \((\d+) points", text, "proposal: test points")
     knocks = find(r"\*\*(\d+) knocks per point\*\*.*?≈ (\d+) knocks", text, "proposal: dataset size")
     spacing = find(r"neighboring sensors are only (\d\.\d)–(\d+) cm apart", text, "proposal: sensor spacing")
     refractory = find(r"\*\*Refractory period:\*\* ~(\d+) ms", text, "proposal: refractory period")
@@ -436,12 +426,37 @@ def parse_design() -> dict:
         "latency_criterion_ms": int(lat.group(1)),
         "b2_target_cm": int(target.group(1)),
         "test_grid": [int(grid.group(1)), int(grid.group(2))],
+        "test_grid_x_cm": floats(grid_xy.group(1).replace("−", "-")),
+        "test_grid_y_cm": floats(grid_xy.group(2).replace("−", "-")),
+        "test_points": int(grid_xy.group(3)),
         "knocks_per_point": int(knocks.group(1)),
         "dataset_knocks": int(knocks.group(2)),
         "sensor_spacing_cm": [float(spacing.group(1)), int(spacing.group(2))],
         "refractory_ms": int(refractory.group(1)),
         "supply_v": 3.3,
         "adc_bits": 12,
+    }
+
+
+def parse_layout(design: dict) -> dict:
+    """Where the piezo discs and the feet are: figures/plate-layout.tex.
+
+    The positions were decided on 10 December 2026, after the proposal was
+    written, and the figure source is the one place that defines them. The
+    proposal's own sentence is kept beside them so the slides can say when
+    the two differ.
+    """
+    text = PLATE_FIGURE.read_text(encoding="utf-8")
+
+    def macro(name: str) -> str:
+        return find(r"\\newcommand\\" + name + r"\{([\d.]+)\}", text, f"plate-layout.tex: \\{name}").group(1)
+
+    return {
+        "source": "figures/plate-layout.tex",
+        "piezo_xy_cm": [macro("pzx"), macro("pzy")],
+        "piezo_xy_cm_proposal": design["piezo_xy_cm"],
+        "foot_cm": macro("footsize"),
+        "foot_inset_cm": macro("footinset"),
     }
 
 
@@ -552,8 +567,42 @@ def mean_distance_to_centre(a: float, b: float, n: int = 400) -> float:
     return total / (n * n)
 
 
-def calc(design: dict, logs: dict, status: dict, b1: dict) -> dict:
+def dilution(x: float, y: float, discs: list[tuple[float, float]]) -> float:
+    """Geometric factor of the arrival-time method at (x, y).
+
+    Position error = this factor × wave speed × timing error, for independent
+    timing errors on the discs (the report's section on Benchmark 2):
+    sqrt of the xx and yy entries of (GᵀG)⁻¹, where row j of G is
+    (u_jx, u_jy, 1) and u_j is the unit vector from disc j to the knock.
+    """
+    rows = []
+    for px, py in discs:
+        d = math.hypot(x - px, y - py)
+        rows.append(((x - px) / d, (y - py) / d, 1.0))
+    a, b, c = (sum(r[0] * r[k] for r in rows) for k in range(3))
+    _, d, e = (sum(r[1] * r[k] for r in rows) for k in range(3))
+    f = sum(r[2] * r[2] for r in rows)
+    # symmetric 3 × 3 matrix [[a, b, c], [b, d, e], [c, e, f]]: two diagonal
+    # entries of its inverse, by cofactors
+    det = a * (d * f - e * e) - b * (b * f - e * c) + c * (b * e - d * c)
+    return math.sqrt(((d * f - e * e) + (a * f - c * c)) / det)
+
+
+def dilution_median(xy: tuple[float, float], grid_x: list[float], grid_y: list[float]) -> float:
+    """Median of the factor over the test grid, for discs at (±x, ±y)."""
+    px, py = xy
+    discs = [(-px, py), (px, py), (px, -py), (-px, -py)]
+    values = sorted(dilution(x, y, discs) for x in grid_x for y in grid_y)
+    mid = len(values) // 2
+    return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+
+
+def calc(design: dict, logs: dict, status: dict, b1: dict, layout: dict) -> dict:
     t04, t09 = logs["t04"], status["t09"]
+    # Arrival-time geometry: the first disc positions (the inner grid
+    # crossings) against the present ones, over the 35 test points.
+    first_xy = (design["cell_cm"][0] / 2, design["plate_cm"][1] / 6)
+    now_xy = tuple(float(v) for v in layout["piezo_xy_cm"])
     # Sensor bus: payload against what a 400 kHz bus can carry (9 clock
     # periods per byte: 8 data bits and the acknowledge bit).
     payload = design["sensors"] * design["odr_hz"] * design["frame_bytes"]
@@ -636,6 +685,13 @@ def calc(design: dict, logs: dict, status: dict, b1: dict) -> dict:
             "left_after_firmware_worst_ms": design["latency_criterion_ms"] - fw_worst,
         },
         "guard": guard,
+        "dilution": {
+            "first_xy_cm": list(first_xy),
+            "now_xy_cm": list(now_xy),
+            "median_first": dilution_median(first_xy, design["test_grid_x_cm"], design["test_grid_y_cm"]),
+            "median_now": dilution_median(now_xy, design["test_grid_x_cm"], design["test_grid_y_cm"]),
+            "points": len(design["test_grid_x_cm"]) * len(design["test_grid_y_cm"]),
+        },
     }
 
 
@@ -654,7 +710,7 @@ def thousands(n: int) -> str:
     return f"{n:,}".replace(",", "\u00a0")
 
 
-def display(design: dict, logs: dict, status: dict, b1: dict, c: dict) -> dict:
+def display(design: dict, logs: dict, status: dict, b1: dict, layout: dict, c: dict) -> dict:
     t02, t03, t04, t05, t06 = (logs[k] for k in ("t02", "t03", "t04", "t05", "t06"))
     t09, t00 = status["t09"], status["t00"]
     t9 = logs["t09"]
@@ -671,7 +727,13 @@ def display(design: dict, logs: dict, status: dict, b1: dict, c: dict) -> dict:
         "plate.thickness": f"{design['plate_mm']} mm",
         "plate.cell": f"{design['cell_cm'][0]} × {design['cell_cm'][1]:.2f} cm",
         "plate.mass_g": str(design["plate_mass_g"]),
-        "plate.piezo_xy": f"(±{design['piezo_xy_cm'][0]}, ±{design['piezo_xy_cm'][1]})",
+        "plate.piezo_xy": f"(±{layout['piezo_xy_cm'][0]}, ±{layout['piezo_xy_cm'][1]})",
+        "plate.piezo_xy_proposal": f"(±{design['piezo_xy_cm'][0]}, ±{design['piezo_xy_cm'][1]})",
+        "plate.piezo_xy_first": f"(±{c['dilution']['first_xy_cm'][0]:g}, ±{c['dilution']['first_xy_cm'][1]:.2f})",
+        "plate.foot_cm": layout["foot_cm"],
+        "dop.first": f"{c['dilution']['median_first']:.1f}",
+        "dop.now": f"{c['dilution']['median_now']:.2f}",
+        "dop.points": str(c["dilution"]["points"]),
         "design.odr": str(design["odr_hz"]),
         "design.period_ms": str(design["readout_period_ms"]),
         "design.adc_ks": str(design["adc_ks_per_channel"]),
@@ -859,7 +921,8 @@ def build() -> dict:
     status = parse_status()
     design = parse_design()
     b1 = parse_benchmark1()
-    c = calc(design, logs, status, b1)
+    layout = parse_layout(design)
+    c = calc(design, logs, status, b1, layout)
     return {
         "meta": {
             "generated_by": "slides/progress-1/tools/build_numbers.py",
@@ -869,17 +932,18 @@ def build() -> dict:
                 "Final_Proposal_v2_EN.md",
                 "firmware/knock-bench/src/board.rs (pin map)",
                 "docs/app/benchmark1.md",
-                "host/live/README.md (on branch feat/b1-host until it is merged)",
+                "host/live/README.md",
             ],
         },
         "logs": logs,
         "status": status,
         "design": design,
         "benchmark1": b1,
+        "layout": layout,
         "calc": c,
         "tables": parse_tables(),
         "tests": test_status(logs, status),
-        "display": display(design, logs, status, b1, c),
+        "display": display(design, logs, status, b1, layout, c),
     }
 
 

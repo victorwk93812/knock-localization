@@ -83,11 +83,35 @@ def test_t06_noise(results):
     assert t06["threshold_mg"] == pytest.approx(5 * t06["median_mg"], abs=0.06)
 
 
+def test_t09_piezo_front_end(results):
+    t09, later = results["logs"]["t09"], results["logs"]["t09_pass"]
+    # the reference run was stopped by hand: no RESULT line, all idle checks pass
+    assert t09["result"] is None and later["result"] == "PASS"
+    assert (t09["idle_checks_passed"], t09["idle_checks"]) == (8, 8)
+    assert t09["sample_rate"] == 100_006
+    assert t09["idle_counts"] == [1908.2, 1908.5, 1894.3, 1893.3]
+    assert t09["idle_mv"] == [1538, 1538, 1526, 1525]
+    assert t09["idle_rms"] == [2.47, 2.48, 1.03, 2.43]
+    assert (t09["knocks"], later["knocks"]) == (13, 7)
+    centre, tolerance = t09["idle_limit_counts"]
+    assert all(abs(c - centre) < tolerance for c in t09["idle_counts"] + later["idle_counts"])
+    assert max(t09["idle_rms"] + later["idle_rms"]) < t09["rms_limit_counts"] == 8
+
+
 def test_first_runs(results):
     old4, old5 = results["logs"]["t04_first"], results["logs"]["t05_first"]
     assert old4["result"] == "PASS" and old4["sensors_with_no_frames"] == ["I2"]
     assert old5["result"] == "PASS"
     assert (old5["i2c_errors"], old5["first_knock_without_data"]) == (57, 18)
+
+
+def test_recovery_run_of_9_december(results):
+    last = results["logs"]["t05_last"]
+    assert last["result"] == "PASS"
+    assert (last["i2c_errors"], last["bus_recoveries"]) == (3, 1)
+    assert last["back_in_service"] == {"I4": 1.05, "I3": 2.35}
+    assert results["display"]["last.t05_sensors"] == "I4 and I3"
+    assert results["display"]["last.t05_back_s"] == "1.05 and 2.35"
 
 
 def test_status_values(results):
@@ -136,6 +160,8 @@ def test_front_end(results):
 
 def test_adc_loading(results):
     c, t09 = results["calc"], results["status"]["t09"]
+    # the log of the later run shows the same levels as the notes in STATUS.md
+    assert results["logs"]["t09"]["idle_mv"] == t09["after_mv"]
     assert round(c["r_adc_mohm"], 2) == t09["r_adc_mohm_quoted"] == 1.75
     # the capacitance was fitted to the first measurement ...
     assert min(t09["before_mv"]) <= 1e3 * c["idle_before_v"] <= max(t09["before_mv"]) + 1
@@ -155,12 +181,64 @@ def test_quantization_floor(results):
     assert round(results["calc"]["floor_cm"], 1) == results["design"]["floor_cm_quoted"] == 3.2
 
 
-def test_latency_budget(results):
-    lat, design = results["calc"]["latency"], results["design"]
-    parts = lat["window_after_ms"] + lat["period_ms"] + lat["loop_max_ms"] + lat["hit_line_ms"]
-    assert lat["known_ms"] == pytest.approx(parts)
-    assert lat["known_ms"] + lat["left_for_host_ms"] == pytest.approx(design["latency_criterion_ms"])
-    assert lat["loop_max_ms"] < lat["period_ms"]
+def test_latency_budget_of_the_firmware(results):
+    lat = results["calc"]["latency"]
+    fw = results["benchmark1"]["firmware"]
+    quoted = fw["latency_quoted_ms"]
+    # the parts, redone here, are the ones docs/app/benchmark1.md lists ...
+    assert lat["rest_of_window_ms"] == quoted["rest_of_window"] == 37.5
+    assert lat["sensor_skew_max_ms"] == quoted["sensor_skew_max"] == 2.5
+    assert lat["wait_for_round_max_ms"] == quoted["wait_for_round_max"] == 20
+    assert round(lat["hit_line_ms"], 2) == quoted["hit_line"] == 0.07
+    assert fw["window_after_ms"] == quoted["rest_of_window"]
+    # ... and their sums are its totals, to the millisecond it rounds to
+    assert lat["firmware_best_ms"] == pytest.approx(quoted["best"], abs=0.5)
+    assert lat["firmware_worst_ms"] == pytest.approx(quoted["worst"], abs=1.0)
+    assert quoted["best"] < quoted["typical"] < quoted["worst"] < results["design"]["latency_criterion_ms"]
+    assert lat["loop_max_ms"] < lat["wait_for_round_max_ms"]
+    d = results["display"]
+    assert (d["lat.fw_best"], d["lat.fw_worst"], d["lat.host_median"]) == ("51", "80", "4–5")
+
+
+def test_benchmark_1_is_written_but_has_not_run(results):
+    b1 = results["benchmark1"]
+    assert b1["firmware"]["run_on_hardware"] is False and b1["host"]["run_on_hardware"] is False
+    assert b1["host"]["latency_measured_with_display"] is False
+    assert (b1["firmware"]["trigger_mg"], b1["firmware"]["guard_ratio"]) == (300.0, 1.3)
+    lo, hi = results["design"]["guard_r"]
+    assert lo <= b1["firmware"]["guard_ratio"] <= hi
+
+
+def test_arrival_time_geometry(results):
+    dil = results["calc"]["dilution"]
+    # a knock at the centre of four discs at the corners of a square: the
+    # unit vectors are (±1, ±1)/√2, so GᵀG = diag(2, 2, 4) and the factor is 1
+    square = [(-1, 1), (1, 1), (1, -1), (-1, -1)]
+    assert bn.dilution(0, 0, square) == pytest.approx(1.0)
+    assert dil["points"] == results["design"]["test_points"] == 35
+    assert round(dil["median_first"], 1) == 8.2   # the report's value for the first layout
+    assert dil["first_xy_cm"] == pytest.approx([5, 10 / 3])
+    # the decided positions; a later move changes this value, and this line with it
+    if dil["now_xy_cm"] == [13.0, 5.0]:
+        assert round(dil["median_now"], 2) == 1.55
+
+
+def test_piezo_positions_are_defined_once(results):
+    # No value is typed here on purpose: moving the discs is one edit, of
+    # \pzx and \pzy in figures/plate-layout.tex, and nothing else follows by hand.
+    tex = bn.PLATE_FIGURE.read_text(encoding="utf-8")
+    x = re.search(r"\\newcommand\\pzx\{([\d.]+)\}", tex).group(1)
+    y = re.search(r"\\newcommand\\pzy\{([\d.]+)\}", tex).group(1)
+    assert results["layout"]["piezo_xy_cm"] == [x, y]
+    assert results["display"]["plate.piezo_xy"] == f"(±{x}, ±{y})"
+    assert results["calc"]["dilution"]["now_xy_cm"] == [float(x), float(y)]
+    # the figure draws the discs from the two macros and from nothing else
+    body = tex.split(r"\begin{document}")[1]
+    assert r"\sx*\pzx, \sy*\pzy" in body
+    assert len(re.findall(r"\\newcommand\\pz[xy]\{", tex)) == 2
+    # no slide types the position: it comes through {{plate.piezo_xy}}
+    html = (DECK / "index.html").read_text(encoding="utf-8")
+    assert f"±{x}, ±{y}" not in html and "{{plate.piezo_xy}}" in html
 
 
 def test_ratio_guard(results):
@@ -199,7 +277,7 @@ def test_tables_and_test_list(results):
     assert len(tables["overview"]) == 5 and len(tables["pins"]) >= 6 and len(tables["bom"]) >= 15
     # nothing that is not finished may be marked as passed
     passed = {k for k, s in results["tests"].items() if s["state"] == "pass"}
-    assert passed == {"T2", "T3", "T4"}
+    assert passed == {"T2", "T3", "T4", "T9"}
 
 
 def test_no_result_is_claimed_for_benchmark_1(results):

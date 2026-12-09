@@ -7,7 +7,7 @@
       "Final_Proposal_v2_EN.md",
       "firmware/knock-bench/src/board.rs (pin map)",
       "docs/app/benchmark1.md",
-      "host/live/README.md (on branch feat/b1-host until it is merged)"
+      "host/live/README.md"
     ]
   },
   "logs": {
@@ -428,6 +428,23 @@
       7,
       5
     ],
+    "test_grid_x_cm": [
+      -12.0,
+      -8.0,
+      -4.0,
+      0.0,
+      4.0,
+      8.0,
+      12.0
+    ],
+    "test_grid_y_cm": [
+      -8.0,
+      -4.0,
+      0.0,
+      4.0,
+      8.0
+    ],
+    "test_points": 35,
     "knocks_per_point": 15,
     "dataset_knocks": 525,
     "sensor_spacing_cm": [
@@ -459,7 +476,7 @@
       }
     },
     "host": {
-      "source": "host/live/README.md (on branch feat/b1-host until it is merged)",
+      "source": "host/live/README.md",
       "run_on_hardware": false,
       "latency_median_ms": [
         4,
@@ -468,6 +485,19 @@
       "latency_max_ms": 9,
       "latency_measured_with_display": false
     }
+  },
+  "layout": {
+    "source": "figures/plate-layout.tex",
+    "piezo_xy_cm": [
+      "13",
+      "5"
+    ],
+    "piezo_xy_cm_proposal": [
+      "5",
+      "3.33"
+    ],
+    "foot_cm": "2.5",
+    "foot_inset_cm": "0.5"
   },
   "calc": {
     "bus_payload_bytes_per_s": 21600,
@@ -536,6 +566,19 @@
         "accept_within_cm": 3.076923076923077,
         "uncertain_band_cm": 3.846153846153846
       }
+    },
+    "dilution": {
+      "first_xy_cm": [
+        5.0,
+        3.3333333333333335
+      ],
+      "now_xy_cm": [
+        13.0,
+        5.0
+      ],
+      "median_first": 8.207936500966666,
+      "median_now": 1.547015486237413,
+      "points": 35
     }
   },
   "tables": {
@@ -855,7 +898,13 @@
     "plate.thickness": "2 mm",
     "plate.cell": "10 × 6.67 cm",
     "plate.mass_g": "140",
-    "plate.piezo_xy": "(±5, ±3.33)",
+    "plate.piezo_xy": "(±13, ±5)",
+    "plate.piezo_xy_proposal": "(±5, ±3.33)",
+    "plate.piezo_xy_first": "(±5, ±3.33)",
+    "plate.foot_cm": "2.5",
+    "dop.first": "8.2",
+    "dop.now": "1.55",
+    "dop.points": "35",
     "design.odr": "400",
     "design.period_ms": "20",
     "design.adc_ks": "100",
