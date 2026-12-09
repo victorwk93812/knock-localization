@@ -500,6 +500,73 @@ def test_live_session_idle_and_interrupt(tmp_path):
     assert len((tmp_path / "t09_piezo_dc-TS.csv").read_text().splitlines()) == 150
 
 
+def _two_t09_runs() -> tuple[list[str], list[str]]:
+    """A t09 run cut off by a reset after knock 1 (no '# end'), and the
+    complete run that followed it on the same line."""
+    lines = (DATA / "t09_piezo_dc.csv").read_text(encoding="utf-8").splitlines()
+    return lines[:202], lines
+
+
+def test_parser_splits_runs_when_the_knock_numbers_restart():
+    first, second = _two_t09_runs()
+    runs = capture.parse_lines(first + second)
+    assert [r.name for r in runs] == ["t09_piezo_dc", "t09_piezo_dc"]
+    assert [len(r.rows) for r in runs] == [200, 400]
+    assert [list(capture.split_knocks(r)) for r in runs] == [[1], [1, 2]]
+    assert (runs[0].ended, runs[1].ended) == (False, True)
+    # The new run's meta line is its own, not the old run's.
+    assert len(runs[0].comments) == 1 and len(runs[1].comments) == 2
+    assert runs[1].comments[0].startswith("meta knock=1,")
+
+    # A knock number that counts up is the same run, as before.
+    assert len(capture.parse_lines(second)) == 1
+
+    # The new run's header was lost in the reset: the meta line is enough.
+    cut = first[:150] + ["1,148,1180,20"] + second[1:]
+    runs = capture.parse_lines(cut)
+    assert [len(r.rows) for r in runs] == [148, 400]
+    assert runs[0].bad_lines == 1
+
+
+def test_parser_splits_t07_runs_at_the_first_row():
+    # t07 has no meta line: the first row after a repeated header decides.
+    lines = (DATA / "t07_capture.csv").read_text(encoding="utf-8").splitlines()
+    assert lines[182].startswith("# knock 1 peaks")
+    runs = capture.parse_lines(lines[:183] + lines)
+    assert [list(capture.split_knocks(r)) for r in runs] == [[1], [1, 2, 3]]
+    assert list(capture.knock_peaks(runs[0]).peaks) == [1]
+    assert list(capture.knock_peaks(runs[1]).peaks) == [1, 2, 3]
+
+
+def test_live_session_starts_a_new_file_for_a_new_firmware_run(tmp_path):
+    first, second = _two_t09_runs()
+    out = io.StringIO()
+    stamps = iter(["TS1", "TS2"])
+    session = capture.LiveSession(tmp_path, capture.Options(), plot=False, out=out, timestamp=lambda: next(stamps))
+    for line in first + second:
+        session.feed_line(line + "\r\n")
+    a, b = tmp_path / "t09_piezo_dc-TS1.csv", tmp_path / "t09_piezo_dc-TS2.csv"
+    assert session.saved == [a, b]
+    assert a.read_text(encoding="utf-8").splitlines() == first
+    assert b.read_text(encoding="utf-8").splitlines() == second
+    printed = out.getvalue()
+    assert printed.count("t09_piezo_dc knock 1: 200 rows") == 2
+    assert "400 rows" not in printed
+    assert "new firmware run" in printed
+    assert "t09_piezo_dc: 1 knock(s)" in printed and "t09_piezo_dc: 2 knock(s)" in printed
+
+
+def test_cli_replay_of_a_two_run_file(tmp_path, capsys):
+    first, second = _two_t09_runs()
+    merged = tmp_path / "merged.csv"
+    merged.write_text("\n".join(first + second) + "\n", encoding="utf-8")
+    assert capture.main(["--replay", str(merged)]) == 0
+    printed = capsys.readouterr().out
+    assert "t09_piezo_dc: 1 knock(s)" in printed and "t09_piezo_dc: 2 knock(s)" in printed
+    pngs = sorted(p.name for p in tmp_path.glob("*.png"))
+    assert pngs == ["merged-run1-knock1.png", "merged-run2-knock1.png", "merged-run2-knock2.png"]
+
+
 def test_plots_are_written_beside_the_csv(tmp_path):
     for name in make_data.SAMPLES:
         target = tmp_path / name

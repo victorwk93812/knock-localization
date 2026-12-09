@@ -25,6 +25,10 @@ The knock tests (t07, t09, t10) repeat their header before every knock, so a
 script started late still records the knocks that follow; t06 sends its header
 once.
 
+A board reset sends no `# end`, and the new firmware run repeats the same
+header. The new run is recognised by its knock numbers starting again (see
+StreamParser) and goes to a new record set and a new file.
+
 The file is organised as: parsing (pure) / analysis (pure, text + numbers) /
 plots / serial I/O / command line. Only the last two touch the outside world.
 """
@@ -85,6 +89,7 @@ _HEADER_RE = re.compile(r"^#\s*([A-Za-z]\w*)((?:,[A-Za-z_]\w*)+)\s*$")
 _END_RE = re.compile(r"^#\s*end\s*$")
 _KNOCK_NOTE_RE = re.compile(r"^knock\s+(\d+)\s+(\w+),(.*)$")
 _META_RE = re.compile(r"^meta\s+(.*)$")
+_META_KNOCK_RE = re.compile(r"^meta\s+(?:.*,)?\s*knock\s*=\s*(\d+)\s*(?:,|$)")
 _WORD_RE = re.compile(r"^[A-Za-z_]\w*$")
 
 
@@ -153,20 +158,82 @@ class Run:
 @dataclass
 class Event:
     """What one input line meant. `kind` is one of: header, reheader, row,
-    comment, end, bad (malformed row inside a run), noise (outside any run)."""
+    comment, end, bad (malformed row inside a run), noise (outside any run),
+    restart.
+
+    `restart`: this row or `# meta` line is the first one that shows that the
+    firmware has started again without sending `# end` (see StreamParser).
+    `run` is the new run, to which the line already belongs; `values` is set
+    if the line is a row; `carried` holds the earlier lines that turned out to
+    belong to the new run (its header and any comments after it)."""
 
     kind: str
     run: Run | None = None
     text: str = ""
     values: Row | None = None
+    carried: list[str] = field(default_factory=list)
 
 
 class StreamParser:
-    """Incremental parser of the CSV protocol. Feed it one line at a time."""
+    """Incremental parser of the CSV protocol. Feed it one line at a time.
+
+    A firmware run that is reset (or replaced by flashing) sends no `# end`,
+    and the next run sends the same header, which looks like the header the
+    knock tests repeat before every knock. The only mark of the new run in the
+    stream is that its knock numbers start again. So a new run begins when
+
+    - a `# meta knock=K` line arrives (t09, t10), or
+    - the first row after a repeated header arrives (t07 has no meta line),
+
+    with a knock number that is not higher than the highest one already
+    recorded in the current run. Within one run the firmware only counts up.
+    """
 
     def __init__(self) -> None:
         self.current: Run | None = None
         self.runs: list[Run] = []
+        #: Highest knock number among the rows of the current run.
+        self._max_knock: int | None = None
+        #: Lines since the last repeated header, while no row has followed it
+        #: (the header itself first), and how many of them are comments that
+        #: were added to the current run.
+        self._pending: list[str] = []
+        self._pending_comments = 0
+
+    def _forget_pending(self) -> None:
+        self._pending = []
+        self._pending_comments = 0
+
+    def _restart(self, text: str, values: Row | None) -> Event:
+        """Start a new run with the same name and columns, move the lines
+        since the repeated header over to it, and add the current line."""
+        old = self.current
+        assert old is not None
+        run = Run(old.name, list(old.columns))
+        if self._pending_comments:
+            run.comments = old.comments[-self._pending_comments :]
+            del old.comments[-self._pending_comments :]
+        # Without a repeated header (lost in a reset), write one for the file.
+        carried = self._pending or [f"# {run.name},{','.join(run.columns)}"]
+        self._forget_pending()
+        self._max_knock = None
+        self.current = run
+        self.runs.append(run)
+        if values is None:
+            run.comments.append(text[1:].strip())
+        else:
+            self._add_row(run, values)
+        return Event("restart", run, text, values, carried)
+
+    def _add_row(self, run: Run, values: Row) -> None:
+        run.rows.append(values)
+        knock = _knock_of(run, values)
+        if knock is not None and (self._max_knock is None or knock > self._max_knock):
+            self._max_knock = knock
+        self._forget_pending()
+
+    def _is_restart(self, knock: int | None) -> bool:
+        return knock is not None and self._max_knock is not None and knock <= self._max_knock
 
     def feed(self, line: str) -> Event:
         line = line.strip("\r\n")
@@ -177,6 +244,8 @@ class StreamParser:
         if text.startswith("#"):
             if _END_RE.match(text):
                 run, self.current = self.current, None
+                self._forget_pending()
+                self._max_knock = None
                 if run is None:
                     return Event("noise", None, text)
                 run.ended = True
@@ -188,15 +257,25 @@ class StreamParser:
                 run = self.current
                 if run is not None and run.name == name and run.columns == columns:
                     # The knock tests (t07, t09, t10) repeat the header
-                    # before every knock: still the same run, the same file.
+                    # before every knock: still the same run, the same file
+                    # (unless the knock numbers that follow start again).
+                    self._pending.append(text)
                     return Event("reheader", run, text)
                 self.current = Run(name, columns)
                 self.runs.append(self.current)
+                self._forget_pending()
+                self._max_knock = None
                 return Event("header", self.current, text)
             if self.current is None:
                 return Event("noise", None, text)
             comment = text[1:].strip()
+            m = _META_KNOCK_RE.match(comment)
+            if m and self._is_restart(int(m.group(1))):
+                return self._restart(text, None)
             self.current.comments.append(comment)
+            if self._pending:
+                self._pending.append(text)
+                self._pending_comments += 1
             return Event("comment", self.current, comment)
 
         run = self.current
@@ -207,8 +286,18 @@ class StreamParser:
             # Typically a line cut in half by a reset or a late attach.
             run.bad_lines += 1
             return Event("bad", run, text)
-        run.rows.append(values)
+        if self._pending and self._is_restart(_knock_of(run, values)):
+            return self._restart(text, values)
+        self._add_row(run, values)
         return Event("row", run, text, values)
+
+
+def _knock_of(run: Run, values: Row) -> int | None:
+    """The knock number of a row; None if the stream has no such column."""
+    if "knock" not in run.columns:
+        return None
+    cell = values[run.columns.index("knock")]
+    return int(cell) if isinstance(cell, float) and math.isfinite(cell) else None
 
 
 def _parse_row(text: str, columns: Sequence[str]) -> Row | None:
@@ -1114,6 +1203,8 @@ class LiveSession:
         self.path: Path | None = None
         self.pending_knock: int | None = None
         self.saved: list[Path] = []
+        #: File position of the repeated header that no row has followed yet.
+        self._reheader_pos: int | None = None
 
     def _open(self, run: Run) -> None:
         self.out_dir.mkdir(parents=True, exist_ok=True)
@@ -1153,9 +1244,30 @@ class LiveSession:
             if previous is not None:
                 self._close(previous)  # a new stream started without '# end'
             self._open(run)
+        elif event.kind == "restart":
+            # The firmware started again without '# end': the header (and
+            # meta line) already written belong to the new run's file.
+            if previous is not None:
+                if self.file is not None and self._reheader_pos is not None:
+                    self.file.flush()
+                    self.file.buffer.truncate(self._reheader_pos)
+                self._close(previous)
+            print(
+                f"{run.name}: the knock numbers start again: new firmware run, new file",
+                file=self.out,
+            )
+            self._open(run)
+            for carried in event.carried:
+                self.file.write(carried + "\n")
+        if event.kind == "reheader":
+            if self._reheader_pos is None and self.file is not None:
+                self.file.flush()
+                self._reheader_pos = self.file.buffer.tell()
+        elif event.kind not in ("comment", "bad", "noise"):
+            self._reheader_pos = None
         if event.kind != "noise" and self.file is not None:
             self.file.write(line.rstrip("\r\n") + "\n")
-        if event.kind == "row" and event.values is not None and "knock" in run.columns:
+        if event.values is not None and "knock" in run.columns:
             cell = event.values[run.columns.index("knock")]
             if isinstance(cell, float) and int(cell) != self.pending_knock:
                 self._flush_knock(run)
