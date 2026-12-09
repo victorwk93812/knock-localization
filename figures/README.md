@@ -7,15 +7,30 @@ without TeX.
 
 | Figure | Steps | Shows | Source of the content |
 |---|---|---|---|
-| `plate-layout` | 4 | Plate, 3 × 3 cells, I0–I8, P0–P3, feet, cables, electronics | proposal §2, `docs/bench/assembly.md` |
+| `plate-layout` | 4 | Top view through the plate: 3 × 3 cells, feet, I0–I8, P0–P3; then a side view: parts under the plate, wires in slack arcs to the base | proposal §2 and §3.4, `docs/bench/assembly.md` |
 | `system-blocks` | 5 | Sensors → breadboard → STM32 tasks → serial link → laptop | proposal §4, `docs/bench/README.md` §1 |
 | `sensor-bus` | 4 | I2C1 trunk, multiplexer, eight channels, the module at 0x69, straps | proposal §3.2–3.3, `docs/bench/tests/t02_mux_scan.md`, pin map in `firmware/knock-bench/src/board.rs` |
 | `piezo-channel` | 5 | VMID bias and one piezo channel up to the ADC pin | proposal §3.3, `docs/bench/tests/t09_piezo_dc.md` |
 | `adc-loading` | 2 | Bias resistor against the running ADC, before and after | `docs/bench/STATUS.md`, notes on t09 |
 | `breadboard-layout` | none | One piezo channel on the breadboard, hole by hole | `docs/bench/tests/t09_piezo_dc.md` |
 
-In `plate-layout` the piezo discs are to scale (27 mm); the module symbols are
-not (the documents give no module size).
+In the top view of `plate-layout` the piezo discs (27 mm) and the feet are to
+scale; the module symbols are not (the documents give no module size). The
+side view under it is schematic: not to scale and not a projection of the top
+view.
+
+**Piezo positions.** They are defined once, at the top of `plate-layout.tex`:
+
+```latex
+\newcommand\pzx{13}
+\newcommand\pzy{5}
+```
+
+The discs sit at (±`\pzx`, ±`\pzy`) cm. To move them, change these two
+numbers, then run `python3 slides/progress-1/tools/build_numbers.py` and
+`python3 figures/build.py plate-layout`: the slide text and the geometry
+factor on slide 3 follow. The feet (`\footsize`, `\footinset`) work the same
+way.
 
 ## Build
 
@@ -37,6 +52,18 @@ Output in `out/`:
   the slides.
 
 `build/` holds TeX's by-products and is ignored by git.
+
+The report in `report/` names two of the figures differently and looks one
+folder higher (`../figures/<name>.pdf`):
+
+| Report's name | File here |
+|---|---|
+| `plate-layout` | `out/plate-layout.pdf` |
+| `system-block-diagram` | `out/system-blocks.pdf` |
+| `breadboard-layout` | `out/breadboard-layout.pdf` |
+| `sensor-bus` | `out/sensor-bus.pdf` |
+| `piezo-channel` | `out/piezo-channel.pdf` |
+| `adc-loading-divider` | `out/adc-loading.pdf` |
 
 ## Steps
 
@@ -81,7 +108,7 @@ look like one family:
 ## Numbers
 
 `numbers.tex` is written by `slides/progress-1/tools/build_numbers.py` from
-the bench logs and `docs/bench/STATUS.md`. `adc-loading.tex` reads its values
+the bench logs (`docs/bench/results/`) and `docs/bench/STATUS.md`. `adc-loading.tex` reads its values
 from there (`\numRadc`, `\numAfterModel`, ...). Do not edit it by hand; run
 the script, then build the figures again.
 

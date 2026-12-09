@@ -1,30 +1,39 @@
 %! steps = 4
-% Plate layout (proposal §2) and how the parts are mounted.
+% Plate layout (proposal §2) and how the parts are mounted
+% (docs/bench/assembly.md).
 % Steps: 1 plate and grid, 2 accelerometers, 3 piezo discs, 4 side view.
 % Top: the plate seen from above, through the transparent acrylic; every part
 % is glued to the underside. Coordinates are plate centimetres, origin at the
-% plate centre. Bottom (step 4): side view from the lower long edge, with the
-% same x axis; heights are not to scale.
-% The piezo discs are drawn to scale (27 mm); the module symbols are not.
+% plate centre. Bottom (step 4): a schematic side view, not to scale and not
+% a projection of the top view.
+% The piezo discs and the feet are drawn to scale; the module symbols are not.
 \documentclass{standalone}
 \usepackage{knockfig}
 
 % ---- the piezo positions: change them HERE and nowhere else -----------------
 % The discs sit at (±\pzx, ±\pzy) cm: P0 top left, P1 top right, P2 bottom
-% right, P3 bottom left. Both views and every label follow these two numbers.
-% slides/progress-1/tests compares them with the proposal's sentence.
-\newcommand\pzx{5}
-\newcommand\pzy{3.333}
+% right, P3 bottom left. The drawing and its labels follow these two numbers,
+% and slides/progress-1/tools/build_numbers.py reads them for the slides.
+\newcommand\pzx{13}
+\newcommand\pzy{5}
+
+% Feet: squares of \footsize cm, outer edges \footinset cm inside the plate's
+% edges (in the corners).
+\newcommand\footsize{2.5}
+\newcommand\footinset{0.5}
 
 \begin{document}
-\begin{tikzpicture}[x=0.3cm, y=0.3cm]
+\begin{tikzpicture}[x=0.3cm, y=0.3cm,
+    foot/.style={kn muted, kn thin, dashed, fill=knSurface},
+  ]
   \kncanvas{(-20.2,-19.6)}{(26.4,12.4)}
+  \pgfmathsetmacro\footx{15 - \footinset - \footsize/2}
+  \pgfmathsetmacro\footy{10 - \footinset - \footsize/2}
 
   % ---- step 1: plate, grid, feet, axes -----------------------------------
-  % foam feet, about 2 cm in from each corner, under the plate
   \foreach \sx in {-1,1} \foreach \sy in {-1,1}
-    \draw[kn muted, kn thin, dashed, fill=knSurface]
-      (\sx*13-1, \sy*8-1) rectangle (\sx*13+1, \sy*8+1);
+    \draw[foot] (\sx*\footx-\footsize/2, \sy*\footy-\footsize/2)
+      rectangle (\sx*\footx+\footsize/2, \sy*\footy+\footsize/2);
   % 3 × 3 cells of 10 × 6.67 cm
   \foreach \x in {-5,5}  \draw[kn muted] (\x,-10) -- (\x,10);
   \foreach \y in {-3.333,3.333} \draw[kn muted] (-15,\y) -- (15,\y);
@@ -40,8 +49,8 @@
   % legend, right of the plate
   \node[kn note, anchor=north west] at (16.0,9.6)
     {acrylic plate\\30 × 20 cm, 2 mm\\cells 10 × 6.67 cm};
-  \draw[kn muted, kn thin, dashed, fill=knSurface] (16.3,2.6) rectangle (18.3,4.6);
-  \node[kn note, anchor=west] at (19.0,3.6) {foam foot};
+  \draw[foot] (17.3-\footsize/2,3.6-\footsize/2) rectangle (17.3+\footsize/2,3.6+\footsize/2);
+  \node[kn note, anchor=west] at (19.0,3.6) {foam foot\\\footsize{} cm square};
 
   % ---- step 2: accelerometers at the cell centres ------------------------
   \fromstep{2}{
@@ -51,8 +60,8 @@
       \node[kn accel, minimum width=0.66cm, minimum height=0.5cm, inner sep=0pt]
         (I\k) at (\x,\y) {I\k};
     \node[kn accel, minimum width=0.66cm, minimum height=0.5cm, inner sep=0pt]
-      at (17.3,-0.2) {I\textit{k}};
-    \node[kn note, anchor=west] at (19.0,-0.2) {BMI160\\module};
+      at (17.3,-0.4) {I\textit{k}};
+    \node[kn note, anchor=west] at (19.0,-0.4) {BMI160\\module};
   }
 
   % ---- step 3: piezo discs ------------------------------------------------
@@ -69,34 +78,29 @@
     \node[kn note, anchor=north west, text=knAccentInk] at (16.0,-6.9)
       {top view: all parts\\are under the plate};
 
-    % base, with the electronics beside the plate
+    % base, with the electronics beside one long edge of the plate
     \draw[knMutedTwo, line width=1.6pt, line cap=round] (-17.2,-18.6) -- (26.1,-18.6);
     \node[kn note, anchor=south west] at (-20.1,-18.75) {base};
     \node[kn box, anchor=south, minimum width=2.5cm, minimum height=0.86cm]
       (elec) at (21.6,-18.6) {breadboards,\\Discovery board};
 
-    % wires: a slack arc from each part down to the base, fixed there, then
-    % along the base to the breadboards (drawn behind the feet)
-    \begin{scope}[on background layer]
-      \draw[kn accel line] (-8.4,-18.3) -- (elec.west |- 0,-18.3);
-      \draw[kn piezo line] (-\pzx+1.6,-18.0) -- (elec.west |- 0,-18.0);
-    \end{scope}
-    \foreach \x in {-10,0,10} {
-      \draw[kn accel line] (\x,-14.8) .. controls (\x-0.7,-17.1) and (\x+0.5,-18.2) .. (\x+1.6,-18.3);
-      \fill[knInkTwo] (\x+1.3,-18.5) rectangle (\x+2.0,-18.1);
-    }
-    \foreach \s in {-1,1} {
-      \draw[kn piezo line] (\s*\pzx,-13.95) .. controls (\s*\pzx-0.7,-16.6) and (\s*\pzx+0.5,-17.9) .. (\s*\pzx+1.6,-18.0);
-      \fill[knInkTwo] (\s*\pzx+1.3,-18.2) rectangle (\s*\pzx+2.0,-17.8);
-    }
+    % feet first: the wires on the base pass in front of them
+    \foreach \s in {-1,1}
+      \draw[foot] (\s*\footx-\footsize/2,-18.6) rectangle (\s*\footx+\footsize/2,-13.6);
 
-    % feet, plate, and the parts glued under it (front row: I6, I5, I4)
-    \foreach \s in {-1,1}
-      \draw[kn muted, kn thin, dashed, fill=knSurface] (\s*13-1,-18.6) rectangle (\s*13+1,-13.6);
-    \foreach \x in {-10,0,10}
-      \draw[kn accel] (\x-1.1,-14.8) rectangle (\x+1.1,-13.6);
-    \foreach \s in {-1,1}
-      \draw[kn piezo] (\s*\pzx-1.35,-13.95) rectangle (\s*\pzx+1.35,-13.6);
+    % two modules and one disc, each with a slack arc of wire that is taped
+    % to the base on the side of the breadboards and runs on from there
+    \draw[kn accel line] (-5.0,-18.3) -- (elec.west |- 0,-18.3);
+    \draw[kn piezo line] (4.0,-18.0) -- (elec.west |- 0,-18.0);
+    \foreach \x in {-8.2,7.0} {
+      \draw[kn accel line] (\x,-15.5) .. controls (\x-0.5,-17.3) and (\x+1.4,-18.3) .. (\x+3.2,-18.3);
+      \fill[knInkTwo] (\x+2.8,-18.5) rectangle (\x+3.6,-18.1);
+      \fill[knInkTwo] (\x-0.45,-15.5) rectangle (\x+0.45,-14.5);   % connector, pointing down
+      \draw[kn accel] (\x-1.1,-14.5) rectangle (\x+1.1,-13.6);
+    }
+    \draw[kn piezo line] (0.8,-13.95) .. controls (0.2,-16.6) and (2.2,-18.0) .. (4.0,-18.0);
+    \fill[knInkTwo] (3.6,-18.2) rectangle (4.4,-17.8);
+    \draw[kn piezo] (-0.55,-13.95) rectangle (2.15,-13.6);
     \draw[kn strong, fill=white] (-15,-13.6) rectangle (15,-13.0);
 
     % the knock comes from above; the feet are about 30 mm tall
@@ -106,7 +110,7 @@
     \draw[kn thin, knInkTwo, {Stealth[length=4pt, width=3pt]}-{Stealth[length=4pt, width=3pt]}]
       (15.7,-18.5) -- (15.7,-13.7);
     \node[kn note, anchor=west] at (16.2,-14.4) {feet ≈ 30 mm};
-    \node[kn note, anchor=north west] at (16.0,-10.4) {side view,\\not to scale};
+    \node[kn note, anchor=north west] at (16.0,-10.4) {side view\\(schematic)};
   }
 \end{tikzpicture}
 \end{document}
