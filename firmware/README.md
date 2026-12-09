@@ -7,6 +7,7 @@ kit (STM32L475VG), built on [Embassy](https://embassy.dev).
 |---|---|
 | `knock-drivers` | `#![no_std]` sensor drivers and signal helpers. No HAL dependency; unit-tested on the host. |
 | `knock-bench` | Board support, test-report helpers and the bench-test binaries (`src/bin/tNN_*.rs`). |
+| `knock-app` | The application firmware. One binary, `knock_live`: Benchmark 1 live (zone of each knock as `HIT` / `FEAT` lines on the virtual COM port). Uses the `knock-bench` library. See [`docs/app/benchmark1.md`](../docs/app/benchmark1.md). |
 
 Status: everything here compiles and the `knock-drivers` tests pass on the host.
 **Nothing has been run on hardware yet.**
@@ -40,6 +41,22 @@ Flashing uses the runner in `.cargo/config.toml`
 (`cargo run --release --bin t00_board` → `probe-rs run --chip STM32L475VG`).
 Logs come back over RTT through defmt at `info` level (`DEFMT_LOG` in the same
 file).
+
+## Application: `knock_live`
+
+```sh
+cargo run --release -p knock-app --bin knock_live
+```
+
+Benchmark 1 on the board: per knock, `HIT:<zone>` and a `FEAT` line on the
+virtual COM port (921600 8N1); the log goes to RTT as for the tests. The
+settings (trigger, guard ratio, gains, refractory time) are in
+`knock-app/src/config.rs`; the line protocol, the latency budget and what to
+check on the first run are in
+[`docs/app/benchmark1.md`](../docs/app/benchmark1.md). The cargo features
+(`knock-bench/i2c-100k`, …) belong to `knock-bench`; `knock_live` builds with
+them, but only `i2c-100k` changes it, and at 100 kHz the bus is too slow for
+it.
 
 ## Bench tests
 
@@ -93,6 +110,7 @@ mutex.
 | `rate` | `RateMeter` (frames/s from FIFO bursts), `expected_frames`, `within_percent`, `OverflowDetector` (FIFO level ≥ 1000 bytes or a readout gap longer than the FIFO holds). |
 | `running` | Streaming statistics: `Accum`, `AccelAccum` (mean, RMS, dynamic RMS without storing samples), `MinMaxMean`, `median`. |
 | `knock` | Knock capture: `SampleRing` (ring buffer with sample numbers and time anchor), `Baseline`, `Earliest`, `Refractory`, `extract_window`, `peak_dynamic`, `argmax`. |
+| `zone` | Benchmark 1 decision: `apply_gains`, `classify(scaled, ratio)` → `Decision` (`Zone(k)` / `Uncertain { first, second }` / `NoSignal`), `saturated(window)` (an axis ≥ 15.5 g); the lines of the live protocol as `Display` types `Banner`, `Hit`, `Feat`, `SaturatedNote`, with their maximum lengths. |
 | `piezo` | Four interleaved 12-bit channels: `frames`, `channel`, `deinterleave`, `IdleStats`, `Trigger` (per-channel baseline + threshold), `Recorder` / `Window` (pre/post-trigger capture, optional peak-hold decimation), `onset` + `onset_time_us` (k·σ crossing, interpolated, scan-skew corrected), `arrival_order`, `extremes` (flat-top / rail), `envelope`, `ring_down`. |
 
 `init_accel_fifo` sets the project configuration: soft reset, accelerometer
