@@ -109,18 +109,18 @@
 % Figures
 % ---------------------------------------------------------------------------
 % Shared figures are built by another part of the project as standalone PDFs
-% in ../figures/. Their file names (without .pdf) are collected here so they
-% can be corrected in one edit.
-\newcommand{\sharedfigdir}{../figures}
+% in ../figures/out/. Their file names (without .pdf) are collected here so
+% they can be corrected in one edit.
+\newcommand{\sharedfigdir}{../figures/out}
 \newcommand{\figPlateLayout}{plate-layout}
-\newcommand{\figBlockDiagram}{system-block-diagram}
+\newcommand{\figBlockDiagram}{system-blocks}
 \newcommand{\figSensorBus}{sensor-bus}
 \newcommand{\figPiezoChannel}{piezo-channel}
-\newcommand{\figAdcLoading}{adc-loading-divider}
+\newcommand{\figAdcLoading}{adc-loading}
 \newcommand{\figBreadboard}{breadboard-layout}
 
 % \sharedfig[width]{name}{caption}{label}
-% Includes ../figures/<name>.pdf if it exists, a framed placeholder otherwise.
+% Includes ../figures/out/<name>.pdf if it exists, a framed placeholder otherwise.
 \newcommand{\sharedfig}[4][0.85\linewidth]{%
   \begin{figure}[htbp]
     \centering

@@ -72,8 +72,8 @@ is a `\todo`; a datasheet value that could not be checked in
 ### Shared figures
 
 Figures that the report shares with the slides and the documentation are
-included from `../figures/<name>.pdf` (the `figures/` directory at the top of
-the repository) through
+included from `../figures/out/<name>.pdf` (the built PDFs in the `figures/`
+directory at the top of the repository) through
 
 ```latex
 \sharedfig[width]{name}{caption}{label}
@@ -85,15 +85,15 @@ near the top of `main.tex`:
 
 | Macro | File expected | Used in |
 |---|---|---|
-| `\figPlateLayout` | `../figures/plate-layout.pdf` | Section 2 |
-| `\figBlockDiagram` | `../figures/system-block-diagram.pdf` | Section 2 |
-| `\figBreadboard` | `../figures/breadboard-layout.pdf` | Section 3 |
-| `\figSensorBus` | `../figures/sensor-bus.pdf` | Section 4 |
-| `\figPiezoChannel` | `../figures/piezo-channel.pdf` | Section 4 |
-| `\figAdcLoading` | `../figures/adc-loading-divider.pdf` | Section 4 |
+| `\figPlateLayout` | `../figures/out/plate-layout.pdf` | Section 2 |
+| `\figBlockDiagram` | `../figures/out/system-blocks.pdf` | Section 2 |
+| `\figBreadboard` | `../figures/out/breadboard-layout.pdf` | Section 3 |
+| `\figSensorBus` | `../figures/out/sensor-bus.pdf` | Section 4 |
+| `\figPiezoChannel` | `../figures/out/piezo-channel.pdf` | Section 4 |
+| `\figAdcLoading` | `../figures/out/adc-loading.pdf` | Section 4 |
 
-These names are assumptions. If the files are named differently, change the
-six definitions; nothing else refers to the names.
+If a file is renamed, change its definition; nothing else refers to the
+names.
 
 ### Report-only figures
 
@@ -143,4 +143,5 @@ named `data`.
 - Work through the section "Open items" of the PDF.
 - Bring `\draftstate` and the "State" paragraphs of sections 1, 9 and 10 up
   to date.
-- Replace the shared-figure placeholders, or check the six names.
+- Check that the six shared figures exist in `../figures/out/`, so that no
+  placeholder box is printed.
