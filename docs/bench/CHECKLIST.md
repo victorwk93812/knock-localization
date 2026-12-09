@@ -83,11 +83,11 @@ Date started: ________  Tested by: ________  Computer (OS): ________
 - [ ] Clamp diode direction verified on all 4 channels (8 diodes)
 - [ ] ADCj nodes on the meter (≈ 1.63 V expected): ______ / ______ / ______ / ______
 - [ ] t00 with the front end connected: A0–A3 ≈ 2048 counts (t09 idles lower)
-- [ ] **T9 (t09):** sample rate ______ S/s (100 000 ± 1 %) ·
-      idle counts ______ / ______ / ______ / ______ (1900 ± 150) ·
-      idle RMS ______ / ______ / ______ / ______ (< 8) ·
+- [x] **T9 (t09), 9 December, on battery:** sample rate 100 006 S/s (100 000 ± 1 %) ·
+      idle counts 1908.2 / 1908.5 / 1894.3 / 1893.3 (1900 ± 150) ·
+      idle RMS 2.47 / 2.48 / 1.03 / 2.43 (< 8) ·
       each channel answers its own disc ·
-      hardest knock: peak ______ counts, flat-top / rail: ______, board keeps running
+      hardest knock: peak 2203 counts, flat-top / rail: both limits, board keeps running
 
 **M1 done:** ________ (date)
 
