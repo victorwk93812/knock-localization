@@ -1,8 +1,9 @@
 # t09_piezo_dc — T9: piezo front end
 
-**Proves:** each piezo input idles at mid-scale with low noise, each channel
-answers its own disc, the sample rate is right, and a hard knock is limited by
-the clamps without upsetting the board.
+**Proves:** each piezo input idles at the expected level (about 1900 counts, a
+little below mid-scale) with low noise, each channel answers its own disc, the
+sample rate is right, and a hard knock is limited by the clamps without
+upsetting the board.
 
 Read the t09 notes in [../STATUS.md](../STATUS.md) first: they explain why a hard
 knock is *expected* to hit the ADC limits.
@@ -11,16 +12,18 @@ knock is *expected* to hit the ADC limits.
 
 - 4 piezo discs with leads ([../materials.md](../materials.md) §5). They can lie
   loose on the table or be taped to the offcut; they need not be glued yet.
-- Breadboard parts: 2 × 100 kΩ, 1 × 10 µF, 1 × 100 nF, and per channel 1 × 1 MΩ,
-  1 × 10 kΩ, 2 × 1N4148, 1 × 1 nF (so 4 of each, 8 diodes).
+- Breadboard parts: 2 × 10 kΩ, 1 × 10 µF, 1 × 100 nF, and per channel 1 × 100 kΩ,
+  1 × 10 kΩ, 2 × 1N4148, 1 × 1 nF (so 4 of each, 8 diodes; 6 × 10 kΩ in all).
 - 4 wires to A0–A3, multimeter.
+- Run the laptop **on battery** for this test (see
+  [Why the bias is 100 kΩ](#why-the-bias-is-100-kω)).
 
 ## The circuit
 
 Shared bias, built once:
 
 ```
-  3V3 ──[100 kΩ]──┬──[100 kΩ]── GND
+  3V3 ──[10 kΩ]───┬───[10 kΩ]── GND
                   │
                  VMID ≈ 1.65 V
                   │
@@ -37,17 +40,18 @@ One channel (build four, j = 0…3):
                                          ▲
   piezo red ───── Pj ──[10 kΩ]────┬──────┼──────┬────► Aj on the board
   (ceramic)        │              │      │      │
-                [1 MΩ]            │     ─┴─    ═╧═ 1 nF
+               [100 kΩ]           │     ─┴─    ═╧═ 1 nF
                    │              │      ▲      │
   piezo black ─── VMID          ADCj     │     GND
-  (brass)                               GND
+  (brass; or yellow)                    GND
                                     1N4148, band toward ADCj
 ```
 
 In words, per channel:
 
-- piezo **black** (brass) to VMID; piezo **red** (ceramic) to node Pj;
-- 1 MΩ from Pj to VMID;
+- piezo **black** (brass) to VMID; piezo **red** (ceramic) to node Pj. On discs
+  whose brass lead is **yellow**, read yellow for black throughout;
+- 100 kΩ from Pj to VMID;
 - 10 kΩ from Pj to node ADCj;
 - upper diode from ADCj to 3V3 with its **band at 3V3**;
 - lower diode from GND to ADCj with its **band at ADCj**;
@@ -66,13 +70,13 @@ way round, mirror the drawing.
 One channel takes four rows; leave the fifth row empty. Seen from above:
 
 ```
-         3V3  GND                                              VMID
-          +    −     a   b   c   d   e     f   g   h   i   j     +
-row 1     ○▌─D1──────○   ○   ○   ○   ○─[10 kΩ]─○   ·   ○   ○─1MΩ─○
+         3V3  GND                                                VMID
+          +    −     a   b   c   d   e     f   g   h   i   j       +
+row 1     ○▌─D1──────○   ○   ○   ○   ○─[10 kΩ]─○   ·   ○   ○─100kΩ─○
                          ▬   │
-row 2     ·    ·     ·   D2  C   ·   ·     ·   ·   ·   ·   ·     ·
-row 3     ·    ·     ·   │   │   ·   ·     ·   ·   ·   ·   ·     ·
-row 4     ·    ○─────○   ○   ○   ·   ·     ·   ·   ·   ·   ·     ·
+row 2     ·    ·     ·   D2  C   ·   ·     ·   ·   ·   ·   ·       ·
+row 3     ·    ·     ·   │   │   ·   ·     ·   ·   ·   ·   ·       ·
+row 4     ·    ○─────○   ○   ○   ·   ·     ·   ·   ·   ·   ·       ·
 row 5     (empty; the next channel starts at row 6)
 ```
 
@@ -85,16 +89,19 @@ row 5     (empty; the next channel starts at row 6)
 | Part | From | To | Note |
 |---|---|---|---|
 | 10 kΩ | 1e | 1g | Lies across the centre gap |
-| 1 MΩ | 1j | VMID rail, same height | If it is too short to lie flat, land one or two holes further along the rail |
+| 100 kΩ | 1j | VMID rail, same height | If it is too short to lie flat, land one or two holes further along the rail |
 | D1 (1N4148) | 1a | 3V3 rail | **Band at the rail.** It passes over the GND rail |
 | D2 (1N4148) | 1b | 4b | **Band at row 1** |
 | 1 nF | 1c | 4c | Spread the legs to span three rows |
 | Ground jumper | 4a | GND rail | Short solid wire, flat |
 | Wire to A*j* | 1d | Arduino pin A*j* | The only wire that leaves the breadboard |
 | Piezo red (ceramic) | 1i | | |
-| Piezo black (brass) | VMID rail, next to row 1 | | |
+| Piezo black or yellow (brass) | VMID rail, next to row 1 | | |
 
-ADCj never connects to VMID; only Pj does, through the 1 MΩ.
+ADCj never connects to VMID; only Pj does, through the 100 kΩ.
+
+The two 10 kΩ of the VMID divider go from the 3V3 rail and from the GND rail to
+the VMID rail, anywhere along it.
 
 Four channels take rows 1–4, 6–9, 11–14 and 16–19. Build channel 0 completely,
 check it, then copy it three times.
@@ -120,15 +127,17 @@ Do these with the four wires to A0–A3 **not yet plugged in**.
    in place of 1 nF on every channel. Write down which values you built.
 2. **Power on, DC volts:**
    - VMID = 1.65 ± 0.05 V.
-   - Each ADCj node reads about **1.5 V**, not 1.65 V. That is the meter's own
-     10 MΩ loading the 1 MΩ path, not a fault. A reading near 0 V or 3.3 V is a
-     fault.
+   - Each ADCj node reads about **1.63 V**, practically VMID: the meter's own
+     10 MΩ loads the 110 kΩ path from VMID (100 kΩ + 10 kΩ) by only about 1 %,
+     0.02 V. A reading near 0 V or 3.3 V is a fault.
 3. **Power off, diode mode, per channel:** red probe on ADCj, black on 3V3 →
    about 0.6 V; swapped → open. Red on GND, black on ADCj → about 0.6 V; swapped
    → open. (In circuit the "open" direction may show a slowly rising value as the
    capacitors charge; it must not show 0.6 V.)
 4. Plug in the wires to A0–A3. Run [t00_board](t00_board.md): each `piezo A*j*`
-   line should now read about 2048 counts / 1650 mV.
+   line should now read close to 2048 counts / 1650 mV. (t09 itself idles
+   lower, at about 1900 counts, because it samples continuously; see
+   [Why the bias is 100 kΩ](#why-the-bias-is-100-kω).)
 
 ## Steps
 
@@ -164,16 +173,16 @@ Phase 1, per channel:
 
 ```text
 PASS: sample rate 100000 S/s per channel (expected 100000 within 1 %)
-INFO: A0: mean 2046.3 counts (1649 mV), RMS 1.42, min 2042, max 2050 over 500000 samples
-PASS: A0: idle mean 2046.3 counts (expected 2048 +- 150 ...)
-PASS: A0: idle RMS 1.42 counts (limit 8 ...)
+INFO: A0: mean 1908.1 counts (1538 mV), RMS 2.31, min 1900, max 1916 over 500000 samples
+PASS: A0: idle mean 1908.1 counts (expected 1900 +- 150 ...)
+PASS: A0: idle RMS 2.31 counts (limit 8 ...)
 ```
 
 Phase 2, per knock and channel:
 
 ```text
 --- knock 3 (trigger on A1) ---
-INFO: knock 3 A1: min 0 max 4095 peak dev 2049 counts (1651 mV), FLAT-TOP high, AT ADC RAIL
+INFO: knock 3 A1: min 0 max 4095 peak dev 2187 counts (1762 mV), FLAT-TOP high, AT ADC RAIL
 ```
 
 `FLAT-TOP` = at least 5 samples in a row at the extreme: the signal was limited.
@@ -186,11 +195,51 @@ and saves plots of the waveforms.
 ## Pass
 
 - Sample rate within 1 % of 100 000 per channel.
-- Idle mean within 2048 ± 150 counts and idle RMS below 8 counts on all four.
+- Idle mean within 1900 ± 150 counts and idle RMS below 8 counts on all four.
 - Every channel responded to at least one knock.
 - No samples lost while armed.
 - After the hard knock the firmware is still running and the idle level returns
   (run t00 or look at the next knock's baseline).
+
+## Why the bias is 100 kΩ
+
+The first version of this circuit had 1 MΩ per channel and a VMID divider of
+100 kΩ + 100 kΩ. On the bench (9 December 2026) it idled at about 1300 counts
+and failed.
+
+- **The running ADC loads the input.** Each conversion takes a little charge
+  from the pin. At 100 000 conversions per second per channel that adds up to
+  an average current, as if a resistor of about 1 / (f × C) hung from the pin to
+  ground: with about 5.7 pF, about 1.75 MΩ. (The 5.7 pF is fitted to our
+  measurement, not taken from the datasheet.)
+- **With 1 MΩ** this made a divider: 1.65 V × 1.75 / 2.75 = 1.05 V. Measured in
+  t09: 1048, 1050, 1010, 1032 mV. The four channels' current also pulled VMID
+  itself down through the 50 kΩ source resistance of the old divider. t00, which
+  converts only a few times, read 1594–1601 mV on the same wiring.
+- **With 100 kΩ and the 10 kΩ + 10 kΩ divider** the model gives about 1.54 V
+  (1907 counts). Measured: idle mean 1908.1, 1908.4, 1894.3, 1893.2 counts
+  (1538, 1538, 1526, 1525 mV), RMS 2.3–2.6 counts. That level is right for this
+  design, so the test's limit is centred on 1900 counts, not on 2048.
+
+What the smaller resistors cost:
+
+- The bias resistor and the disc's capacitance form a high-pass filter. With a
+  10–30 nF disc its corner moves from about 5–16 Hz to about 53–160 Hz
+  (1 / (2π R C)).
+- The divider draws 165 µA instead of 16.5 µA.
+
+**Run t09 on battery for now.** The laptop's charger puts 60 Hz interference on
+all four channels. Measured on 9 December 2026 with the charger connected:
+
+| | 1 MΩ bias (old) | 100 kΩ bias (now) |
+|---|---|---|
+| Idle RMS, counts | about 14 | 6.13, 5.63, 8.74, 5.24 (A2 fails the limit of 8) |
+| Pre-trigger level | hops by about ±28 counts (56 peak-to-peak) | hops between about 1897 and 1920 counts (about ±11) |
+
+The idle mean does not change (1908.2, 1908.4, 1894.3, 1893.1 counts). But with
+the charger the trigger (60 counts) still fires without any knock: about 22
+times in roughly 60 s, mostly on A2, with peak deviations of 50–80 counts. On
+battery with the same values: RMS 2.3–2.6 counts and no false triggers.
 
 ## Write down
 
@@ -202,10 +251,11 @@ flat-topped or hit a rail; the resistor and capacitor values built.
 | Symptom | Likely cause |
 |---|---|
 | Sample rate wrong | The ADC clock setting in the firmware is wrong (it is unverified). Report the number; do not continue to t10 |
-| One channel idles near 0 or 4095 | A diode is in backwards, or the 1 MΩ is missing or in the wrong row |
-| All channels idle at the wrong level | VMID is wrong: check the two 100 kΩ and the 10 µF polarity |
+| One channel idles near 0 or 4095 | A diode is in backwards, or the 100 kΩ is missing or in the wrong row |
+| All channels idle at the wrong level | VMID is wrong: check the two 10 kΩ and the 10 µF polarity. All near 1300 counts: the old values (1 MΩ bias, 100 kΩ divider) are still fitted |
 | Idle RMS high on one channel | Floating input (wire to A*j* missing), missing 1 nF, long untwisted lead |
-| Idle RMS high on all | Hum on VMID: missing 10 µF / 100 nF |
+| Idle RMS high on all | Hum on VMID: missing 10 µF / 100 nF. Or mains pickup through the laptop's charger: run on battery |
+| Knocks reported while nobody knocks, similar size (50–80 counts) on all channels, idle RMS 5–9 | Laptop charger (60 Hz interference). Run on battery |
 | A channel never responds | Disc open or cracked (re-check with the meter), leads swapped to the wrong rows |
 | Wrong channel responds | Wires to A0–A3 crossed |
 | `inputs never settled` | An input keeps moving: floating, or someone is touching the table |

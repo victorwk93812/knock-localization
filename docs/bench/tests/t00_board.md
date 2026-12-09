@@ -44,8 +44,9 @@ soldered, nothing wired. Lay the board flat and still on the table.
   If sensors are already wired, their addresses are listed here.
 - `INFO: piezo A0…A3: <counts> = <mV>` — one reading per analog input. With
   nothing connected the pins float and **any value is fine**. Once the front end
-  is wired, each should read about 2048 counts / 1650 mV, which makes t00 a quick
-  check later.
+  is wired, each should read close to 2048 counts / 1650 mV, which makes t00 a
+  quick check later. (t09 and t10 sample continuously and idle lower, at about
+  1900 counts; see [t09](t09_piezo_dc.md).)
 - `RESULT: PASS`, then LED2 blinks slowly.
 
 ## Pass

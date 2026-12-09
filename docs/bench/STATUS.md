@@ -31,6 +31,39 @@ tests on synthetic data.
 
 ## Notes on t09 (piezo front end)
 
+- **2026-12-09: bias values changed after the first runs on hardware.** Bias
+  resistor per channel 1 MΩ → **100 kΩ**; VMID divider 100 kΩ + 100 kΩ →
+  **10 kΩ + 10 kΩ**. The ADC, sampling each channel 100 000 times a second,
+  loads the input like a resistor of about 1.75 MΩ to ground (1 / (f × C) with
+  about 5.7 pF, fitted to the measurement). With 1 MΩ the inputs idled at 1048,
+  1050, 1010, 1032 mV (about 1300 counts, FAIL); t00, which converts only a
+  few times, read 1594–1601 mV on the same wiring. With the new values: idle
+  mean 1908.1, 1908.4, 1894.3, 1893.2 counts (1538, 1538, 1526, 1525 mV), RMS
+  2.3–2.6 counts. The idle limit is now **1900 ± 150 counts**.
+  - t09 idle checks pass on hardware with the new values except the old limit
+    (A2 and A3 were 4 counts below 2048 − 150); knock response seen on all four
+    channels; hard direct knocks reach the ADC limits as expected. t09 has not
+    yet been run with the new limit.
+  - Side effects: high-pass corner with a 10–30 nF disc about 53–160 Hz (was
+    5–16 Hz); the divider draws 165 µA (was 16.5 µA).
+  - **Run t09 on battery for now.** A laptop charger puts 60 Hz interference
+    on all four channels. With the old 1 MΩ: about 56 counts peak-to-peak,
+    idle RMS 14. With the new values and the charger connected: idle mean
+    unchanged (1908.2, 1908.4, 1894.3, 1893.1 counts); idle RMS 6.13, 5.63,
+    8.74, 5.24 counts (A2 fails the limit of 8); the pre-trigger level hops
+    between about 1897 and 1920 counts (about ±11, was ±28); the trigger (60
+    counts) fires without any knock, about 22 times in roughly 60 s, mostly on
+    A2, with peak deviations of 50–80 counts. On battery with the same values:
+    RMS 2.3–2.6 counts and no false triggers.
+  - **Open: a trigger that ignores 60 Hz interference.** The acquisition
+    firmware and t10 will need one, for example a threshold scaled from the
+    idle noise, or triggering on the deviation from a short running mean. Not
+    decided yet, not implemented.
+  - The piezo leads on the brass side are yellow, not black.
+  - `capture.py` merged two firmware runs when the board was restarted while it
+    listened (`knock 1: 2200 rows`). It now starts a new file when the knock
+    numbers start again.
+
 - **Sampling is 100 000 samples/s per channel, exactly**, derived from the ADC
   clock (80 MHz ÷ 8, 25 clock cycles per conversion, 4 channels). The register
   setting for the ÷ 8 is from memory of ST's reference manual and is not modelled
@@ -44,8 +77,8 @@ tests on synthetic data.
   has to be within the STM32L475 datasheet's absolute maximum ratings (input
   voltage and injected current for analog pins). Not yet checked: the datasheet
   is not in `references/`.
-- **Thresholds are first guesses:** idle level 2048 ± 150 counts, idle noise
-  below 8 counts RMS, knock trigger 60 counts from the baseline, flat-top = 5
+- **Thresholds:** idle level 1900 ± 150 counts (set from the log of
+  9 December, see above). First guesses: idle noise below 8 counts RMS, knock trigger 60 counts from the baseline, flat-top = 5
   consecutive samples within 3 counts of the extreme. They will be set from the
   first real log.
 - **Knocks during the data dump are ignored.** Each knock takes about 0.4 s to
@@ -184,7 +217,8 @@ manual, STM32L475 datasheet).
 
 - ADC prescaler bits and conversion time (affects the piezo sample rate; t09
   checks it).
-- ADC input figures used to justify the short sampling time (5 pF, 1 kΩ).
+- ADC input figures used to justify the short sampling time (5 pF, 1 kΩ). The
+  5.7 pF behind the idle level is fitted to our own measurement.
 - STM32L475 absolute maximum pin voltage against the 3.95 V clamp.
 - LSM6DSL registers and its sensitivity at ±16 g (0.488 mg/LSB), used for the
   table reference in t00 and t06.

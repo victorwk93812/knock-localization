@@ -16,7 +16,7 @@ Results go in [CHECKLIST.md](CHECKLIST.md), milestone M1.
 
 | Part | How | Pass |
 |---|---|---|
-| Resistors 10 kΩ, 100 kΩ, 1 MΩ | Ω mode. Don't hold both leads of the 1 MΩ: your fingers read in parallel | Within ±1 % (metal film) |
+| Resistors 10 kΩ, 100 kΩ | Ω mode. Don't hold both leads of the 100 kΩ: your fingers read in parallel | Within ±1 % (metal film) |
 | 100 nF (`104`), 1 nF (`102`) | Capacitance mode; zero the meter with open leads first | 100 nF within ±20 %. 1 nF is hard to read on cheap meters; the printed code is enough |
 | 10 µF electrolytic | Capacitance mode. The stripe marks the **negative** lead | 8–12 µF |
 | 1N4148 diodes | Diode mode. Red probe on the plain end, black on the banded end; then swap | **0.55–0.70 V** forward, `OL` reversed. About 0.2–0.3 V would be a Schottky: wrong part |
@@ -113,8 +113,9 @@ The disc has two electrodes: the **brass plate** (the large outer area) and the
 and is the face that gets glued to the plate.
 
 1. Cut a red and a black lead, about 40 cm each (26 AWG stranded). Strip 3 mm and
-   tin both ends.
-2. **Black → brass rim**, on the same face as the ceramic, near the edge. Brass
+   tin both ends. (The discs built so far have a **yellow** lead in place of
+   the black one.)
+2. **Black (or yellow) → brass rim**, on the same face as the ceramic, near the edge. Brass
    takes heat well: 2–3 s.
 3. **Red → silver ceramic**, near its edge, not in the middle. Put a small dot of
    solder on the silver first, then reflow the tinned wire onto it. **Keep it

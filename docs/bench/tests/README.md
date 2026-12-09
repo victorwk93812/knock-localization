@@ -13,7 +13,7 @@ explained once in [../README.md](../README.md) §3.
 | [t05_odr_sat](t05_odr_sat.md) | T5 | Sample rate is right; the hardest knock doesn't saturate | same, mounted for the knock part |
 | [t06_noise](t06_noise.md) | T6 | Noise of every sensor; trigger threshold | same |
 | [t07_capture](t07_capture.md) | T7, T8 | Knock waveforms: mounting comparison, gain calibration | 2 modules (T8) or all (T7) |
-| [t09_piezo_dc](t09_piezo_dc.md) | T9 | Piezo front end idles at mid-scale and survives a hard knock | piezo front end |
+| [t09_piezo_dc](t09_piezo_dc.md) | T9 | Piezo front end idles at the expected level and survives a hard knock | piezo front end |
 | [t10_piezo_time](t10_piezo_time.md) | T10, T11 | Arrival order and time differences; ring-down | piezos on the plate |
 | [t13_recovery](t13_recovery.md) | T13 | The firmware survives unplugged sensors for 30 min | everything |
 

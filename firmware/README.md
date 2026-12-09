@@ -58,7 +58,7 @@ file).
 `t03`–`t07` and `t13` take `--features knock-bench/quick`, which shortens them
 to about 10 s for a smoke run. They share `knock_bench::imu` (array bring-up
 and round-robin FIFO readout).
-| `t09_piezo_dc` | T9 | piezo front end on A0..A3 | 5 s idle: mean 2048 ± 150 counts, RMS < 8 counts, sample rate 100 kS/s ± 1 %. Then knocks until the button: min / max / peak, flat-top (clamp) and ADC-rail flags per channel, CSV of −1…+10 ms; all four channels must respond |
+| `t09_piezo_dc` | T9 | piezo front end on A0..A3 | 5 s idle: mean 1900 ± 150 counts (the running ADC loads the 100 kΩ bias), RMS < 8 counts, sample rate 100 kS/s ± 1 %. Then knocks until the button: min / max / peak, flat-top (clamp) and ADC-rail flags per channel, CSV of −1…+10 ms; all four channels must respond |
 | `t10_piezo_time` | T10, T11 | piezo front end on A0..A3 | per knock: onset time per channel (8 σ, skew-corrected), arrival order, Δt to the earliest, peaks; CSV of −1…+10 ms + `# knock <n> onsets_us,…`. With `--features knock-bench/long-window`: 500 ms peak-hold window and ring-down time per channel (`# knock <n> ringdown_us,…`) |
 
 Every test prints the same report over defmt and then idles blinking LED2:
@@ -130,7 +130,7 @@ for sample in fifo::frames(&buf[..n]) {
 | `report` | `Report` (`begin`, `check`, `pass`, `fail`, `finish`), macros `check!` `pass!` `fail!` `note!` `row!`, `Verdict`, `idle_blink`, `CsvWriter`. |
 | `scan`, `drivers` | Re-exports of `knock_drivers::scan` and `knock_drivers`. |
 | `imu` | The nine-sensor array: `bring_up(&mut port)` → `ImuArray`; `drain_round`, `drain`, `init_sensor` (configure, read back, check the FIFO fills; about 42 ms), `log_diagnostics`, `probe`, `flush_all`, `park`; `Fault` (`answered()` = present but not usable); `probe_pin(board.probe)` (Arduino D2 = PD14), `start_watchdog(board.iwdg, timeout)`, `take_watchdog_reset_flag`. The mux policy is documented at the top of `imu.rs`. |
-| `piezo` | `Piezo::new(board.piezo)`: ADC1 scanning A0..A3 into a circular DMA buffer at exactly 100 kS/s per channel (2.5 µs scan skew); `read_chunk`, `idle`, `settle`, `capture`, `write_window`; `read_levels` for a one-off blocking readout; `PiezoIrqs`. Rate and sampling-time derivation at the top of `piezo.rs`. |
+| `piezo` | `Piezo::new(board.piezo)`: ADC1 scanning A0..A3 into a circular DMA buffer at exactly 100 kS/s per channel (2.5 µs scan skew); `read_chunk`, `idle`, `settle`, `capture`, `write_window`; `read_levels` for a one-off blocking readout; `PiezoIrqs`. Rate, sampling-time and idle-level derivation at the top of `piezo.rs`. |
 
 ### Sensor diagnostics
 
