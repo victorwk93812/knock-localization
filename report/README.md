@@ -110,7 +110,7 @@ Drawn in `figures/*.tex` and included with `\ownfig{file}{caption}{label}`:
 | `quantization-floor.tex` | Cells, cell centres, test grid | none |
 | `odr.tex` | Measured output rate per sensor | `odr.csv` (logs) |
 | `noise.tex` | Measured noise per sensor | `noise.csv` (logs) |
-| `tdoa-dop.tex` | Dilution of precision of the arrival-time method | `tdoa_dop.csv` (model) |
+| `tdoa-dop.tex` | Dilution of precision of the arrival-time method, for the disc positions planned and built | `tdoa_dop.csv` (model) |
 
 ## Regenerating the plot data
 
@@ -131,7 +131,8 @@ python3 report/scripts/model_curves.py    # computed curves; prints every calcul
   and prints the numbers quoted in sections 4, 6, 9 and 10 (filter corners,
   clamp currents, the ADC-loading model, plate constants and wave speeds,
   mode count, quantization floor, bus budget, latency, dilution of
-  precision). Run it to check a calculation in the text.
+  precision for both sets of disc positions, disc clearances and delays).
+  Run it to check a calculation in the text.
 
 The directory is called `plotdata` because the repository ignores directories
 named `data`.

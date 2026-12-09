@@ -161,13 +161,17 @@ board resets on a hard knock: stop; the clamps are not working.
 \testhead{t10\_piezo\_time (T10, T11): arrival times and ring-down}{the disc nearest to a
 knock responds first, a centre knock arrives at all four at nearly the same time, and the
 time differences give a wave speed (T10). How long the plate rings (T11).}
-\testpart{Needs.} t09 passed; the discs glued at their positions; the plate on its feet.
+\testpart{Needs.} t09 passed; the discs glued at their positions, $(\pm13, \pm5)$~cm; the
+plate on its feet.
 \testpart{Steps, T10.} File 1: three knocks beside each disc in the order P0 to P3. File
-2: ten knocks at the centre. File 3: ten knocks at one marked off-centre point, analysed
+2: ten knocks at the centre, which is \qty{13.9}{\centi\metre} from all four discs. File 3:
+ten knocks at one marked off-centre point whose four distances to the discs differ, for
+example the grid point $(-8, 4)$, analysed
 with \code{capture.py --replay <file> --known-pos=x,y}.
 \testpart{Steps, T11.} The same test built with \code{long-window}; a few knocks at
 different places, one of them hard.
-\testpart{Pass.} T10, judged by the experimenter: the disc knocked at is first every time;
+\testpart{Pass.} T10, judged by the experimenter: the disc knocked at is first every time
+(the other disc on the same short edge, \qty{10}{\centi\metre} away, is expected second);
 the four onsets of a centre knock lie within about \qty{100}{\micro\second}; the speed
 estimate is stable from knock to knock. T11: every channel settles within
 \qty{500}{\milli\second}.

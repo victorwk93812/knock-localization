@@ -1,8 +1,9 @@
 \section{Design history}
 \label{app:history}
 
-Two changes shaped the design described in this report: the second version of the
-proposal, and the change of the piezo bias network after the first bench measurement. A
+Three changes shaped the design described in this report: the second version of the
+proposal, the change of the piezo bias network after the first bench measurement, and the
+move of the piezo discs towards the short edges while the plate was being assembled. A
 number of smaller changes followed from individual tests; they are collected at the end.
 
 \subsection{From the first to the second proposal}
@@ -77,6 +78,41 @@ low high-pass corner and a small divider current.
         to the new values.
 \end{enumerate}
 
+\subsection{The positions of the piezo discs}
+\label{sec:history-discs}
+
+The proposal placed the four discs at the inner grid intersections,
+$(\pm5, \pm3.33)$~\unit{\centi\metre}.
+
+\begin{enumerate}
+  \item \textbf{Calculation} (for this report, before the discs were glued). The position
+        error of the arrival-time method is $v_\mathrm{eff}\,\sigma_t$ times a geometric
+        factor (\cref{eq:dop}). For the planned positions that factor has a median of 8.2
+        over the 35 points of the test grid and reaches 16.8; only 9 points are at 2 or
+        below. A median error of \qty{2}{\centi\metre} would have needed onset times good
+        to \qtyrange{5}{11}{\micro\second}.
+  \item \textbf{Change} (10 December 2026). Discs at $(\pm13, \pm5)$~\unit{\centi\metre}:
+        P0 $(-13, +5)$, P1 $(+13, +5)$, P2 $(+13, -5)$, P3 $(-13, -5)$, on the same ADC
+        inputs as before. The centre of each disc is \qty{2}{\centi\metre} from a short
+        edge and \qty{5}{\centi\metre} from a long edge.
+  \item \textbf{Result, computed.} Median 1.55, largest value 4.9 (the four corner points
+        of the grid), 21 points at 2 or below (\cref{tab:dop}). This is geometry and has
+        not been measured.
+  \item \textbf{Cost.} The factor at the plate centre rises from 1.08 to 1.49. The first
+        edge reflection follows the direct wave after
+        \qtyrange{0.09}{0.18}{\milli\second} instead of \qtyrange{0.3}{0.6}{\milli\second}.
+        The plate centre is \qty{13.9}{\centi\metre} from every disc instead of
+        \qty{6.0}{\centi\metre}.
+  \item \textbf{Not chosen.} Discs in the corners, $(\pm13, \pm8.3)$~\unit{\centi\metre},
+        would give a median of 1.16 and at most 1.38, but the feet stand there.
+  \item \textbf{Follow-up.} The feet are limited to \qtyproduct{2.5 x 2.5}{\centi\metre}
+        so that they keep \qty{6.5}{\milli\metre} from the discs. Both language versions of
+        the proposal, the assembly and test procedures, the recording script (which uses
+        the positions for the wave-speed fit) and its test data were updated. No test
+        point had to move: the nearest ones, $(\pm12, \pm4)$, are \qty{1.4}{\centi\metre}
+        from a disc centre.
+\end{enumerate}
+
 \subsection{Smaller changes from the bring-up}
 
 \begin{longtable}{@{}L{2.3cm}L{5.4cm}L{6.4cm}@{}}
@@ -101,4 +137,5 @@ low high-pass corner and a small divider current.
   9 Dec & Piezo bias network & Above \\
   9 Dec & Piezo tests on battery & Mains interference with the charger (\cref{sec:hum}) \\
   9 Dec & Recording script starts a new file when the knock numbers start again & Two runs were merged into one file after a restart \\
+  10 Dec & Piezo discs moved to $(\pm13, \pm5)$~cm & Geometric dilution of the arrival-time method (\cref{sec:history-discs}) \\
 \end{longtable}

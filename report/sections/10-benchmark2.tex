@@ -9,8 +9,8 @@ not, the reason is part of the result.
 \textbf{State on \draftstate:} none of the methods is implemented and there is no data.
 This section gives each method with its model, its unknowns, what it needs from the
 hardware, and what the physics of \cref{sec:physics} leads us to expect. One expectation,
-the geometric limit of the arrival-time method in \cref{sec:b2-tdoa}, is computed here for
-the first time and affects the layout.
+the geometric limit of the arrival-time method in \cref{sec:b2-tdoa}, was computed for this
+report and changed the layout: the piezo discs were moved before they were glued.
 
 \begin{table}[htbp]
   \centering
@@ -122,7 +122,7 @@ equal on all channels, which cancels in differences) and a zero-phase filter (wh
 a precursor before the true onset) has to be made on recorded signals.}
 
 \paragraph{Time resolution.} The largest possible difference between two discs is
-\qtyrange{0.27}{0.53}{\milli\second} (\cref{sec:regimes}), that is 27 to 53 sample periods
+\qtyrange{0.62}{1.24}{\milli\second} (\cref{sec:regimes}), that is 62 to 124 sample periods
 at \qty{100}{\kilo\sample\per\second}. One sample period corresponds to
 \qtyrange{2.3}{4.5}{\milli\metre} of path. Sampling is not the limit.
 
@@ -139,18 +139,23 @@ the four discs, the least-squares estimate has the position error
 where row $j$ of the $4 \times 3$ matrix $G$ is $(u_{jx},\, u_{jy},\, 1)$ and
 $\mathbf u_j = (\mathbf r - \mathbf p_j)/\lVert \mathbf r - \mathbf p_j \rVert$ is the unit
 vector from disc $j$ to the knock. The factor DOP, the dilution of precision familiar from
-satellite navigation, depends only on geometry. \Cref{fig:tdoa-dop} shows it for our disc
-positions.
+satellite navigation, depends only on geometry. \Cref{fig:tdoa-dop} shows it for two sets
+of disc positions: those of the proposal and those that were built. Everything in this
+paragraph and the following ones is computed from \cref{eq:dop} with
+\file{scripts/model_curves.py}; none of it is a measurement.
 
 \ownfig{tdoa-dop}{Dilution of precision of the arrival-time method over the plate,
-computed from \cref{eq:dop} for the four discs at $(\pm5, \pm3.33)$~cm (circles). The
-position error is this factor times $v_\mathrm{eff}\,\sigma_t$. White dots: the test grid.
-Computed, not measured.}{fig:tdoa-dop}
+computed from \cref{eq:dop}: (a) for the discs at the four inner grid intersections, as
+first planned; (b) for the discs as built. Circles: the discs. White dots: the test grid.
+The position error is this factor times $v_\mathrm{eff}\,\sigma_t$. Both maps use the same
+colour scale. Computed, not measured.}{fig:tdoa-dop}
 
-At the plate centre the factor is 1.08. It stays below 2 only in and near the rectangle
-spanned by the discs, and rises steeply outside: 3.5 at $(8, 0)$, 4.4 at $(0, 8)$, 8.2 at
-$(8, 4)$, 12.8 at $(12, 0)$ and 14.9 at $(12, 8)$. Over the 35 points of the test grid the
-median is 8.2, and only 9 points have a factor of 2 or less. The reason is geometric: seen
+\paragraph{The planned positions.} The proposal placed the discs at the four inner grid
+intersections, $(\pm5, \pm3.33)$~cm. There the factor is 1.08 at the plate centre. It stays
+below 2 only in and near the rectangle spanned by the discs, and rises steeply outside:
+3.5 at $(8, 0)$, 4.4 at $(0, 8)$, 8.2 at $(8, 4)$, 12.8 at $(12, 0)$ and 16.8 at
+$(12, 4)$. Over the 35 points of the test grid the median is 8.2, and only 9 points have a
+factor of 2 or less. The reason is geometric: seen
 from a point far outside the disc rectangle the four discs lie in nearly the same
 direction, the unit vectors $\mathbf u_j$ are nearly equal, and the arrival-time
 differences then determine the \emph{direction} of the knock well and its \emph{distance}
@@ -161,28 +166,88 @@ path error $v_\mathrm{eff}\sigma_t$ must not exceed \qty{2.4}{\milli\metre}, whi
 \qtyrange{225}{451}{\metre\per\second} is an onset error of \qtyrange{5}{11}{\micro\second}:
 about one sample period or less, on every disc, for an onset that rises out of the noise
 over a fair fraction of a period of the wave (\qty{125}{\micro\second} at
-\qty{8}{\kilo\hertz}). Within the disc rectangle the same target allows
-\qtyrange{41}{82}{\micro\second}.
+\qty{8}{\kilo\hertz}). Method 2c alone would have met the \qty{2}{\centi\metre} target only
+in the central part of the plate.
 
-This is a result of the present draft and was not in the proposal, which placed the discs
-at the centres of the four inner cell crossings. It has three consequences.
+\paragraph{The move.} This result was not in the proposal. It was obtained while the plate
+was being assembled and before anything was glued, so the discs could still be moved. On
+10~December 2026 they were moved outwards to $(\pm13, \pm5)$~cm, \qty{2}{\centi\metre} from
+the short edges, so that most of the plate lies inside or close to the rectangle they span.
+\Cref{tab:dop} compares the two layouts.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Dilution of precision of the arrival-time method for the disc positions first
+  planned and those built. Computed from \cref{eq:dop}, not measured. By symmetry each
+  point stands for its mirror images.}
+  \label{tab:dop}
+  \begin{tabular}{@{}lrr@{}}
+    \toprule
+    & Planned, $(\pm5, \pm3.33)$ & Built, $(\pm13, \pm5)$ \\
+    \midrule
+    Plate centre $(0, 0)$ & 1.08 & 1.49 \\
+    $(4, 4)$ & 1.94 & 1.55 \\
+    $(8, 0)$ & 3.46 & 1.12 \\
+    $(8, 4)$ & 8.21 & 1.33 \\
+    $(12, 0)$ & 12.83 & 1.11 \\
+    $(12, 4)$ & 16.83 & 1.11 \\
+    $(0, 8)$ & 4.38 & 2.16 \\
+    $(8, 8)$ & 9.68 & 2.34 \\
+    Corner point $(12, 8)$ & 14.93 & 4.94 \\
+    \midrule
+    Test grid, median of 35 points & 8.21 & 1.55 \\
+    Test grid, largest value & 16.83 & 4.94 \\
+    Test grid, points at 2 or below & 9 & 21 \\
+    Whole plate, share of area at 2 or below & \qty{17}{\percent} & \qty{62}{\percent} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+With the discs as built the median over the test grid falls from 8.2 to 1.55 and the
+largest value from 16.8 to 4.9. The 21 points at 2 or below are the three middle rows of
+the grid, $|y| \le \qty{4}{\centi\metre}$. The 14 points above 2 are the two rows at
+$y = \pm\qty{8}{\centi\metre}$, which lie outside the disc rectangle in $y$: 2.2 to 2.3 for
+the ten inner points of these rows and 4.9 for the four corner points. For a position
+error of \qty{2}{\centi\metre} the path error may now be \qty{12.9}{\milli\metre} at the
+median, an onset error of \qtyrange{29}{57}{\micro\second} (three to six sample periods)
+instead of \qtyrange{5}{11}{\micro\second}; at the corner points it is
+\qty{4.1}{\milli\metre}, or \qtyrange{9}{18}{\micro\second}.
+
+The move has a price, and positions that would have been better still were not available.
 \begin{itemize}
-  \item Method 2c alone should be expected to meet the \qty{2}{\centi\metre} target only in
-        the central part of the plate. Its error map should resemble \cref{fig:tdoa-dop},
-        which is a prediction that the measurement can confirm or refute.
-  \item The methods are complementary: arrival times give the direction from the centre
-        and the amplitudes of the outer accelerometers give the distance. This is an
-        argument for the combined features of 2d.
-  \item Discs nearer the corners would lower the factor over the whole plate.
-        \todo{Decide whether to move the discs outwards before they are glued (for discs at
-        $(\pm12, \pm8)$~cm the factor can be computed with the same script), weighing this
-        against cable length, the feet near the corners and stronger edge reflections at a
-        disc close to an edge.}
+  \item \emph{The centre gets worse,} from 1.08 to 1.49. Seen from the middle of the plate
+        the discs now lie mostly to the left and right, so the arrival times determine $x$
+        well and $y$ less well.
+  \item \emph{Earlier reflections.} Each disc is \qty{2}{\centi\metre} from a short edge,
+        and the reflection from that edge follows the direct wave after
+        \qtyrange{0.09}{0.18}{\milli\second} instead of \qtyrange{0.3}{0.6}{\milli\second}
+        (\cref{sec:regimes}).
+  \item \emph{Longer paths.} The plate centre is \qty{13.9}{\centi\metre} from every disc
+        instead of \qty{6.0}{\centi\metre}. The wave arrives weaker and, being dispersive,
+        with a front that has spread out further, which makes the onset harder to time.
+  \item \emph{Corner positions} would lower the factor further: for discs at
+        $(\pm13, \pm8.3)$~cm it is 1.16 in the median and at most 1.38 over the test grid.
+        The corners are where the feet stand (\cref{sec:isolation}), so these positions
+        were not used. A foot must also keep clear of the discs where they are now, which
+        limits its size to \qtyproduct{2.5 x 2.5}{\centi\metre}.
 \end{itemize}
 
-\paragraph{Reflections.} The first reflection reaches a disc \qtyrange{0.3}{0.6}{\milli\second}
-after the direct wave (\cref{sec:regimes}); for a knock near an edge the reflected wave
-follows the direct one almost immediately. Only the first departure from the noise is used
+\paragraph{Consequences.}
+\begin{itemize}
+  \item With onset times good to a few sample periods, method 2c can be expected to meet
+        the \qty{2}{\centi\metre} target over most of the plate. Its weakest places are
+        predicted to be the corners and the strips along the long edges. Its error map
+        should resemble \cref{fig:tdoa-dop}(b), which is a prediction that the measurement
+        can confirm or refute.
+  \item The methods remain complementary. Outside the disc rectangle, here the strips
+        along the long edges, the arrival times give the direction better than the
+        distance, and the amplitudes of the outer accelerometers can supply the rest. This
+        is an argument for the combined features of 2d.
+\end{itemize}
+
+\paragraph{Reflections.} The first reflection reaches a disc as little as
+\qtyrange{0.09}{0.18}{\milli\second} after the direct wave (\cref{sec:regimes}); for a
+knock near an edge the reflected wave follows the direct one almost immediately. Only the first departure from the noise is used
 as the onset (\cref{sec:piezo-processing}).
 
 \paragraph{State of the prerequisites.} The onset detector exists in the firmware and is
