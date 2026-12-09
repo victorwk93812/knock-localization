@@ -1,0 +1,39 @@
+% Dilution of precision of the arrival-time method (2c) over the plate:
+% position RMS error divided by (wave speed x RMS onset-time error).
+% Computed, not measured. Data: figures/plotdata/tdoa_dop.csv
+% (scripts/model_curves.py).
+\begin{tikzpicture}
+  \begin{axis}[
+      width=0.72\linewidth, height=0.48\linewidth,
+      scale only axis,
+      view={0}{90},
+      xmin=-15, xmax=15, ymin=-10, ymax=10,
+      xlabel={$x$ (cm)}, ylabel={$y$ (cm)},
+      tick label style={font=\footnotesize}, label style={font=\small},
+      colormap/viridis,
+      colorbar,
+      colorbar style={
+        ylabel={dilution of precision}, ylabel style={font=\small},
+        tick label style={font=\footnotesize},
+        ytick={1,2,3,5,8,12,16,20},
+      },
+      point meta min=1, point meta max=20,
+      axis on top,
+    ]
+    \addplot3[contour filled={levels={1,1.5,2,3,5,8,12,16,20}}, mesh/cols=61]
+      table[col sep=comma, x=x_cm, y=y_cm, z=dop]{figures/plotdata/tdoa_dop.csv};
+    % piezo discs (27 mm diameter)
+    \foreach \px/\py in {-5/3.333, 5/3.333, 5/-3.333, -5/-3.333} {
+      \edef\temp{\noexpand\draw[white, thick, fill=white, fill opacity=0.25]
+        (axis cs:\px,\py) circle[radius=1.35];}
+      \temp
+    }
+    % test grid
+    \foreach \gx in {-12,-8,-4,0,4,8,12} {
+      \foreach \gy in {-8,-4,0,4,8} {
+        \edef\temp{\noexpand\fill[white] (axis cs:\gx,\gy) circle[radius=1.1pt];}
+        \temp
+      }
+    }
+  \end{axis}
+\end{tikzpicture}

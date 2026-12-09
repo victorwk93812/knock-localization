@@ -1,0 +1,574 @@
+\section{Bring-up and verification}
+\label{sec:bringup}
+
+\subsection{Method}
+\label{sec:method}
+
+The hardware was brought up in small steps, each with its own test program and a pass
+criterion written down before the test was run. The rule was to add one thing at a time:
+when a test fails, the fault is in the thing just added.
+
+\paragraph{One firmware binary per test.} Each test of the plan (T1 to T14 in the
+proposal) that can be automated is a separate program, named \code{t00} to \code{t13}.
+Flashing and running one is a single command. Every program prints a report of the same
+shape,
+\begin{logtext}
+=== T02 mux scan ===
+PASS: mux answers at 0x70
+FAIL: ch3: nothing at 0x68: check this channel's SDA/SCL/power ...
+INFO: verdict: failing channels: 3
+RESULT: FAIL (1 failed)
+\end{logtext}
+in which \code{PASS} and \code{FAIL} lines are checks against a criterion, \code{INFO}
+lines are measurements to be written down, and the last line is the verdict. Afterwards
+the green LED blinks slowly for a pass and fast for a fail, so the result is visible
+without the terminal. A failing check says what to look at.
+
+\paragraph{Written procedures and criteria.} Each test has a page giving the wiring, the
+steps, the expected output, the criterion, and a table of likely causes for each way it
+can fail (condensed in \cref{app:procedures}). A checklist collects the measured values by
+milestone.
+
+\paragraph{Saved logs.} The log of every run worth keeping is saved as a text file named
+by date, time and test, and committed to the repository together with an index that says
+what the hardware and the firmware were at the time and whether the run is still valid. A
+run that failed, or that passed for the wrong reason, is kept and marked, not deleted. All
+measured values in this section are taken from these files; the file is named with each
+result. The logs of 9 December are on the branch \code{docs/t09-result}, which had not
+been merged into the main branch when this draft was written.
+
+\paragraph{Recorded waveforms.} Tests that record data send it over the serial port as
+text; a Python script (\file{host/bench/capture.py}) saves each run to a file, prints a
+summary and writes plots. The script's parsing and analysis are covered by tests on
+synthetic data, so that it could be written before the hardware worked.
+
+\paragraph{Tests of the tests.} The driver logic and the decision logic of the test
+programs live in the hardware-independent crate and are unit-tested on a PC. This did not
+prevent two cases in which a test reported a pass on faulty hardware
+(\cref{sec:t04,sec:t05}); both were faults in what the test \emph{checked}, not in the
+code that was unit-tested, and both led to a stricter test.
+
+\subsection{Summary}
+
+\Cref{tab:tests} lists all tests and their state on \draftstate.
+
+\begin{longtable}{@{}L{1.0cm}L{1.1cm}L{4.5cm}L{3.9cm}L{3.6cm}@{}}
+  \caption{Bring-up tests: criterion and state. \enquote{Plan} is the test number in the
+  proposal.}\label{tab:tests}\\
+  \toprule
+  Test & Plan & Proves & Criterion & State and result \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Test & Plan & Proves & Criterion & State and result \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  t00 & --- & Board, probe, serial port and tools work & Onboard accelerometer answers and reads \qty{1}{\gee}; serial echo clean & Run; no log saved \\
+  t01 & T1 & Each module is a BMI160, strapped correctly, and reads \qty{1}{\gee} & \reg{CHIP\_ID} \texttt{0xD1} at the expected address; 360--440 samples in \qty{1}{\second} & Run; no log saved \\
+  t02 & T2 & Each multiplexer channel reaches one sensor; I8 on the trunk & All 8 channels and I8 found; \texttt{0x68} absent with all channels off & \textbf{Pass} (5 and 9 Dec) \\
+  t03 & T3 & The bus carries $10^6$ transfers & 0 errors on every sensor & \textbf{Pass}: 0 errors in \qty{156}{\second} \\
+  t04 & T4 & Nine sensors are read every \qty{20}{\milli\second} for \qty{10}{\minute} & No overflow; round below \qty{20}{\milli\second}; frame counts within \qty{\pm4}{\percent} & \textbf{Pass}: longest round \qty{19.4}{\milli\second} \\
+  --- & T14 & Supply current & A few tens of \unit{\milli\ampere} at most & Not measured \\
+  t05 & T5 & Output rate; hardest knock does not saturate & Rates within \qty{\pm4}{\percent}; no axis at \qty{15.5}{\gee} & Rates \textbf{pass} (\qtyrange{388.5}{405.3}{\per\second}); knock part to be repeated on the plate \\
+  t06 & T6 & Noise of each sensor & All deliver; none above $3\times$ the median & \textbf{Pass} on the breadboard: median \qty{4.51}{\milli\gee}; to be repeated on the plate \\
+  t07 & T7, T8 & Gain calibration; mounting comparison & Symmetry within \qty{10}{\percent} after calibration & Not run (needs the plate) \\
+  t09 & T9 & Piezo inputs idle at the expected level and survive a hard knock & Rate within \qty{1}{\percent}; idle $1900\pm150$ counts; noise below 8 counts; all channels respond & \textbf{Pass} on battery (9 Dec) \\
+  t10 & T10, T11 & Arrival order and times; ring-down & Nearest disc first; centre knock symmetric & Not run (needs the plate) \\
+  t13 & T13 & \qty{30}{\minute} run with sensors unplugged and replugged & No watchdog reset; all sensors recovered & Not run \\
+  --- & T12 & Latency, false triggers, table bumps & \qty{100}{\milli\second}; about 0 per \qty{10}{\minute} & Not run (needs Benchmark~1) \\
+\end{longtable}
+
+\subsection{t00: board self-check}
+
+\paragraph{Purpose.} To separate faults of the tool installation and the board from
+faults of our own hardware, before anything is attached.
+
+\paragraph{Set-up and criterion.} The Discovery board alone, lying flat. The program
+blinks the LED, checks that the onboard LSM6DSL identifies itself (\texttt{0x6A}) and
+measures an acceleration between 0.8 and \qty{1.2}{\gee}, scans the sensor bus, reads the
+four analog inputs once each, and echoes lines on the serial port, which a script on the
+laptop checks at \qty{921600}{\baud}.
+
+\paragraph{Result.} The test has been run and passed, according to the project's status
+notes; no log was saved, and the checklist entries (measured acceleration, clean echo)
+are empty. It has not been repeated since the clock of the onboard sensor bus was changed
+(\cref{sec:i2c-clock}). \todo{Run t00 again, save the log, and record whether the serial
+echo is clean at \qty{921600}{\baud}.}
+
+\paragraph{What it gave later.} Because t00 converts each analog input only a few times,
+its readings of the piezo inputs (\qtyrange{1594}{1601}{\milli\volt} on the first bias
+network) became the reference without sampling load in \cref{sec:adc-load}.
+
+\subsection{t01: incoming check of each module}
+\label{sec:t01}
+
+\paragraph{Purpose.} Each of the ten modules, alone on the bus without the multiplexer:
+does it answer at the address its strap selects, is it a BMI160, does it accept the
+configuration, and does it read gravity?
+
+\paragraph{Criterion.} Address \texttt{0x68} (\texttt{0x69} for module~8);
+\reg{CHIP\_ID} $=$ \texttt{0xD1}; 360 to 440 samples in one second; an acceleration
+between 0.9 and \qty{1.1}{\gee}.
+
+\paragraph{Result.} The test has been run on the modules. No log was saved and the
+per-module table of the checklist is empty. \todo{Repeat t01 for the record when a module
+is next off the plate, or record that the later array tests supersede it: every module in
+the array has since identified itself in t02 and delivered its samples in t04.}
+
+\paragraph{What it changed.} The first run of this test was the first time the firmware
+talked to a sensor, and it led to the two changes to the bus described in
+\cref{sec:i2c-clock}: the peripheral clocked from the \qty{16}{\mega\hertz} oscillator,
+because the timing values computed at \qty{80}{\mega\hertz} were silently truncated to a
+set-up time without margin, and blocking transfers.
+
+In the same session, with chip select wired to the breadboard rail, seven modules stopped
+answering together between two tests and came back after a power cycle: the switch of the
+BMI160's interface to SPI on a rising edge of chip select (\cref{sec:module-prep}). The
+straps were then soldered on the modules.
+
+\subsection{t02: multiplexer scan}
+\label{sec:t02}
+
+\paragraph{Purpose.} The multiplexer answers; each of its eight channels reaches exactly
+one sensor; I8 is visible beside it on the trunk.
+
+\paragraph{Set-up.} Multiplexer and all nine modules on the breadboard, four wires per
+module.
+
+\paragraph{Criterion.} The multiplexer answers at \texttt{0x70}. For each channel $k$:
+the control register reads back $1 \ll k$; a device at \texttt{0x68} is present with
+\reg{CHIP\_ID} \texttt{0xD1}; \texttt{0x69} and \texttt{0x70} remain visible. With all
+channels off, \texttt{0x68} is absent. I8 answers at \texttt{0x69}.
+
+\paragraph{Result.} All 28 checks pass in \logfile{2026-12-05_131612_t02.log} and again in
+the last check before gluing, \logfile{2026-12-09_164649_t02.log}. The scan takes about
+\qty{50}{\milli\second}.
+
+The index of results also describes a run of 4 December that failed: with the modules
+freshly soldered and the unused strap wires just removed, the bus hung with both lines low
+when channel~2 was switched on, and the fault went away when the wiring was re-seated; the
+cause was not recorded. \todo{The file committed under that name,
+\logfile{2026-12-04_t02_soldered.log}, contains a passing run, not the failed one. Find
+the log of the failed run or correct the index.}
+
+\paragraph{Use.} t02 takes less than a second and is the quickest check that every cable
+is still connected. It is repeated after gluing.
+
+\subsection{t03: bus integrity}
+\label{sec:t03}
+
+\paragraph{Purpose.} Random bus errors later look like missed knocks. The bus must carry a
+large number of transfers to all nine sensors, over the wires that will be used on the
+plate, without a single error.
+
+\paragraph{Set-up.} The full array at \qty{400}{\kilo\hertz}. One round visits the nine
+sensors: select the channel, read \reg{CHIP\_ID}, read six data bytes (26 transfers per
+round). Every transfer is counted for its sensor as good, not acknowledged, timed out,
+wrong identity or other.
+
+\paragraph{Criterion.} One million transfers, zero errors on every sensor.
+
+\paragraph{Result.} \logfile{2026-12-05_131714_t03.log}: \num{1000000} transfers in
+\qty{156}{\second} (6400 per second), zero errors of any class on all nine sensors, no bus
+recovery needed. Each multiplexed sensor received about \num{115385} transfers, I8
+\num{76922}.
+
+\paragraph{What it settled.} The modules' own pull-ups are sufficient
+(\cref{sec:pullups}); neither the additional pull-up nor the \qty{100}{\kilo\hertz}
+fallback is needed. The test used the breadboard arrangement; the cables will lie
+differently on the plate. \todo{Repeat t03 on the assembled plate with the cables taped in
+their final routing.}
+
+\subsection{t04: throughput}
+\label{sec:t04}
+
+\paragraph{Purpose.} The firmware can empty nine sensor buffers every
+\qty{20}{\milli\second} for ten minutes without losing a sample.
+
+\paragraph{Criterion.} All nine sensors ready; no buffer overflow; no bus error; the
+longest round shorter than the \qty{20}{\milli\second} period; and (added after the first
+run) every sensor's frame count within \qty{\pm4}{\percent} of
+$\qty{400}{\hertz} \times$ the run time.
+
+\paragraph{Result.} \logfile{2026-12-05_132410_t04.log}, \qty{600}{\second},
+\num{29999} rounds: pass.
+\begin{itemize}
+  \item Round duration: minimum \qty{13.21}{\milli\second}, average
+        \qty{14.36}{\milli\second}, maximum \qty{19.36}{\milli\second}.
+  \item Highest buffer level seen: 9 to 15 frames (170 would be full).
+  \item No overflow, no bus error, no bus recovery.
+  \item Frames received: between \qty{-2.84}{\percent} and \qty{+1.28}{\percent} of the
+        nominal count (\cref{tab:modules}).
+\end{itemize}
+A sensor read every \qty{20}{\milli\second} holds 8 frames. The highest levels rise from
+I0 (9 frames) to I8 (15 frames); they were reached within the first minute and did not
+change afterwards. Fifteen frames are \qty{38}{\milli\second} of data, more than the
+round times above can account for. \todo{Find out when the highest buffer levels occur
+(probably in the first rounds after the buffers are flushed) and exclude the start-up
+from the statistic if so.}
+
+The longest round came within \qty{0.64}{\milli\second} of the period. The test passes,
+but the margin is thin, as the bus budget of \cref{sec:bus-budget} already showed. A round
+that overruns is not a failure of the acquisition (the buffers hold
+\qty{425}{\milli\second}); it only delays the next round. \todo{Find out what makes the
+occasional round take \qty{19}{\milli\second} when the average is \qty{14}{\milli\second}
+(the distribution of round times was not recorded, only its extremes).}
+
+\paragraph{Finding: a module that delivered nothing, and a test that passed anyway.} The
+first full run (\logfile{2026-12-03_t04_full.log}) ended with these lines:
+\begin{logtext}
+sensor | frames | expected | dev %  | max level | overflows | I2C errors
+   I1  | 237963 |   239984 |  -0.84 |        10 |         0 |          0
+   I2  |      0 |   239983 | -100.00 |         0 |         0 |          0  <- frame count outside +-2 %
+   I4  | 233061 |   239983 |  -2.88 |        10 |         0 |          0  <- frame count outside +-2 %
+...
+PASS: 0 FIFO overflows
+PASS: 0 I2C errors, 0 bus recoveries
+RESULT: PASS (0 failed)
+\end{logtext}
+Sensor I2 (then module~2) had answered at start-up and accepted its configuration, and
+delivered not one frame in ten minutes. The test marked the row but its verdict was
+computed from overflows, bus errors and round time only, all of which a silent sensor
+satisfies trivially. The fault moved with the module when it was exchanged with another,
+so it is in the module and not in the channel or the wiring. Its cause is not known: the
+register dump that would show it did not exist yet.
+
+Four things were changed as a result:
+\begin{enumerate}
+  \item t04 now fails on any frame count outside the limit, with one check line per
+        sensor; a sensor with no frames fails.
+  \item Bring-up reads the configuration back and checks that the buffer actually fills
+        before a sensor counts as ready (\cref{sec:drivers}).
+  \item The diagnostic register dump was added and is printed for every sensor that is
+        present but not usable.
+  \item Module~2 was replaced by the spare. \todo{Run t01 on module~2 with the present
+        firmware and read its diagnostic line, to learn what the fault is.}
+\end{enumerate}
+
+\paragraph{Finding: the spread of output rates.} The same run flagged I4 at
+\qty{-2.88}{\percent}, outside the \qty{\pm2}{\percent} limit the test then had. This is
+the subject of the next subsection.
+
+\subsection{t05: output rate and saturation}
+\label{sec:t05}
+
+The test has two phases: ten seconds at rest, in which the frames of each sensor are
+counted, and then knocks next to each module until a button is pressed, in which the peak
+of each sensor is reported and any axis reaching \qty{15.5}{\gee} is flagged.
+
+\subsubsection{Phase 1: output rate}
+
+\paragraph{Criterion.} Every sensor between 384 and 416 frames per second
+(\qty{400}{\hertz} \qty{\pm4}{\percent}).
+
+\paragraph{Result.} Three runs on three days and the ten-minute run of t04 agree to
+within \qty{0.05}{\percent} for every sensor (\cref{fig:odr}). The rates range from
+\qty{388.5}{\per\second} (I2 and I4) to \qty{405.3}{\per\second} (I5): a spread of
+\qty{4.2}{\percent} between the slowest and the fastest module. All pass.
+
+\ownfig{odr}{Output rate of each accelerometer, as deviation from the nominal
+\qty{400}{\hertz}, in four runs. The rate is measured against the microcontroller's
+clock. Logs: \logfile{2026-12-05_132410_t04.log}, \logfile{2026-12-04_t05_breadboard.log},
+\logfile{2026-12-05_133609_t05_verbose.log},
+\logfile{2026-12-09_164726_t05_verbose.log}.}{fig:odr}
+
+\paragraph{Why the limit is \qty{\pm4}{\percent}.} The datasheet states the accuracy of
+the output data rate as \qty{\pm1}{\percent}, as a typical value over the operating
+temperature range; it gives no maximum \cite[table~2]{bmi160}. Three things were weighed.
+\begin{itemize}
+  \item The deviation belongs to the module, not to the channel or the wiring: module~4
+        measured \qty{-2.88}{\percent} at position I4 on 3 December and
+        \qty{-2.84}{\percent} at position I2 after it was moved. It is each chip's own
+        oscillator.
+  \item The measurement is made against the microcontroller's internal oscillator, which
+        has its own tolerance of about \qty{\pm1}{\percent} (\cref{sec:board}). An error of
+        that clock shifts all nine values together. The median deviation of
+        \qty{-1.05}{\percent} may therefore be partly the microcontroller's clock; the
+        differences between sensors are not affected.
+  \item Nothing in the design needs exactly \qty{400}{\hertz} (\cref{sec:readout}).
+\end{itemize}
+The limit was therefore widened from \qty{\pm2}{\percent} to \qty{\pm4}{\percent}: it
+passes the modules that were bought and still catches one that is broken. The measured
+rate of each sensor is recorded (\cref{tab:modules}) for the analysis on the laptop, which
+needs it to convert sample numbers to time. \todo{Compare the microcontroller's clock with
+an external reference (for example the laptop's clock over a long serial recording), to
+separate its error from the sensors'.}
+
+\subsubsection{Phase 2: knocks}
+
+The knock phase is meaningful only with the modules glued to the plate. On the breadboard
+they lie loose on the table, a knock next to one moves the module itself, and the peaks
+say nothing about the plate. The three runs are nevertheless reported here, because each
+of them found something else.
+
+\paragraph{4 December: a sensor that dropped out, and a test that passed anyway}
+(\logfile{2026-12-04_t05_breadboard.log}). After hard knocks next to module~5, sensor I5
+showed a peak of \code{0.00} from knock 18 to the end of the run (knock 73). A resting
+sensor reads about \qty{1}{\gee}; zero means no data at all. The run ended with
+\enquote{57 I2C errors, 0 bus recoveries} and \code{RESULT: PASS}. The test did not
+distinguish \enquote{no data} from \enquote{no acceleration}, and it did not fail on a
+sensor that was lost during the run. It was changed in four ways: a sensor without data in
+a knock's window is printed as \code{--}; bus errors are listed per sensor and, with a
+build option, printed at the moment they happen; a sensor that delivers nothing for one
+second is re-initialised during the run, as in the recovery test; and a sensor that is
+still silent or not answering at the end fails the test.
+
+\paragraph{5 December: saturation} (\logfile{2026-12-05_133609_t05_verbose.log}). 41
+knocks, no bus error, no sensor lost. One knock directly beside module~6 drove an axis to
+the end of its range (\qty{16.0}{\gee}; vector magnitude \qty{23.1}{\gee}), and the test
+failed on its saturation criterion, correctly. With a loose module this says only that a
+module struck almost directly can exceed \qty{16}{\gee}; the range is already at its
+maximum. The vector magnitude can exceed \qty{16}{\gee} without any axis saturating, up to
+$16\sqrt3 = \qty{27.7}{\gee}$, which is why the criterion is per axis.
+
+\paragraph{9 December: resets under knocks}
+(\logfile{2026-12-09_164726_t05_verbose.log}). The last run before gluing, with nine
+deliberately hard knocks, exercised the new fault handling for the first time.
+\Cref{tab:t05-events} gives the sequence.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Events in the knock phase of \logfile{2026-12-09_164726_t05_verbose.log}.
+  Times are seconds since start-up.}
+  \label{tab:t05-events}
+  \begin{tabular}{@{}rL{12.6cm}@{}}
+    \toprule
+    Time (s) & Event \\
+    \midrule
+    13.17 & Knock 1: \qty{17.6}{\gee} (vector) on I5; no axis saturated \\
+    14.67 & I4: a transfer is not acknowledged \\
+    14.75 & Knock 2: I4 has no data in the window (printed as \code{--}) \\
+    15.65 & I4 silent for \qty{1.00}{\second}. Register dump: all at reset values. Re-initialisation starts \\
+    15.69 & I4 back in service after \qty{1.05}{\second} \\
+    15.80--18.89 & Knocks 3--7: all nine sensors report \\
+    19.91 & I4: the multiplexer does not acknowledge the channel selection \\
+    20.20 & I3: a transfer runs into its time limit. Round abandoned; I3 taken out of the readout \\
+    20.20 & Bus recovery: data and clock both low before; data not released by nine pulses \\
+    20.90, 21.62 & Knocks 8 and 9: eight sensors report, I3 printed as \code{--}; \qty{18.8}{\gee} (vector) on I1 \\
+    22.22 & I3 answers again; re-initialisation starts \\
+    22.26 & I3 back in service after \qty{2.35}{\second} \\
+    31.90 & End: 3 bus errors, 1 bus recovery, 2 sensors re-initialised, none silent. \code{RESULT: PASS} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The register dump of I4 is the diagnostic line described in \cref{sec:drivers}; it reads
+(wrapped):
+\begin{logtext}
+I4 (mux ch4, 0x68): DIAG: PMU_STATUS=0x00 (acc SUSPEND) ERR_REG=0x00 (no error)
+  STATUS=0x10 (drdy_acc=0) ACC_CONF=0x28 (NOT as written, wrote 0x2a)
+  ACC_RANGE=0x03 (NOT as written, wrote 0x0c) FIFO_DOWNS=0x88 (acc filtered, downs 2^0)
+  FIFO_CONFIG_0=0x80 FIFO_CONFIG_1=0x10 (fifo_acc_en=0 fifo_header_en=1, NOT as written)
+  FIFO_LENGTH=0 bytes; sample x=0 y=0 z=0 mg
+  => chip is back at its reset values: it was reset or lost power after configuration
+\end{logtext}
+This is the kind of fault that module~2 may have had on 3 December, when no such line
+existed. Here it has a mundane cause, a contact opening under shock
+(\cref{sec:dips}).
+
+The run passes by the test's criteria, which deliberately do not count bus errors during
+hard knocking (the bus is judged by t03 and t04). Its value is the two warnings. For the
+design it shows that the recovery paths work on hardware: a sensor that reset was back
+after \qty{1.05}{\second}, of which \qty{1.00}{\second} is the waiting time before a
+sensor is declared silent; a hung bus cost one round and was followed by normal readout of
+the other sensors. For the build it shows that the supply contacts of channels 3 and 4 are
+not secure.
+
+\paragraph{State.} Phase 2 has not been run on the plate. \todo{Run the knock phase on the
+assembled plate: hardest knock in use beside each module, no axis at \qty{15.5}{\gee}, no
+sensor reset.}
+
+\subsection{t06: noise floor}
+\label{sec:t06}
+
+\paragraph{Purpose.} The noise of each sensor at rest sets the lowest usable trigger
+threshold, and a sensor that is much noisier than the others has a mounting or cable
+problem.
+
+\paragraph{Set-up.} All sensors at rest for \qty{60}{\second}; the firmware accumulates
+mean and RMS per axis, and the RMS of the dynamic acceleration (the magnitude of the
+deviation from the mean vector). The onboard LSM6DSL is recorded as the table reference.
+
+\paragraph{Criterion.} All ten sensors deliver samples; no BMI160 is noisier than three
+times the median. The suggested trigger threshold is five times the \emph{median} dynamic
+RMS, so that one bad sensor does not inflate it; the value the noisiest sensor would need
+is printed beside it.
+
+\paragraph{Result.} \logfile{2026-12-05_165445_t06.log}, modules loose on the table
+(\cref{fig:noise}): pass.
+\begin{itemize}
+  \item Per axis the RMS noise is \qtyrange{2.1}{3.2}{\milli\gee}. The datasheet's typical
+        figure for \qty{400}{\hertz} in normal filter mode is \qty{2.5}{\milli\gee}
+        \cite[table~13]{bmi160} (given there for the \qty{\pm8}{\gee} range).
+  \item The dynamic RMS, which combines the three axes, has a median of
+        \qty{4.51}{\milli\gee}; the quietest sensor is I5 at \qty{4.20}{\milli\gee}, the
+        noisiest I1 at \qty{4.76}{\milli\gee}. No sensor stands out.
+  \item Suggested threshold: $5 \times 4.51 = \qty{22.6}{\milli\gee}$; for the noisiest
+        sensor alone it would be \qty{23.8}{\milli\gee}.
+  \item The run of the previous day (\logfile{2026-12-04_t06_breadboard.log}) gave a median
+        of \qty{4.66}{\milli\gee}, with I8 noisiest at \qty{5.02}{\milli\gee}.
+  \item The table reference read \qty{3.23}{\milli\gee}; it is a different chip and is
+        sampled once per round, so the number is not comparable with the others.
+\end{itemize}
+
+\ownfig{noise}{Noise of each accelerometer at rest over \qty{60}{\second}, modules loose
+on the table: RMS per axis and RMS of the dynamic magnitude
+(\logfile{2026-12-05_165445_t06.log}). Dashed: the datasheet's typical per-axis noise at
+this output rate (\qty{2.5}{\milli\gee}); dotted: the median dynamic RMS of the nine
+BMI160s (\qty{4.51}{\milli\gee}).}{fig:noise}
+
+\paragraph{Meaning.} The sensors perform as the datasheet says, and the noise is far below
+the present trigger threshold of \qty{300}{\milli\gee}: the threshold could be lowered by
+an order of magnitude before noise alone would trigger. This run is the reference for each
+module by itself. The numbers that matter for the firmware are those on the assembled
+plate, where the table, the cables and the feet contribute. \todo{Repeat t06 on the
+assembled plate and set the trigger threshold from it.}
+
+\subsection{t09: piezo front end}
+\label{sec:t09}
+
+\paragraph{Purpose.} Each piezo input idles at the expected level with low noise; the
+sampling rate is right; each channel answers its own disc; a hard knock is limited without
+upsetting the board.
+
+\paragraph{Set-up.} The front end on the breadboard, the four discs loose on the table,
+the laptop on battery. Phase~1 measures five seconds of idle; phase~2 captures knocks on a
+trigger of 60 counts.
+
+\paragraph{Criterion.} Sampling rate within \qty{1}{\percent} of \num{100000} per second
+and channel; idle mean within $1900 \pm 150$ counts; idle noise below 8 counts RMS; every
+channel responds to at least one knock; no samples lost; the firmware still runs at the
+end.
+
+\paragraph{History of 9 December.} The test was run several times on that day.
+\begin{enumerate}
+  \item With the first bias network (\qty{1}{\mega\ohm}) the inputs idled at 1048, 1050,
+        1010 and \qty{1032}{\milli\volt}, about 1300 counts, against a criterion of
+        $2048 \pm 150$: fail. The cause, the sampling load of the ADC, and the redesign are
+        the subject of \cref{sec:adc-load}.
+  \item With the new values (\qty{100}{\kilo\ohm}, divider $2 \times \qty{10}{\kilo\ohm}$)
+        the inputs idled at about 1908 and 1894 counts. Two channels were then four counts
+        below the old lower limit of 1898. Since the level is the correct one for the
+        circuit, the criterion was re-centred on 1900 counts.
+  \item With the charger connected the noise criterion failed on one channel and the
+        trigger fired without knocks (\cref{sec:hum}). The test is run on battery.
+  \item A side finding in the laptop script: when the board was restarted while the script
+        was listening, two runs were merged into one file. The script now starts a new file
+        when the knock numbers start again.
+\end{enumerate}
+The first three steps are recorded in the status notes, not in saved logs.
+
+\paragraph{Result.} With the final criterion, on battery: pass (\cref{tab:t09}).
+
+\begin{table}[htbp]
+  \centering
+  \caption{Piezo front end, idle phase (five seconds, \num{500736} samples per channel).}
+  \label{tab:t09}
+  \begin{tabular}{@{}L{4.4cm}rrrr@{}}
+    \toprule
+    & A0 & A1 & A2 & A3 \\
+    \midrule
+    \multicolumn{5}{@{}l}{\logfile{2026-12-09_163206_t09.log}; sampling rate \qty{100006}{\sample\per\second}} \\
+    Idle mean (counts) & 1908.2 & 1908.5 & 1894.3 & 1893.3 \\
+    Idle mean (\unit{\milli\volt}) & 1538 & 1538 & 1526 & 1525 \\
+    Idle noise (counts RMS) & 2.47 & 2.48 & 1.03 & 2.43 \\
+    Minimum / maximum (counts) & 1861 / 1951 & 1865 / 1955 & 1882 / 1907 & 1851 / 1935 \\
+    \midrule
+    \multicolumn{5}{@{}l}{\logfile{2026-12-09_164852_t09.log}; sampling rate \qty{100006}{\sample\per\second}} \\
+    Idle mean (counts) & 1908.0 & 1908.3 & 1894.2 & 1893.1 \\
+    Idle noise (counts RMS) & 2.52 & 2.52 & 1.44 & 2.43 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{Sampling rate:} \qty{100006}{\sample\per\second} per channel,
+        \qty{0.006}{\percent} from nominal. This confirms the ADC clock setting that could
+        not be checked against the reference manual (\cref{sec:adc}).
+  \item \textbf{Idle level:} repeatable to 0.2 counts between the two runs, and within
+        6 counts of the model's 1907 (\cref{tab:idle}).
+  \item \textbf{Noise:} about 2.5 counts RMS (\qty{2}{\milli\volt}) on three channels and
+        1.0 to 1.4 on A2, against a limit of 8. The trigger threshold of 60 counts is
+        about 24 times the noise.
+  \item \textbf{Knocks:} 13 knocks in the first run and 7 in the second. Each channel
+        responds to its own disc. With the discs loose, a tap on one disc gives a large
+        signal on its channel and a small one on the others: in knock~1 of the first run
+        the tapped channel deviated by 1382 counts (\qty{1.1}{\volt}) and the other three
+        by 31 to 37 counts.
+  \item \textbf{Hard knocks:} a hard knock directly on a disc drives the channel to both
+        limits of the ADC (0 and 4095; peak deviation 2203 counts), with flat tops at both
+        ends, as expected from \cref{sec:clamp}. The firmware kept running and the idle
+        level returned for the next knock.
+  \item \textbf{Other channels during a hard knock:} in the three knocks of the first run
+        that reached an ADC limit (knocks 2, 5 and 8), the other three channels deviated
+        by 644 to 1860 counts, far more than the 20 to 40 counts they show for a light
+        tap. With loose discs on one table this may simply be the table shaking all four
+        discs; it may also be coupling through the shared reference $\vmid$ while a clamp
+        conducts. The two cannot be told apart from this run. \todo{On the plate, check
+        whether a hard knock on one disc disturbs $\vmid$ (compare the other channels'
+        waveforms with and without their discs connected).}
+\end{itemize}
+
+\paragraph{What remains.} The knocks of this test were on loose discs. Signal levels on
+the plate will be different, and probably smaller for a knock at a distance. Whether the
+pin is within its ratings when the clamps conduct is still unverified
+(\cref{sec:clamp}). \todo{Repeat t09 with the discs glued to the plate and record the peak
+of the hardest knock in use.}
+
+\subsection{Summary of findings}
+
+\Cref{tab:findings} collects what the bring-up found and what was changed. Five of the
+nine findings were faults that a functional test of the finished system would have shown
+only as an unreliable demonstration.
+
+\begin{longtable}{@{}L{4.3cm}L{2.2cm}L{7.6cm}@{}}
+  \caption{Findings of the bring-up and their consequences.}\label{tab:findings}\\
+  \toprule
+  Finding & Found in & Consequence \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Finding & Found in & Consequence \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  Bus timing values truncated at \qty{80}{\mega\hertz}: set-up time \qty{100}{\nano\second}, no margin & t01, first run & Bus peripherals clocked from the \qty{16}{\mega\hertz} oscillator (\qty{500}{\nano\second}); blocking transfers on the sensor bus \\
+  Seven modules switch to SPI together & between t05 and t02, first bench run & Chip-select strap soldered on each module; documented as not recoverable by firmware \\
+  A module answers and configures but delivers no frames; the test passes & t04, 3 Dec & Frame-count check per sensor; configuration read back; buffer-fill check; register dump; module replaced by the spare \\
+  Output rates spread from \qty{-2.9}{\percent} to \qty{+1.3}{\percent}, following the module & t04, t05 & Limit widened to \qty{\pm4}{\percent}; measured rate recorded per sensor for the laptop \\
+  A sensor drops out under knocks and reads \code{0.00}; the test passes & t05, 4 Dec & \code{--} for no data; errors per sensor; silent sensors re-initialised during the run; failure if still silent at the end \\
+  A stuck bus counted as an ordinary error: every sensor then costs a time limit & review after t05 & A timeout stops the round and starts bus recovery; time limit \qty{100}{\milli\second}; watchdog period checked against the worst round \\
+  Piezo inputs idle \qty{0.6}{\volt} low: the sampling ADC loads the \qty{1}{\mega\ohm} bias & t09, 9 Dec & Bias \qty{100}{\kilo\ohm}, divider $2\times$\qty{10}{\kilo\ohm}; criterion centred on 1900 counts \\
+  Mains interference with the charger connected; false triggers & t09, 9 Dec & Piezo tests on battery; a trigger that ignores \qty{60}{\hertz} is still to be designed \\
+  Sensors reset and the bus hangs under hard knocks & t05, 9 Dec & Recovery paths confirmed on hardware; supply contacts of two channels to be secured \\
+\end{longtable}
+
+\subsection{Tests not yet run}
+\label{sec:not-run}
+
+The following tests need the assembled plate or the Benchmark~1 software. Their
+procedures are in \cref{app:procedures}.
+
+\begin{itemize}
+  \item \textbf{t02, t03, t06 again} on the assembled plate: cables intact, bus clean with
+        the final routing, noise as mounted.
+  \item \textbf{t05, knock phase} on the plate: saturation and resets under the hardest
+        knock in use.
+  \item \textbf{t07 as T7:} gain calibration. Twenty knocks \qty{2}{\centi\metre} from each
+        sensor give a gain $c_i$ per sensor; knocks at the centre check the symmetry
+        (I1 against I5, I3 against I7, the four corners) to within \qty{10}{\percent}.
+  \item \textbf{t07 as T8:} mounting comparison on an offcut; no spare module at present.
+  \item \textbf{t10 as T10:} piezo arrival order and time differences; effective wave
+        speed from knocks at a known off-centre point.
+  \item \textbf{t10 as T11:} ring-down with the \qty{500}{\milli\second} window; sets the
+        hold-off.
+  \item \textbf{t13:} \qty{30}{\minute} of acquisition while sensors are unplugged and
+        replugged; no watchdog reset, every sensor recovered.
+  \item \textbf{T12:} latency (video at 240 frames per second), false triggers in ten
+        minutes idle and with typing on the table, rejection of table bumps. Needs the
+        Benchmark~1 firmware and the laptop program.
+  \item \textbf{T14:} supply current, a multimeter reading during t04.
+\end{itemize}

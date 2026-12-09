@@ -1,0 +1,114 @@
+\section{System overview}
+\label{sec:overview}
+
+\subsection{Plate layout}
+
+The plate measures \qty{30}{\centi\metre} in $x$ and \qty{20}{\centi\metre} in $y$.
+Coordinates are in centimetres with the origin at the plate centre, $x$ to the right and
+$y$ upwards in the plan view. A $3\times3$ grid divides it into cells of
+\qtyproduct{10 x 6.67}{\centi\metre} (\cref{fig:plate-layout}).
+
+\sharedfig{\figPlateLayout}{Plate layout: the nine accelerometer modules I0--I8 at the cell
+centres, the four piezo discs P0--P3 at the inner grid intersections, the four foam feet,
+and the edge over which all cables leave.}{fig:plate-layout}
+
+\begin{itemize}
+  \item \textbf{Accelerometers I0--I8} sit at the centres of the nine cells
+        (\cref{tab:positions}). The zone number of Benchmark~1 is the sensor number. The
+        numbering runs clockwise around the edge, starting at the top left, and ends with
+        I8 in the centre; it follows the wiring (I0--I7 are the eight multiplexer channels,
+        I8 is the one sensor wired differently), not the rows of the grid.
+  \item \textbf{Piezo discs P0--P3} sit at the four inner grid intersections,
+        $(\pm5, \pm3.33)$~\unit{\centi\metre}. Each disc is at the corner of four cells, and
+        the four discs span a \qtyproduct{10 x 6.67}{\centi\metre} rectangle around the
+        centre cell.
+  \item \textbf{The electronics are off the plate.} The plate has a mass of about
+        \qty{143}{\gram} ($\qty{0.3}{\metre}\times\qty{0.2}{\metre}\times\qty{2}{\milli\metre}\times\qty{1190}{\kilo\gram\per\cubic\metre}$).
+        A Discovery board and a breadboard on it would add a comparable mass, cover most of
+        the centre cell and change the plate's vibration more than anything else in the
+        design. They sit on the table beside one long edge, and all sensor cables leave over
+        that edge.
+  \item \textbf{Table reference.} Because the Discovery board stands on the table, its
+        onboard LSM6DSL accelerometer measures vibration of the table and not of the plate.
+        It is intended for rejecting events that come from the table (a bump, typing).
+\end{itemize}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Sensor positions in centimetres from the plate centre, and how each sensor is
+  connected.}
+  \label{tab:positions}
+  \begin{tabular}{@{}llrrl@{}}
+    \toprule
+    Sensor & Cell & $x$ & $y$ & Connection \\
+    \midrule
+    I0 & top left      & $-10$ & $+6.67$ & multiplexer channel 0, address \texttt{0x68} \\
+    I1 & top centre    & $0$   & $+6.67$ & multiplexer channel 1, \texttt{0x68} \\
+    I2 & top right     & $+10$ & $+6.67$ & multiplexer channel 2, \texttt{0x68} \\
+    I3 & right         & $+10$ & $0$     & multiplexer channel 3, \texttt{0x68} \\
+    I4 & bottom right  & $+10$ & $-6.67$ & multiplexer channel 4, \texttt{0x68} \\
+    I5 & bottom centre & $0$   & $-6.67$ & multiplexer channel 5, \texttt{0x68} \\
+    I6 & bottom left   & $-10$ & $-6.67$ & multiplexer channel 6, \texttt{0x68} \\
+    I7 & left          & $-10$ & $0$     & multiplexer channel 7, \texttt{0x68} \\
+    I8 & centre        & $0$   & $0$     & bus trunk, address \texttt{0x69} \\
+    \midrule
+    P0 & --- & $-5$ & $+3.33$ & ADC input A0 \\
+    P1 & --- & $+5$ & $+3.33$ & ADC input A1 \\
+    P2 & --- & $+5$ & $-3.33$ & ADC input A2 \\
+    P3 & --- & $-5$ & $-3.33$ & ADC input A3 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\subsection{Block diagram}
+
+\Cref{fig:block} shows the parts and the connections between them.
+
+\sharedfig{\figBlockDiagram}{System block diagram: plate with sensors, breadboard with the
+multiplexer and the piezo input circuit, Discovery board, laptop.}{fig:block}
+
+Three groups of wires leave the plate: eight four-wire bundles from I0--I7 to the
+multiplexer's channels, one four-wire bundle from I8 to the bus trunk, and four twisted
+pairs from the piezo discs. On the breadboard are the TCA9548A multiplexer module and the
+piezo input circuit (one shared mid-supply bias and four identical channels). The
+Discovery board connects to the breadboard through its Arduino-style headers: \qty{3.3}{\volt}
+and ground, the I\textsuperscript{2}C pair D14/D15, and the analog inputs A0--A3. One USB
+cable to the laptop carries power, the debug probe (flashing and the log) and a serial
+port.
+
+\subsection{Signal path}
+\label{sec:signal-path}
+
+A knock is processed along two paths that differ by a factor of 250 in sampling rate.
+
+\paragraph{Accelerometer path.} Each BMI160 samples its three axes at
+\qty{400}{\hertz} with a full scale of \qty{\pm16}{\gee} and stores the samples in its
+internal buffer (FIFO). Every \qty{20}{\milli\second} the microcontroller visits the nine
+sensors in turn: it switches the multiplexer to the sensor's channel, reads how many bytes
+the buffer holds and reads them out in one burst, on average eight samples per sensor.
+The samples go into one ring buffer per sensor. A knock is detected when the acceleration
+of any sensor departs from its resting value (gravity) by more than a threshold; a window
+of 20 samples around that instant is then cut out of every ring buffer, and the peak of
+each window is the feature used for localization.
+
+\paragraph{Piezo path.} Each disc produces a voltage when the plate under it bends. The
+input circuit shifts that voltage to the middle of the ADC range, limits it to what the
+pin tolerates and removes frequencies above about \qty{16}{\kilo\hertz}. The ADC converts
+the four channels one after the other, without pause, so each channel is sampled
+\num{100000} times per second, \qty{2.5}{\micro\second} after its neighbour. The samples
+go into a circular buffer by DMA. A knock is detected when a channel leaves its idle level
+by more than a threshold; the window around it gives arrival times with a resolution of
+\qty{10}{\micro\second} and amplitudes.
+
+\paragraph{To the laptop.} The microcontroller sends text lines over the serial port of
+the debug probe at \qty{921600}{\baud}: for a live knock the decided zone and one line of
+features, for the bench tests the recorded samples as comma-separated values. A second,
+independent channel (defmt over RTT through the debug probe) carries the human-readable
+log.
+
+\paragraph{Why two sensor types.} The accelerometers are digital, calibrated and easy to
+read, but the shared bus limits them to \qty{400}{\hertz}, and at that rate the wave
+crosses the whole plate within a few sample periods (\cref{sec:physics}): they give
+amplitudes, not arrival times. The piezo discs are the opposite: an uncalibrated analog
+signal, but with enough bandwidth to time the arrival of the wave at four points.
+Benchmark~1 uses only the accelerometers; Benchmark~2 uses both.

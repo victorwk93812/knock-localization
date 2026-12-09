@@ -1,0 +1,50 @@
+% The quantization floor of a 3 x 3 zone classifier: the plate with its
+% cells, the cell centres, the 7 x 5 test grid and, in one cell, the circle
+% whose radius is the mean distance to the centre (3.23 cm).
+% Scale: 0.42 cm on paper per cm on the plate.
+\begin{tikzpicture}[x=0.42cm, y=0.42cm, font=\small]
+  % plate and cells
+  \draw[thick] (-15,-10) rectangle (15,10);
+  \draw[black!45] (-5,-10) -- (-5,10) (5,-10) -- (5,10);
+  \draw[black!45] (-15,-3.333) -- (15,-3.333) (-15,3.333) -- (15,3.333);
+  % highlighted cell (top right) with the mean-distance circle
+  \fill[cA!8] (5,3.333) rectangle (15,10);
+  \draw[black!45] (5,3.333) rectangle (15,10);
+  \begin{scope}
+    \clip (5,3.333) rectangle (15,10);
+    \draw[cA, thick, dashed] (10,6.667) circle[radius=3.227];
+  \end{scope}
+  % cell centres = reported positions
+  \foreach \cx in {-10,0,10} {
+    \foreach \cy in {-6.667,0,6.667} {
+      \draw[cA!70!black, thick] (\cx,\cy) +(-0.45,-0.45) -- +(0.45,0.45) (\cx,\cy) +(-0.45,0.45) -- +(0.45,-0.45);
+    }
+  }
+  % test grid of the evaluation protocol
+  \foreach \gx in {-12,-8,-4,0,4,8,12} {
+    \foreach \gy in {-8,-4,0,4,8} {
+      \fill[cB] (\gx,\gy) circle[radius=0.2];
+    }
+  }
+  % an example knock and its error
+  \fill[black] (13.4,8.9) circle[radius=0.22];
+  \draw[-{Stealth[length=1.8mm]}, thick] (13.4,8.9) -- (10.25,6.85);
+  \node[font=\scriptsize, anchor=west] at (15.3,8.9) {a knock};
+  \draw[black!50, thin] (15.3,8.9) -- (13.7,8.9);
+  \node[font=\scriptsize, anchor=west, align=left] at (15.3,6.2) {reported:\\ the cell centre};
+  \draw[black!50, thin] (15.3,6.5) -- (10.6,6.667);
+  \node[font=\scriptsize, anchor=west, align=left, cA!80!black] at (15.3,3.6) {mean distance\\ \qty{3.23}{\centi\metre}};
+  \draw[cA!60, thin] (15.3,3.9) -- (12.3,4.4);
+  % dimensions
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]}] (-15,-11.2) -- node[below, font=\scriptsize] {\qty{30}{\centi\metre}} (15,-11.2);
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]}] (-16.2,-10) -- node[left, font=\scriptsize] {\qty{20}{\centi\metre}} (-16.2,10);
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]}] (-15,10.9) -- node[above, font=\scriptsize] {\qty{10}{\centi\metre}} (-5,10.9);
+  \draw[{Stealth[length=1.8mm]}-{Stealth[length=1.8mm]}] (15.9,-10) -- node[right, font=\scriptsize] {\qty{6.67}{\centi\metre}} (15.9,-3.333);
+  % legend
+  \begin{scope}[shift={(-15,-13.6)}]
+    \draw[cA!70!black, thick] (0.5,0) +(-0.45,-0.45) -- +(0.45,0.45) (0.5,0) +(-0.45,0.45) -- +(0.45,-0.45);
+    \node[anchor=west, font=\scriptsize] at (1.2,0) {cell centre (sensor position)};
+    \fill[cB] (13.5,0) circle[radius=0.2];
+    \node[anchor=west, font=\scriptsize] at (14.1,0) {test-grid point};
+  \end{scope}
+\end{tikzpicture}

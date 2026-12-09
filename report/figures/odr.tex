@@ -1,0 +1,39 @@
+% Measured output rate of each accelerometer, as deviation from 400 Hz.
+% Data: figures/plotdata/odr.csv (scripts/extract_logs.py) from
+%   t04: 2026-12-05_132410_t04.log (600 s)
+%   t05: 2026-12-04_t05_breadboard.log, 2026-12-05_133609_t05_verbose.log,
+%        2026-12-09_164726_t05_verbose.log (10 s each)
+\begin{tikzpicture}
+  \begin{axis}[
+      report, height=6.6cm,
+      xmin=-0.6, xmax=8.6, ymin=-5, ymax=5,
+      xtick={0,...,8},
+      xticklabels={I0,I1,I2,I3,I4,I5,I6,I7,I8},
+      extra x ticks={0,...,8},
+      extra x tick labels={m0,m1,m4,m3,m9,m5,m6,m7,m8},
+      extra x tick style={tick label style={font=\scriptsize, yshift=-2.6ex, black!60}, grid=none},
+      ytick={-4,-3,-2,-1,0,1,2,3,4},
+      xlabel={Sensor position (below: module number)}, xlabel style={yshift=-1.2ex},
+      ylabel={Deviation from \qty{400}{\hertz} (\unit{\percent})},
+      legend pos=north east, legend columns=2,
+      xmajorgrids=false,
+    ]
+    \fill[cC!10] (axis cs:-0.6,-1) rectangle (axis cs:8.6,1);
+    \draw[cB, thick, dashed] (axis cs:-0.6,4) -- (axis cs:8.6,4);
+    \draw[cB, thick, dashed] (axis cs:-0.6,-4) -- (axis cs:8.6,-4);
+    \node[font=\scriptsize, anchor=south west, cB] at (axis cs:-0.55,-4) {test limit $\pm4$\,\%};
+    \node[font=\scriptsize, anchor=south west, cC!70!black] at (axis cs:-0.55,-1) {datasheet, typical $\pm1$\,\%};
+    \addplot[only marks, mark=square*, mark size=2.6pt, cA]
+      table[col sep=comma, x=sensor, y=t04_dev_pct]{figures/plotdata/odr.csv};
+    \addlegendentry{t04, \qty{600}{\second}}
+    \addplot[only marks, mark=o, mark size=3.4pt, thick, cGrey]
+      table[col sep=comma, x=sensor, y=t05a_dev_pct]{figures/plotdata/odr.csv};
+    \addlegendentry{t05, 4 Dec}
+    \addplot[only marks, mark=x, mark size=3.6pt, thick, cD]
+      table[col sep=comma, x=sensor, y=t05b_dev_pct]{figures/plotdata/odr.csv};
+    \addlegendentry{t05, 5 Dec}
+    \addplot[only marks, mark=+, mark size=3.6pt, thick, cB]
+      table[col sep=comma, x=sensor, y=t05c_dev_pct]{figures/plotdata/odr.csv};
+    \addlegendentry{t05, 9 Dec}
+  \end{axis}
+\end{tikzpicture}

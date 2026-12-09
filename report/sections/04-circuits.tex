@@ -1,0 +1,620 @@
+\section{Circuit design and theory}
+\label{sec:circuits}
+
+\subsection{Sensor bus}
+\label{sec:bus}
+
+\subsubsection{Topology}
+
+All nine accelerometers and the multiplexer are on the microcontroller's I2C1 peripheral,
+which the Discovery board brings out on the header pins D14 (data, SDA) and D15 (clock,
+SCL). \Cref{fig:sensor-bus} shows the arrangement.
+
+\sharedfig{\figSensorBus}{Sensor bus: the trunk from the microcontroller with the
+multiplexer and I8 on it, and the eight switched channels to I0--I7.}{fig:sensor-bus}
+
+The pair D14/D15 before the multiplexer is called the \emph{trunk}. Three devices are on
+it: the microcontroller as master, the TCA9548A at address \texttt{0x70}, and sensor I8 at
+\texttt{0x69}. Each of the multiplexer's eight downstream channels leads to one sensor at
+address \texttt{0x68} over \qty{30}{\centi\metre} of wire.
+
+The multiplexer has one control register. Writing a byte with bit $k$ set connects channel
+$k$ to the trunk; writing zero disconnects all channels. \verify{The new channel selection
+takes effect at the stop condition that ends the write (TI datasheet, not in the reference
+folder).} With one channel selected, the master sees exactly three addresses:
+\texttt{0x68} (the sensor on that channel), \texttt{0x69} (I8) and \texttt{0x70} (the
+multiplexer). There is never an address conflict, and I8 can be read whichever channel
+happens to be selected. That is why the ninth sensor is on the trunk with the other
+address: a second multiplexer would have cost one more transfer per round and one more
+part.
+
+\Cref{tab:addresses} lists the straps that produce these addresses.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Bus addresses and the straps that set them.}
+  \label{tab:addresses}
+  \begin{tabular}{@{}L{3.1cm}lL{8.2cm}@{}}
+    \toprule
+    Device & Address & Strap \\
+    \midrule
+    I0--I7 (BMI160) & \texttt{0x68} & Address pin to ground; chip select to the module's \qty{3.3}{\volt} pin \\
+    I8 (BMI160) & \texttt{0x69} & Address pin to \qty{3.3}{\volt}; chip select to the module's \qty{3.3}{\volt} pin \\
+    TCA9548A & \texttt{0x70} & Address pins A0--A2 low; reset pin high (not driven by the microcontroller) \\
+    LSM6DSL (onboard) & \texttt{0x6A} & On the separate internal bus I2C2; not on the sensor bus \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The multiplexer's reset pin is tied high and not connected to the microcontroller. This is
+a known limit: if a sensor holds the data line low and does not release it, the
+multiplexer cannot be told to drop that channel, because the command itself needs the bus
+(\cref{sec:fault-handling}).
+
+\subsubsection{Pull-up resistors}
+\label{sec:pullups}
+
+I\textsuperscript{2}C lines are open-drain: devices only pull them low, and a resistor to
+the supply pulls them high. The resistor has to be small enough to charge the capacitance
+of the line within the allowed rise time and large enough that a device can still pull the
+line to a valid low level. For a line of capacitance $C_\mathrm{b}$ pulled up through
+$R_\mathrm{p}$, the voltage rises as $1 - e^{-t/R_\mathrm{p}C_\mathrm{b}}$, and the rise
+time between \qty{30}{\percent} and \qty{70}{\percent} of the supply, the definition used
+by the I\textsuperscript{2}C specification, is
+\begin{equation}
+  t_\mathrm{r} = R_\mathrm{p} C_\mathrm{b}\,\ln\frac{0.7}{0.3} = 0.847\,R_\mathrm{p} C_\mathrm{b} .
+\end{equation}
+The two limits are therefore
+\begin{equation}
+  \frac{V_\mathrm{DD} - V_\mathrm{OL}}{I_\mathrm{OL}} \;\le\; R_\mathrm{p} \;\le\;
+  \frac{t_\mathrm{r,max}}{0.847\,C_\mathrm{b}} .
+  \label{eq:pullup}
+\end{equation}
+\verify{For Fast mode (\qty{400}{\kilo\hertz}) the specification gives
+$t_\mathrm{r,max} = \qty{300}{\nano\second}$, $V_\mathrm{OL} = \qty{0.4}{\volt}$ at
+$I_\mathrm{OL} = \qty{3}{\milli\ampere}$ (NXP UM10204 \cite{um10204}; not read for this
+draft).} With $V_\mathrm{DD} = \qty{3.3}{\volt}$ the lower limit is
+$(3.3 - 0.4)/0.003 = \qty{967}{\ohm}$. For the upper limit the line capacitance is needed;
+taking \qty{100}{\pico\farad} as an illustrative value for \qty{30}{\centi\metre} of wire
+plus the pins on it gives $300\,\mathrm{ns}/(0.847 \times 100\,\mathrm{pF}) = \qty{3.5}{\kilo\ohm}$.
+\todo{Measure the line capacitance or, more directly, the rise time on the trunk and on
+one channel with a logic analyser or oscilloscope.}
+
+The design uses the pull-ups that the modules already carry and adds none. The multiplexer
+separates the segments, so each channel is pulled up only by its own module, while the
+trunk is pulled up by module~8 in parallel with the resistors on the multiplexer board.
+\todo{Record the pull-up values of the modules and of the multiplexer board; the
+measurement is in the checklist but has not been filled in.} Two fallbacks were prepared
+in case the bus test showed errors: an additional \qty{4.7}{\kilo\ohm} on the trunk if the
+edges were too slow, and removing one set of pull-ups if the trunk's low level was too
+high. Neither was needed: one million transfers at \qty{400}{\kilo\hertz} passed without
+an error (\cref{sec:t03}). That test is the evidence that the pull-ups are adequate; the
+rise time itself has not been looked at.
+
+\subsubsection{Bus timing and the peripheral's clock}
+\label{sec:i2c-clock}
+
+The first test on the board led to a change that is easy to overlook. The microcontroller
+runs at \qty{80}{\mega\hertz}. The hardware abstraction layer computes the contents of the
+I\textsuperscript{2}C timing register from the peripheral's clock and the requested bus
+speed. At \qty{80}{\mega\hertz} two of the computed values exceed the width of their
+register fields and are cut down without a warning. The result is a data set-up time of
+\qty{100}{\nano\second}. That is exactly the minimum for Fast mode (the BMI160 asks for at
+least \qty{0.1}{\micro\second} of set-up time \cite[table~28]{bmi160}), with no margin, on
+\qty{30}{\centi\metre} wires. The peripheral is now clocked directly from the
+\qty{16}{\mega\hertz} internal oscillator instead; the computed values then fit their
+fields and the set-up time is \qty{500}{\nano\second}. The onboard sensor bus (I2C2) was
+changed in the same way.
+
+At the same time the sensor bus was switched from DMA-driven to blocking transfers.
+Whether the clock change alone would have been sufficient is not known; DMA transfers on
+this bus have not been retried. \todo{Retry DMA transfers on I2C1 with the
+\qty{16}{\mega\hertz} kernel clock, or record that blocking transfers are kept.} The
+consequences for the firmware are discussed in \cref{sec:fw-i2c}.
+
+\subsubsection{Bus budget, and why the output rate is \qty{400}{\hertz}}
+\label{sec:bus-budget}
+
+All nine sensors share one bus, so the bus must carry every sample of every sensor. Each
+sample is a frame of three 16-bit values, 6 bytes. On the wire each byte takes nine clock
+periods (eight bits and the acknowledge bit), so at \qty{400}{\kilo\hertz} the bus carries
+at most $400\,000/9 = \num{44444}$ bytes per second.
+
+\paragraph{Data.} At an output rate of \qty{400}{\hertz}, nine sensors produce
+$9 \times 400 \times 6 = \num{21600}$ bytes per second, \qty{49}{\percent} of that
+capacity.
+
+\paragraph{Overhead.} The sensors are read in rounds, one round every
+\qty{20}{\milli\second}. Per sensor a round consists of three transfers:
+\begin{enumerate}
+  \item select the multiplexer channel: address and one data byte, \qty{2}{\byte} (not
+        needed for I8);
+  \item read the buffer's fill level (\reg{FIFO\_LENGTH}): address, register, address
+        again, two data bytes, \qty{5}{\byte};
+  \item read the buffer (\reg{FIFO\_DATA}) in one burst: address, register, address again,
+        \qty{3}{\byte}, followed by the data.
+\end{enumerate}
+That is 10 bytes of overhead for each of the eight multiplexed sensors and 8 for I8, 88
+bytes per round. In \qty{20}{\milli\second} each sensor produces 8 frames, 48 bytes, so
+the data of one round is $9 \times 48 = 432$ bytes.
+
+\paragraph{Load.} One round therefore moves $88 + 432 = 520$ bytes, or $520 \times 9 =
+4680$ clock periods. At the nominal \qty{2.5}{\micro\second} per period this takes
+\begin{equation}
+  4680 \times \qty{2.5}{\micro\second} = \qty{11.7}{\milli\second}
+  \quad\text{of every}\quad \qty{20}{\milli\second}:
+  \quad \text{a bus load of } \qty{58.5}{\percent}.
+\end{equation}
+
+\paragraph{Measured.} The throughput test (\cref{sec:t04}) measured the duration of
+\num{29999} rounds: \qty{13.2}{\milli\second} at least, \qty{14.4}{\milli\second} on
+average and \qty{19.4}{\milli\second} at most. The average corresponds to
+$14\,361/4680 = \qty{3.07}{\micro\second}$ per clock period rather than 2.5: the
+microcontroller's own synchronisation delays and the rise time of the edges stretch every
+clock period, and the gaps between transfers are included. The real bus load is therefore
+\qty{72}{\percent} on average, and the slowest round used \qty{97}{\percent} of the
+period. The estimate can be cross-checked with the first run of the same test, in which
+one sensor delivered no data: its round then carries $520 - 51 = 469$ bytes (that sensor's
+48 data bytes and the 3 bytes of its empty burst read), and the measured average of
+\qty{13.0}{\milli\second} gives \qty{3.08}{\micro\second} per period, the same figure.
+
+\paragraph{Why not \qty{800}{\hertz}.} Doubling the output rate doubles the data to 864
+bytes per round. With the same overhead the nominal time is
+$(88 + 864) \times 9 \times \qty{2.5}{\micro\second} = \qty{21.4}{\milli\second}$, more
+than the \qty{20}{\milli\second} period even before the \qty{23}{\percent} by which the
+real bus is slower. Shorter or longer rounds do not help, because the data volume per
+second is what exceeds the capacity. A faster bus is excluded by the multiplexer. So
+\qty{400}{\hertz} is the highest of the BMI160's output rates (they go in powers of two)
+that nine sensors on this bus can sustain, and it leaves less margin than the proposal's
+estimate of \qtyrange{60}{70}{\percent} suggested.
+
+\paragraph{What \qty{400}{\hertz} delivers.} In its normal filter mode the BMI160 limits
+the signal bandwidth to match the output rate: at \qty{400}{\hertz} the
+\qty{-3}{\decibel} frequency is \qty{162}{\hertz} (\qty{155}{\hertz} for the $z$ axis)
+\cite[table~12]{bmi160}. The accelerometers therefore see the plate's motion below roughly
+\qty{160}{\hertz}. Everything faster comes from the piezo discs.
+
+\paragraph{Margin against a late round.} The sensor's buffer holds \qty{1024}{\byte},
+that is 170 frames or \qty{425}{\milli\second} at \qty{400}{\hertz}. A round that is
+delayed, for example because another sensor is being re-initialised (\qty{42}{\milli\second})
+or a transfer runs into its time limit (\qty{100}{\milli\second}), loses nothing; the
+next round simply reads more frames.
+
+\subsection{Piezo front end}
+\label{sec:frontend}
+
+\subsubsection{The disc as a signal source}
+
+A piezoelectric disc under strain separates a charge $Q$ proportional to the strain. It is
+also a capacitor: two electrodes with the ceramic between them, of capacitance $\Cp$
+(\qtyrange{10}{30}{\nano\farad} is the acceptance range for our discs; the individual
+values have not been recorded). The simplest electrical model is a voltage source
+\begin{equation}
+  v_\mathrm{p}(t) = \frac{Q(t)}{\Cp}
+\end{equation}
+in series with $\Cp$. Two consequences follow. First, the source has no DC path: a static
+strain produces a charge that leaks away through whatever resistance is connected, so the
+circuit that follows is a high-pass filter whose corner is set by that resistance and
+$\Cp$. Second, the open-circuit voltage of a sharp knock directly on a disc can reach tens
+of volts, far outside the range of a \qty{3.3}{\volt} ADC input, so the input must be
+protected.
+
+\subsubsection{Circuit}
+
+\Cref{fig:piezo-channel} shows one of the four identical channels and the shared bias.
+\Cref{tab:frontend-parts} lists the parts and what each one does.
+
+\sharedfig{\figPiezoChannel}{One piezo input channel and the shared mid-supply bias
+$\vmid$.}{fig:piezo-channel}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Parts of the piezo front end. $j = 0\dots3$ numbers the channels; node P$j$ is
+  the disc's ceramic electrode, node ADC$j$ the microcontroller pin A$j$.}
+  \label{tab:frontend-parts}
+  \begin{tabular}{@{}L{3.3cm}L{2.6cm}L{8.3cm}@{}}
+    \toprule
+    Part & Value & Function \\
+    \midrule
+    Divider $\Rd$, $\Rd$ & \qty{10}{\kilo\ohm} + \qty{10}{\kilo\ohm} & Shared: sets $\vmid = \qty{1.65}{\volt}$ from the \qty{3.3}{\volt} rail \\
+    Decoupling & \qty{10}{\micro\farad} $\parallel$ \qty{100}{\nano\farad} & Shared: holds $\vmid$ steady against signal currents and supply noise \\
+    Bias resistor $\Rb$ & \qty{100}{\kilo\ohm} & P$j$ to $\vmid$: sets the DC level of the input and discharges the disc \\
+    Series resistor $\Rs$ & \qty{10}{\kilo\ohm} & P$j$ to ADC$j$: limits the current into the clamps; first half of the low-pass filter \\
+    Filter capacitor $\Cf$ & \qty{1}{\nano\farad} & ADC$j$ to ground: second half of the low-pass filter; charge reservoir for the ADC's sampling \\
+    Clamp diodes & 2 $\times$ 1N4148 & ADC$j$ to \qty{3.3}{\volt} and ground to ADC$j$: limit the pin voltage \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The disc's brass electrode goes to $\vmid$ and its ceramic electrode to node P$j$. The
+brass is the large electrode and the one glued to the plate; tying it to the low-impedance
+bias node rather than to the high-impedance input keeps the exposed area quiet.
+
+\subsubsection{Bias}
+
+The ADC measures between \qty{0}{\volt} and \qty{3.3}{\volt}, and the disc's signal swings
+in both directions. The input is therefore biased to the middle of the range,
+\begin{equation}
+  \vmid = \qty{3.3}{\volt}\times\frac{\Rd}{\Rd + \Rd} = \qty{1.65}{\volt},
+\end{equation}
+by a divider that all four channels share. Seen from the channels, the divider is a source
+of \qty{1.65}{\volt} with an internal resistance of $\Rd \parallel \Rd = \qty{5}{\kilo\ohm}$.
+The capacitors across the lower half make $\vmid$ a signal ground: together with the
+\qty{5}{\kilo\ohm} they form a low-pass filter for noise from the supply rail with a
+corner of $1/(2\pi \times \qty{5}{\kilo\ohm} \times \qty{10}{\micro\farad}) =
+\qty{3.2}{\hertz}$, and they absorb the signal currents of the four discs so that one
+channel does not appear on another. The divider draws
+$\qty{3.3}{\volt}/\qty{20}{\kilo\ohm} = \qty{165}{\micro\ampere}$ continuously.
+
+\subsubsection{High-pass and low-pass corners}
+\label{sec:corners}
+
+\paragraph{High-pass.} At low frequencies the filter capacitor is an open circuit and the
+disc's capacitance works against the bias resistor. The transfer function from the disc's
+open-circuit voltage to node P$j$ is that of a first-order high-pass filter,
+\begin{equation}
+  \frac{V_{\mathrm{P}}}{V_\mathrm{p}} = \frac{j\omega \Rb \Cp}{1 + j\omega \Rb \Cp},
+  \qquad
+  f_\mathrm{HP} = \frac{1}{2\pi \Rb \Cp} .
+  \label{eq:hp}
+\end{equation}
+With $\Rb = \qty{100}{\kilo\ohm}$:
+$f_\mathrm{HP} = \qty{159}{\hertz}$ for $\Cp = \qty{10}{\nano\farad}$ and
+\qty{53}{\hertz} for \qty{30}{\nano\farad}. With the \qty{1}{\mega\ohm} of the first
+design these were \qty{16}{\hertz} and \qty{5.3}{\hertz}. The corner is not critical for
+the intended use, since the piezo channels are evaluated in the kilohertz range
+(\cref{sec:b2-tdoa}), but it removes the overlap with the accelerometer band that the
+first design had.
+
+\paragraph{Low-pass.} The series resistor and the filter capacitor form a first-order
+low-pass filter,
+\begin{equation}
+  \frac{V_{\mathrm{ADC}}}{V_{\mathrm{P}}} = \frac{1}{1 + j\omega \Rs \Cf},
+  \qquad
+  f_\mathrm{LP} = \frac{1}{2\pi \Rs \Cf}
+  = \frac{1}{2\pi \times \qty{10}{\kilo\ohm} \times \qty{1}{\nano\farad}} = \qty{15.9}{\kilo\hertz} .
+  \label{eq:lp}
+\end{equation}
+The alternative values held in reserve, \qty{22}{\kilo\ohm} and \qty{470}{\pico\farad},
+give \qty{15.4}{\kilo\hertz}, practically the same corner with less than half the clamp
+current.
+
+\paragraph{Both together.} Because the disc is a capacitive source, $\Cf$ also forms a
+capacitive divider with $\Cp$: in the pass band the signal at the pin is
+$\Cp/(\Cp + \Cf)$ of the open-circuit voltage, that is \qty{-0.8}{\decibel} for a
+\qty{10}{\nano\farad} disc and \qty{-0.3}{\decibel} for \qty{30}{\nano\farad}.
+\Cref{fig:frontend-response} shows the complete response, computed from the circuit with
+all elements, for both bias resistors and both ends of the capacitance range.
+
+\ownfig{frontend-response}{Computed magnitude response of the piezo front end, from the
+disc's open-circuit voltage to the ADC pin, for the present bias resistor
+(\qty{100}{\kilo\ohm}) and the first design (\qty{1}{\mega\ohm}), each for a
+\qty{10}{\nano\farad} and a \qty{30}{\nano\farad} disc. The shaded band is the range
+\qtyrange{2}{8}{\kilo\hertz} foreseen for arrival-time estimation. Computed by
+\file{scripts/model_curves.py}; not a measurement.}{fig:frontend-response}
+
+\paragraph{Limits of the filter.} Each channel is sampled at \qty{100}{\kilo\hertz}, so
+frequencies above \qty{50}{\kilo\hertz} alias. A first-order filter with its corner at
+\qty{15.9}{\kilo\hertz} attenuates by only $1/\sqrt{1 + (50/15.9)^2} = 0.30$
+(\qty{-10}{\decibel}) at \qty{50}{\kilo\hertz}. The filter alone is therefore not an
+anti-aliasing filter in the strict sense; it relies on the excitation and the plate
+providing little energy that high. \todo{Check in the first recorded waveforms (t10)
+whether the spectrum has fallen well below the signal by \qty{50}{\kilo\hertz}.}
+
+\subsubsection{Clamp diodes and current limit}
+\label{sec:clamp}
+
+Two diodes limit the pin voltage. The upper diode conducts from the pin to the
+\qty{3.3}{\volt} rail when the pin rises about one forward voltage above the rail; the
+lower diode conducts from ground to the pin when the pin falls about one forward voltage
+below ground. With a forward voltage of about \qty{0.65}{\volt} (the incoming check accepts
+\qtyrange{0.55}{0.70}{\volt} in the multimeter's diode test, which uses a small current;
+the individual readings were not recorded), the pin is confined to
+\begin{equation}
+  \qty{-0.65}{\volt} \;\lesssim\; V_\mathrm{ADC} \;\lesssim\; \qty{3.95}{\volt} .
+\end{equation}
+The series resistor sets the current that flows while a clamp conducts. For a disc voltage
+$V_\mathrm{P}$ beyond the clamp level $V_\mathrm{clamp}$,
+\begin{equation}
+  I_\mathrm{clamp} = \frac{V_\mathrm{P} - V_\mathrm{clamp}}{\Rs} .
+\end{equation}
+For a positive spike of \qty{40}{\volt} this is $(40 - 3.95)/\qty{10}{\kilo\ohm} =
+\qty{3.6}{\milli\ampere}$; for a negative one of the same size
+$(40 - 0.65)/\qty{10}{\kilo\ohm} = \qty{3.9}{\milli\ampere}$. With \qty{22}{\kilo\ohm} the
+first figure drops to \qty{1.6}{\milli\ampere}. The \qty{40}{\volt} is an assumed worst
+case, not a measured value; and since the disc can only deliver the charge on its own
+capacitance, a spike of that height lasts a fraction of the knock.
+
+Two points remain open and are marked as such in the project's notes.
+
+\begin{itemize}
+  \item \verify{The pin has to tolerate \qty{3.95}{\volt} and the injected current. The
+        absolute maximum ratings of the STM32L475 (input voltage on these pins and injected
+        current per pin) have not been checked: its datasheet is not in the reference
+        folder.} If the rating does not allow it, the \qty{22}{\kilo\ohm} /
+        \qty{470}{\pico\farad} values are used.
+  \item The clamps act just \emph{outside} the ADC's range of \qtyrange{0}{3.3}{\volt}.
+        A hard knock therefore drives the conversion result to its limits (0 or 4095)
+        before the clamps limit the voltage. This is expected and is reported by the tests
+        as a warning; a flat top \emph{below} the limits would point to something else
+        limiting the signal.
+\end{itemize}
+
+At the bias point the diodes are reverse-biased by \qty{1.65}{\volt} each and carry only
+their leakage current, which flows through $\Rb + \Rs = \qty{110}{\kilo\ohm}$ and shifts
+the idle level by $I_\mathrm{leak} \times \qty{110}{\kilo\ohm}$: \qty{0.55}{\milli\volt}
+for \qty{5}{\nano\ampere}. \verify{A leakage of a few nanoamperes for the 1N4148 at this
+voltage and room temperature is taken from the proposal, not from a datasheet.}
+
+\subsubsection{The sampling load of the ADC}
+\label{sec:adc-load}
+
+The first version of the front end used $\Rb = \qty{1}{\mega\ohm}$ and a divider of
+\qty{100}{\kilo\ohm} + \qty{100}{\kilo\ohm}. A large bias resistor is the usual choice for
+a piezo input, since it gives a low high-pass corner and draws little current. On the
+bench the inputs idled at about 1300 counts instead of 2048, and the test of the front end
+failed. This subsection explains why, and what was changed.
+
+\paragraph{Mechanism.} A successive-approximation ADC samples its input by connecting an
+internal capacitor $\Cadc$ to the pin for the sampling time and then disconnecting it for
+the conversion. If the capacitor does not keep its charge until the same pin is sampled
+again (in our case it is connected to three other channels in between and is evidently
+discharged), every conversion takes a charge
+\begin{equation}
+  \Delta Q = \Cadc\,V_\mathrm{pin}
+\end{equation}
+from the pin. With $\fs$ conversions of this pin per second the average current is
+\begin{equation}
+  \bar I = \fs\,\Cadc\,V_\mathrm{pin},
+\end{equation}
+which is proportional to the pin voltage: averaged over time, the sampling input behaves
+like a resistor to ground,
+\begin{equation}
+  \Radc = \frac{V_\mathrm{pin}}{\bar I} = \frac{1}{\fs\,\Cadc} .
+  \label{eq:radc}
+\end{equation}
+This is the equivalent resistance of a switched capacitor. For
+$\fs = \qty{100}{\kilo\hertz}$ and $\Cadc = \qty{5.7}{\pico\farad}$ it is
+$1/(10^5 \times 5.7\times10^{-12}) = \qty{1.75}{\mega\ohm}$. The filter capacitor $\Cf$
+supplies the charge of each individual conversion, but it cannot supply the average: in
+the steady state the mean current has to come through the resistors from $\vmid$.
+
+The value of \qty{5.7}{\pico\farad} is not a datasheet figure. It was fitted to the first
+measurement below. \verify{It is close to the sampling capacitance of about
+\qty{5}{\pico\farad} remembered from the STM32L475 datasheet, which is not in the
+reference folder.} The mechanism inside the ADC by which the capacitor loses its charge
+between conversions has not been established either; the model is justified by its
+agreement with the measurements.
+
+\sharedfig[0.7\linewidth]{\figAdcLoading}{The DC path of one channel while the ADC is
+scanning: the divider's source resistance, the bias and series resistors, and the
+equivalent resistance of the sampling input.}{fig:adc-loading}
+
+\paragraph{Idle level.} In the steady state no current flows through the disc, and the DC
+path of a channel is the chain of \cref{fig:adc-loading}: the divider's open-circuit
+voltage $V_0 = \qty{1.65}{\volt}$, its source resistance $\Rd/2$, the bias resistor $\Rb$,
+the series resistor $\Rs$ and the ADC's $\Radc$ to ground. All $N = 4$ channels draw their
+current through the same divider, so its source resistance counts $N$ times for each of
+them (the channels are identical and idle at the same level). The idle level at the pin is
+\begin{equation}
+  V_\mathrm{idle} = V_0\,\frac{\Radc}{\Radc + \Rs + \Rb + N\,\Rd/2} .
+  \label{eq:idle}
+\end{equation}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Idle level of the piezo inputs: model of \cref{eq:idle} with
+  $\Radc = \qty{1.75}{\mega\ohm}$ against the measurements. Measured values of the first
+  network: \file{docs/bench/STATUS.md} (no log was saved); of the present network:
+  \logfile{2026-12-09_163206_t09.log}. Counts are converted with \qty{3.3}{\volt} for 4096
+  counts.}
+  \label{tab:idle}
+  \begin{tabular}{@{}L{4.6cm}rrL{4.9cm}@{}}
+    \toprule
+    & First network & Present network & \\
+    \midrule
+    $\Rb$ & \qty{1}{\mega\ohm} & \qty{100}{\kilo\ohm} & \\
+    Divider & \qty{100}{\kilo\ohm} + \qty{100}{\kilo\ohm} & \qty{10}{\kilo\ohm} + \qty{10}{\kilo\ohm} & \\
+    $\Rs + \Rb + N\Rd/2$ & \qty{1.21}{\mega\ohm} & \qty{0.13}{\mega\ohm} & \\
+    \midrule
+    Model, $\Rb$ only & \qty{1.05}{\volt} & \qty{1.56}{\volt} & $V_0\Radc/(\Radc+\Rb)$ \\
+    Model, \cref{eq:idle} & \qty{0.98}{\volt} & \qty{1.54}{\volt} & 1907 counts for the present network \\
+    Measured, A0--A3 & 1.048, 1.050, 1.010, \qty{1.032}{\volt} & 1.538, 1.538, 1.526, \qty{1.525}{\volt} & 1908.2, 1908.5, 1894.3, 1893.3 counts \\
+    Measured, mean & \qty{1.035}{\volt} & \qty{1.532}{\volt} & \\
+    Single conversions (t00) & \qtyrange{1.594}{1.601}{\volt} & --- & no continuous sampling \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\Cref{tab:idle} compares the model with the bench. Three observations:
+
+\begin{itemize}
+  \item The model reproduces the present network within \qty{4}{\milli\volt} (1907 counts
+        predicted, 1901 measured on average) and explains why the first network sat
+        \qty{0.6}{\volt} low.
+  \item The self-check program t00, which converts each input only a few times, read
+        \qtyrange{1.594}{1.601}{\volt} on the first network: without continuous sampling
+        most of the load disappears. This is the direct evidence that the sampling, not a
+        wiring fault or leakage, pulled the level down.
+  \item One value of $\Cadc$ does not fit both networks exactly. The project's notes
+        obtained \qty{5.7}{\pico\farad} from the first network with the bias resistor alone
+        in the divider (\qty{1.05}{\volt} predicted, \qty{1.035}{\volt} measured). When the
+        series resistor and the loaded divider are included, as they are for the present
+        network, the first network is predicted at \qty{0.98}{\volt}, \qty{6}{\percent}
+        below the measurement. Fitting \cref{eq:idle} to each network separately gives
+        $\Radc = \qty{2.04}{\mega\ohm}$ (\qty{4.9}{\pico\farad}) for the first and
+        \qty{1.68}{\mega\ohm} (\qty{5.9}{\pico\farad}) for the present one. The present
+        network determines $\Radc$ poorly, because the level is only \qty{0.12}{\volt}
+        below $V_0$ and a \qty{1}{\percent} error in the divider ratio shifts the fitted
+        value by about \qty{14}{\percent}. Within that uncertainty the two agree on a
+        sampling capacitance of \qtyrange{5}{6}{\pico\farad}.
+\end{itemize}
+
+\Cref{fig:idle-level} shows \cref{eq:idle} as a function of the bias resistor together
+with the two measured operating points.
+
+\ownfig{idle-level}{Idle level of a piezo input while the ADC scans, as a function of the
+bias resistor: \cref{eq:idle} for a sampling capacitance of 4.9, 5.7 and
+\qty{5.9}{\pico\farad}, with the divider resistors scaled as built ($\Rd = \Rb/10$), and
+the measured means of the four channels for the two networks (\cref{tab:idle}). The dashed
+line is the level without sampling load.}{fig:idle-level}
+
+Channels A2 and A3 idle about 14 counts (\qty{11}{\milli\volt}) below A0 and A1 in both
+runs of 9 December. \todo{The cause of this pairwise difference is not known (resistor
+tolerances, or a difference between the ADC input channels); it is far inside the
+tolerance of the test and does not affect the acquisition.}
+
+\paragraph{Redesign.} The loading cannot be removed without an amplifier between the
+input circuit and the ADC, so the network was made stiff against it: the bias resistor was
+reduced tenfold to \qty{100}{\kilo\ohm} and the divider resistors tenfold to
+\qty{10}{\kilo\ohm}. The idle level is now \qty{1.53}{\volt}, about 1900 counts. The test
+of the front end checks for $1900 \pm 150$ counts and no longer for mid-scale.
+
+The costs of the change are small and known:
+\begin{itemize}
+  \item the high-pass corner moves from \qtyrange{5}{16}{\hertz} to
+        \qtyrange{53}{159}{\hertz} (\cref{eq:hp});
+  \item the divider draws \qty{165}{\micro\ampere} instead of \qty{16.5}{\micro\ampere};
+  \item the headroom is slightly asymmetric: about 1900 counts downwards and 2195 upwards.
+\end{itemize}
+Nothing in the acquisition depends on the absolute level. The trigger, the recorder and
+the onset detection all work relative to a baseline measured just before the knock.
+
+\paragraph{Sampling time.} The same filter capacitor is what allows the short sampling
+time that the \qty{100}{\kilo\hertz} rate requires (\cref{sec:adc}). The sampling time is
+12.5 ADC clock periods of \qty{0.1}{\micro\second}, that is \qty{1.25}{\micro\second}. A
+bare \qty{10}{\kilo\ohm} source could not charge the sampling capacitor accurately in that
+time, but $\Cf$ sits directly at the pin and is about 200 times larger than $\Cadc$: the
+sampling capacitor charges from $\Cf$ through the internal switch, not through $\Rs$. What
+remains is charge sharing. Each conversion moves the pin by at most
+$\Cadc/\Cf \approx \qty{0.5}{\percent}$ of the difference between this channel and the
+one converted before it, and $\Rs$ restores the level with the time constant
+$\Rs\Cf = \qty{10}{\micro\second}$, one scan period. With all channels idle this is far
+below one count; during a knock it is a crosstalk term of well under \qty{1}{\percent} of
+the difference between adjacent channels. \verify{The figures of about
+\qty{5}{\pico\farad} and \qty{1}{\kilo\ohm} for the ADC's sampling capacitor and switch,
+and the sampling time the datasheet would require for a \qty{10}{\kilo\ohm} source, are
+from memory of the STM32L475 datasheet.}
+
+\subsection{Power, grounding and interference}
+\label{sec:power}
+
+\subsubsection{Supply and ground}
+
+The whole system is powered from the laptop through one USB cable. The Discovery board's
+regulator provides \qty{3.3}{\volt}, which goes from the header to the breadboard's rails
+and from there to the multiplexer, to the nine sensor modules and to the bias divider.
+There is one ground, the Discovery board's, and the breadboard's ground rail is the star
+point for the modules, the multiplexer and the front end.
+
+The expected load is small. Each BMI160 draws typically \qty{180}{\micro\ampere} with the
+accelerometer in normal mode and the gyroscope suspended \cite[table~7]{bmi160}, nine of
+them \qty{1.6}{\milli\ampere}; the bias divider adds \qty{0.165}{\milli\ampere}. The
+modules' regulators and any indicator LEDs on them are not included in these figures.
+\todo{Measure the total \qty{3.3}{\volt} current with all sensors running (test T14, a
+multimeter reading during t04); it has not been taken.}
+
+\subsubsection{Mains interference through the laptop charger}
+\label{sec:hum}
+
+With the laptop's charger connected, all four piezo channels carry interference at the
+mains frequency of \qty{60}{\hertz}. \Cref{tab:hum} gives the measurements of 9 December
+2026. They are recorded in \file{docs/bench/STATUS.md}; no log of these runs was saved.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Piezo inputs with the laptop charger connected and on battery (idle, discs
+  loose on the table). Source: \file{docs/bench/STATUS.md}, notes on t09; the battery
+  figures for the present network are also in \logfile{2026-12-09_163206_t09.log}.}
+  \label{tab:hum}
+  \begin{tabular}{@{}L{4.3cm}L{3.4cm}L{6.3cm}@{}}
+    \toprule
+    & First network (\qty{1}{\mega\ohm}) & Present network (\qty{100}{\kilo\ohm}) \\
+    \midrule
+    \emph{Charger connected} & & \\
+    Idle noise, counts RMS & about 14 & 6.13, 5.63, 8.74, 5.24 (A2 above the limit of 8) \\
+    Level before the trigger & hops by about $\pm28$ counts & between about 1897 and 1920 counts, $\pm11$ \\
+    False triggers at 60 counts & not recorded & about 22 in roughly \qty{60}{\second}, mostly A2, peaks of 50--80 counts \\
+    Idle mean, counts & --- & 1908.2, 1908.4, 1894.3, 1893.1 (unchanged) \\
+    \midrule
+    \emph{On battery} & & \\
+    Idle noise, counts RMS & not recorded & 2.47, 2.48, 1.03, 2.43 \\
+    False triggers & not recorded & none \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+On battery the interference is absent, so it enters through the charger: a laptop supply
+without a protective earth connection lets the laptop's ground, and with it the whole
+circuit, move at mains frequency relative to the surroundings. That common-mode voltage
+becomes a signal wherever a high-impedance node couples capacitively to the surroundings,
+and the nodes P$j$ with their leads and discs are the high-impedance nodes of this
+circuit.
+
+The tenfold reduction of the bias resistor reduced the interference by a factor of about
+2.5 (from $\pm28$ to $\pm11$ counts), not by ten. This is consistent with a current
+injected into node P$j$: at \qty{60}{\hertz} the node's impedance is $\Rb$ in parallel
+with the disc's capacitance,
+\begin{equation}
+  |Z_\mathrm{P}| = \frac{\Rb}{\sqrt{1 + (2\pi f \Rb \Cp)^2}} ,
+\end{equation}
+and for the first network the capacitance, not the resistor, already dominated. For
+$\Cp = \qty{10}{\nano\farad}$ the impedance falls from \qty{256}{\kilo\ohm} to
+\qty{94}{\kilo\ohm}, a factor of 2.7; for \qty{15}{\nano\farad} the factor is 2.0, for
+\qty{30}{\nano\farad} only 1.3. The observed factor of 2.5 fits a disc capacitance near
+the lower end of the range. This is a plausibility argument, not a proof.
+\todo{Measure the discs' capacitance and record one charger-connected run to a file, so
+the argument can be checked against a spectrum.}
+
+The practical consequences:
+
+\begin{itemize}
+  \item The piezo tests are run on battery for now.
+  \item A fixed threshold of 60 counts is not a usable trigger when the charger is
+        connected. \todo{Design a trigger that ignores mains interference, for example a
+        threshold scaled from the measured idle noise, or triggering on the deviation from
+        a short running mean (a high-pass filter in software). Not decided and not
+        implemented.} The interference is slow compared with a knock: at
+        \qty{60}{\hertz} and $\pm11$ counts the steepest change is
+        $2\pi \times 60 \times 11 \approx \qty{4100}{\count\per\second}$, about 4 counts
+        over a \qty{1}{\milli\second} pre-trigger window, whereas a knock changes by
+        hundreds of counts in less than that. The two can be separated.
+\end{itemize}
+
+\subsubsection{Supply interruptions under knocks}
+\label{sec:dips}
+
+With the modules loose on the table and knocked hard, the last run of the rate and
+saturation test before gluing (\logfile{2026-12-09_164726_t05_verbose.log}) recorded two
+events that are electrical, not mechanical, in nature.
+
+\begin{enumerate}
+  \item At $t = \qty{14.67}{\second}$, during a knock, sensor I4 did not acknowledge a
+        transfer. One second later the firmware found it answering but silent, and read
+        its registers: the accelerometer was in suspend mode, the output-rate register
+        read \texttt{0x28}, the range register \texttt{0x03} and the buffer configuration
+        \texttt{0x10}. These are the chip's reset values, not the values written at
+        start-up (\texttt{0x2A}, \texttt{0x0C}, \texttt{0x40}). The chip had gone through
+        a power-on reset: its supply was interrupted for a moment.
+  \item At $t = \qty{19.91}{\second}$ the multiplexer did not acknowledge the selection of
+        channel~4, and \qty{0.3}{\second} later a transfer to I3 ran into its time limit.
+        The bus-recovery routine found both lines low, clock and data, and the data line
+        still low after nine clock pulses.
+\end{enumerate}
+
+Both lines low at once is not the picture of a sensor stopped in the middle of a byte,
+which holds only the data line. It is consistent with a device on the bus losing its
+supply, which the first event had already shown to happen. The notes of the run attribute
+both events to a supply or ground contact that opens under shock, in the wiring of
+channels~3 and~4. In an earlier run (\logfile{2026-12-04_t05_breadboard.log}) sensor I5
+had stopped delivering data after hard knocks next to it; the firmware of that day could
+not yet say why.
+
+The firmware recovered from both events without help (\cref{sec:fault-handling}), which
+was the first time these code paths ran on hardware. But a sensor that resets during a
+knock loses that knock, so the cause has to be removed as well. The crimped sockets on
+header pins are the weak point; on the assembled plate the modules are glued and the
+cables taped, which removes most of the relative motion. \todo{After assembly, repeat the
+knock test on the plate and check that no sensor resets under the hardest knock in use. If
+resets remain, solder the supply wires at the module end and add a decoupling capacitor
+across each module's supply pins.}

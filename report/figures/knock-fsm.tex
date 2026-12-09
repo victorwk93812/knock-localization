@@ -1,0 +1,20 @@
+% Knock detection in the live firmware (knock_live), as a state machine.
+\begin{tikzpicture}[
+    font=\small,
+    state/.style={draw=cA!70!black, fill=cA!10, rounded corners=3pt, thick,
+                  minimum height=1.25cm, text width=3.0cm, align=center},
+    lbl/.style={font=\footnotesize, align=center},
+    arr/.style={-{Stealth[length=2.4mm]}, thick},
+  ]
+  \node[state] (armed) at (0,0) {\textbf{Armed}\\ baselines follow gravity};
+  \node[state] (collect) at (6.3,0) {\textbf{Collecting}\\ wait for 16 samples from the trigger on};
+  \node[state] (decide) at (6.3,-3.4) {\textbf{Decide and send}\\ peaks, gains, largest, guard};
+  \node[state] (hold) at (0,-3.4) {\textbf{Hold-off}\\ until \qty{300}{\milli\second} after the trigger};
+
+  \draw[arr] (armed) -- node[lbl, above] {any sensor: $|a - g| >$ threshold\\ (earliest crossing = trigger)} (collect);
+  \draw[arr] (collect) -- node[lbl, right] {all windows complete,\\ or \qty{200}{\milli\second} elapsed} (decide);
+  \draw[arr] (decide) -- node[lbl, above] {\texttt{HIT}, then \texttt{FEAT};\\ LED for \qty{100}{\milli\second}} (hold);
+  \draw[arr] (hold) -- node[lbl, left] {hold-off\\ expired} (armed);
+  \draw[arr] (armed.north west) to[out=120, in=60, looseness=5]
+      node[lbl, above] {every \qty{20}{\milli\second}: read all buffers} (armed.north east);
+\end{tikzpicture}
