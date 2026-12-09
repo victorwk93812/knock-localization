@@ -346,7 +346,8 @@ Steps 1–10 are milestone M1, 11–14 are M2, 15 belongs to the rehearsal (M6).
 acquisition firmware and the avatar. Method when those exist: film the knock and
 the screen with a phone at 240 frames/s and count frames (about 4 ms each); count
 triggers over 10 minutes idle, 10 minutes with someone typing on the table, and
-with deliberate table bumps.
+with deliberate table bumps. The avatar and the Benchmark 1 accuracy session are
+in `host/live/`: see [host/live/README.md](../../host/live/README.md).
 
 ---
 

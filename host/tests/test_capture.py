@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from pathlib import Path
 
 import numpy as np
@@ -356,6 +357,33 @@ def test_gain_solve_recovers_the_true_gains():
         capture.analyze_gain_solve(runs[:8], capture.Options())
 
 
+def test_gains_rust_const_format():
+    line = capture.gains_rust_const([1.0, 0.9874, 1.0126, 1, 1, 1, 1, 1.2345, 0.5])
+    assert line == (
+        "pub const GAINS: [f32; 9] = "
+        "[1.000, 0.987, 1.013, 1.000, 1.000, 1.000, 1.000, 1.234, 0.500];"
+    )
+    with pytest.raises(ValueError):
+        capture.gains_rust_const([1.0] * 8)
+    with pytest.raises(ValueError):
+        capture.gains_rust_const([1.0] * 8 + [float("nan")])
+
+
+def test_gain_solve_prints_the_paste_ready_line():
+    runs = [capture.parse_text(make_data.t07_capture(near=k, knocks=20))[0] for k in range(9)]
+    analysis = capture.analyze_gain_solve(runs, capture.Options())
+    lines = analysis.text.splitlines()
+    # The last two lines: where it goes (a Rust comment), then the constant.
+    assert lines[-2] == "// paste into firmware/knock-app/src/config.rs:"
+    m = re.fullmatch(r"pub const GAINS: \[f32; 9\] = \[((?:\d\.\d{3}, ){8}\d\.\d{3})\];", lines[-1])
+    assert m, lines[-1]
+    printed = [float(v) for v in m.group(1).split(", ")]
+    assert printed == pytest.approx(analysis.data["gains"], abs=0.0005)
+    assert lines[-1] == analysis.data["gains_line"]
+    # It comes after the table (and after everything else).
+    assert analysis.text.index("c_i") < analysis.text.index("pub const GAINS")
+
+
 def test_gain_solve_ignores_absent_sensors():
     # In the "near sensor 2" file sensor 7 is absent throughout, and sensor 2
     # itself misses knock 1: neither may enter a mean as 0.
@@ -598,3 +626,4 @@ def test_cli_gain_solve(tmp_path, capsys):
     assert capture.main(["--mode", "gain-solve", "--no-plot", *files]) == 0
     out = capsys.readouterr().out
     assert "c_i" in out and "I1/I5" in out
+    assert out.rstrip().splitlines()[-1].startswith("pub const GAINS: [f32; 9] = [")
