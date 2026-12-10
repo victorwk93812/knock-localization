@@ -16,7 +16,17 @@
 \newcommand{\reportdate}{[Date of submission]}
 \newcommand{\reportrepo}{[Repository URL]}
 % Authors and course of a local, named build; latexmk then writes main-named.pdf.
-\InputIfFileExists{authors.local.tex}{}{}
+% main.pdf is committed to a public repository, so a build that has the names
+% and would write main.pdf (pdflatex run by hand, an editor's build button) is
+% stopped here.
+\InputIfFileExists{authors.local.tex}{%
+  \edef\thisjob{\jobname}\edef\publicjob{\detokenize{main}}%
+  \ifx\thisjob\publicjob
+    \errmessage{authors.local.tex is present: this build would put the authors'
+      names into main.pdf, which is committed. Build with latexmk (it writes
+      main-named.pdf), or run tools/authors.py --clear first}%
+    \csname @@end\endcsname
+  \fi}{}
 % State of the project that this draft describes.
 \newcommand{\draftstate}{10 December 2026}
 
