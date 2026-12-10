@@ -421,12 +421,60 @@ def test_t09_summary_and_rail_flag():
 def test_onset_position_matches_the_firmware_rule():
     # Baseline 2048 +- 1 (sigma 1): threshold 8; deviations 4 -> 16 cross it
     # a third of the way from sample 9 to 10 (same case as the Rust test).
-    s = np.array([2047, 2049] * 4 + [2048, 2052, 2064, 2200], dtype=float)
+    s = np.array([2047, 2049] * 4 + [2048, 2052, 2064, 2200, 2300], dtype=float)
     assert capture.onset_position(s, 8, 8.0, 2.0) == pytest.approx(9 + 4 / 12)
-    flat = np.array([2048, 2048, 2048, 2048, 2049, 2048, 2047, 2060, 2100], dtype=float)
+    flat = np.array([2048, 2048, 2048, 2048, 2049, 2048, 2047, 2060, 2100, 2150], dtype=float)
     assert capture.onset_position(flat, 4, 8.0, 5.0) == pytest.approx(6 + 4 / 11)
     assert math.isnan(capture.onset_position(np.full(16, 2048.0), 4, 8.0, 5.0))
     assert math.isnan(capture.onset_position(flat, 0, 8.0, 5.0))
+    # Three samples in a row are needed: a run cut short by the end of the
+    # data is not an onset.
+    assert math.isnan(capture.onset_position(s[:11], 8, 8.0, 2.0))
+
+
+def test_first_run_wants_consecutive_samples_on_one_side():
+    # Same case as the Rust test: single samples beyond 20 at 1, 3 and 4 (3
+    # and 4 on opposite sides); the first three in a row start at 6.
+    s = np.array([2000, 2064, 2000, 1936, 2064, 2000, 2030, 2040, 2050, 2000], dtype=float)
+    assert capture.first_run(s, 2000.0, 20.0, 3) == 6
+    assert capture.first_run(s, 2000.0, 20.0, 1) == 1
+    assert capture.first_run(s, 2000.0, 20.0, 2) == 6
+    assert capture.first_run(s, 2000.0, 20.0, 4) is None
+    assert capture.first_run(s, 2000.0, 20.0, 2, start=7) == 7
+    assert capture.first_run(s, 2000.0, 20.0, 3, start=7) is None
+    assert capture.first_run(s, 2000.0, 20.0, 0, start=2) == 3
+
+
+def test_onset_skips_a_spike_before_the_arrival():
+    # Baseline 1900 +- 1, a 40-count spike at index 12, the arrival from 16.
+    s = np.array(
+        [1899, 1901] * 4 + [1900, 1900, 1900, 1900, 1940, 1900, 1900, 1902] + [1912, 1930, 1960, 2000],
+        dtype=float,
+    )
+    assert capture.onset_position(s, 8, 8.0, 6.0) == pytest.approx(15.6)
+    # A spike of the other polarity right before the arrival.
+    s[15] = 1860
+    assert capture.onset_position(s, 8, 8.0, 6.0) == pytest.approx(16.0)
+
+
+def test_onset_threshold_ignores_spikes_in_the_baseline():
+    # 100 samples of 1900 +- 1 with one spike of +64: sigma over all of them
+    # is 6.5 counts (8 sigma = 52); without the spike it is 1.
+    base = np.array([1899, 1901] * 50, dtype=float)
+    base[40] = 1964
+    assert base.std() > 6.0
+    mean, sigma = capture.baseline_stats(base)
+    assert mean == pytest.approx(1900.0, abs=0.02) and sigma == pytest.approx(1.0, abs=0.01)
+    s = np.concatenate([base, [1900, 1905, 1915, 1930, 1950, 1980, 2100, 2200, 2300]])
+    # Deviations 5 -> 15 cross 8 between samples 101 and 102.
+    assert 101.0 < capture.onset_position(s, 100, 8.0, 6.0) < 102.0
+    # Two samples wide is not a spike: it stays in the statistics.
+    base[41] = 1964
+    assert capture.baseline_stats(base)[1] > 8.0
+    # Spikes at the two ends of the baseline are left out as well.
+    ends = np.array([1899, 1901] * 50, dtype=float)
+    ends[0], ends[99] = 1840, 1960
+    assert capture.baseline_stats(ends)[1] == pytest.approx(1.0, abs=0.01)
 
 
 def test_t10_onsets_order_and_v_eff():
