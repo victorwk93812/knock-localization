@@ -22,13 +22,18 @@ run on it to the electronics, and the top face is free for knocking.}{fig:plate-
         above.
   \item \textbf{Accelerometers I0--I8} sit at the centres of the nine cells
         (\cref{tab:positions}). The zone number of Benchmark~1 is the sensor number. The
-        numbering runs clockwise around the edge, starting at the top left, and ends with
-        I8 in the centre; it follows the wiring (I0--I7 are the eight multiplexer channels,
-        I8 is the one sensor wired differently), not the rows of the grid.
+        numbering starts with I0 in the middle of the bottom row, the row nearest the
+        breadboard, runs counter-clockwise around the edge as seen from above, and ends
+        with I8 in the centre; it follows the wiring (I0--I7 are the eight multiplexer
+        channels, I8 is the one sensor wired differently), not the rows of the grid. The
+        numbers were assigned in this way on 10~December 2026, before anything was glued,
+        so that the cable bundles reach the multiplexer's channel pins in order, side by
+        side and without crossing (\cref{sec:history-numbering}).
   \item \textbf{Piezo discs P0--P3} sit at $(\pm13, \pm5)$~\unit{\centi\metre}:
         \qty{2}{\centi\metre} in from the short edges and \qty{5}{\centi\metre} in from the
-        long edges. The four discs span a \qtyproduct{26 x 10}{\centi\metre} rectangle that
-        covers most of the plate. The proposal had placed them at the four inner grid
+        long edges, P0 and P1 at the right short edge and P2 and P3 at the left one
+        (\cref{tab:positions}). The four discs span a
+        \qtyproduct{26 x 10}{\centi\metre} rectangle that covers most of the plate. The proposal had placed them at the four inner grid
         intersections, $(\pm5, \pm3.33)$~\unit{\centi\metre}; they were moved on
         10~December 2026, before anything was glued, because the arrival-time method
         locates a knock well only inside and near the rectangle spanned by the discs
@@ -37,8 +42,8 @@ run on it to the electronics, and the top face is free for knocking.}{fig:plate-
         \qty{143}{\gram} ($\qty{0.3}{\metre}\times\qty{0.2}{\metre}\times\qty{2}{\milli\metre}\times\qty{1190}{\kilo\gram\per\cubic\metre}$).
         A Discovery board and a breadboard on it would add a comparable mass, cover most of
         the centre cell and change the plate's vibration more than anything else in the
-        design. They sit on the base beside one long edge, and all sensor cables leave
-        under that edge.
+        design. They sit on the base beside one long edge, the one at
+        $y = \qty{-10}{\centi\metre}$, and all sensor cables leave under that edge.
   \item \textbf{Table reference.} Because the Discovery board stands on the table, its
         onboard LSM6DSL accelerometer measures vibration of the table and not of the plate.
         It is intended for rejecting events that come from the table (a bump, typing).
@@ -53,19 +58,19 @@ run on it to the electronics, and the top face is free for knocking.}{fig:plate-
     \toprule
     Sensor & Cell & $x$ & $y$ & Connection \\
     \midrule
-    I0 & top left      & $-10$ & $+6.67$ & multiplexer channel 0, address \texttt{0x68} \\
-    I1 & top centre    & $0$   & $+6.67$ & multiplexer channel 1, \texttt{0x68} \\
-    I2 & top right     & $+10$ & $+6.67$ & multiplexer channel 2, \texttt{0x68} \\
-    I3 & right         & $+10$ & $0$     & multiplexer channel 3, \texttt{0x68} \\
-    I4 & bottom right  & $+10$ & $-6.67$ & multiplexer channel 4, \texttt{0x68} \\
-    I5 & bottom centre & $0$   & $-6.67$ & multiplexer channel 5, \texttt{0x68} \\
-    I6 & bottom left   & $-10$ & $-6.67$ & multiplexer channel 6, \texttt{0x68} \\
-    I7 & left          & $-10$ & $0$     & multiplexer channel 7, \texttt{0x68} \\
+    I0 & bottom centre & $0$   & $-6.67$ & multiplexer channel 0, address \texttt{0x68} \\
+    I1 & bottom right  & $+10$ & $-6.67$ & multiplexer channel 1, \texttt{0x68} \\
+    I2 & right         & $+10$ & $0$     & multiplexer channel 2, \texttt{0x68} \\
+    I3 & top right     & $+10$ & $+6.67$ & multiplexer channel 3, \texttt{0x68} \\
+    I4 & top centre    & $0$   & $+6.67$ & multiplexer channel 4, \texttt{0x68} \\
+    I5 & top left      & $-10$ & $+6.67$ & multiplexer channel 5, \texttt{0x68} \\
+    I6 & left          & $-10$ & $0$     & multiplexer channel 6, \texttt{0x68} \\
+    I7 & bottom left   & $-10$ & $-6.67$ & multiplexer channel 7, \texttt{0x68} \\
     I8 & centre        & $0$   & $0$     & bus trunk, address \texttt{0x69} \\
     \midrule
-    P0 & --- & $-13$ & $+5$ & ADC input A0 \\
+    P0 & --- & $+13$ & $-5$ & ADC input A0 \\
     P1 & --- & $+13$ & $+5$ & ADC input A1 \\
-    P2 & --- & $+13$ & $-5$ & ADC input A2 \\
+    P2 & --- & $-13$ & $+5$ & ADC input A2 \\
     P3 & --- & $-13$ & $-5$ & ADC input A3 \\
     \bottomrule
   \end{tabular}
