@@ -43,25 +43,27 @@ PIEZOS = 4
 PLATE_CM = (30.0, 20.0)
 
 #: Zone -> (column, row) in the 3 x 3 grid, row 0 at the top (y up). The zone
-#: numbers run clockwise around the edge, then the centre: not row by row.
+#: numbers start at the middle of the bottom row (the row nearest the
+#: breadboard) and run counter-clockwise around the edge, then the centre:
+#: not row by row.
 ZONE_CELL = {
-    0: (0, 0), 1: (1, 0), 2: (2, 0),
-    7: (0, 1), 8: (1, 1), 3: (2, 1),
-    6: (0, 2), 5: (1, 2), 4: (2, 2),
+    5: (0, 0), 4: (1, 0), 3: (2, 0),
+    6: (0, 1), 8: (1, 1), 2: (2, 1),
+    7: (0, 2), 0: (1, 2), 1: (2, 2),
 }  # fmt: skip
 CELL_ZONE = {cell: zone for zone, cell in ZONE_CELL.items()}
 
 ZONE_NAMES = (
-    "top-left", "top-centre", "top-right", "right", "bottom-right",
-    "bottom-centre", "bottom-left", "left", "centre",
+    "bottom-centre", "bottom-right", "right", "top-right", "top-centre",
+    "top-left", "left", "bottom-left", "centre",
 )  # fmt: skip
 
 #: Digit key -> zone, laid out like the plate on a numeric keypad:
 #: 7 8 9 are the top row, 4 5 6 the middle row, 1 2 3 the bottom row.
 KEYPAD_ZONE = {
-    7: 0, 8: 1, 9: 2,
-    4: 7, 5: 8, 6: 3,
-    1: 6, 2: 5, 3: 4,
+    7: 5, 8: 4, 9: 3,
+    4: 6, 5: 8, 6: 2,
+    1: 7, 2: 0, 3: 1,
 }  # fmt: skip
 ZONE_KEYPAD = {zone: key for key, zone in KEYPAD_ZONE.items()}
 

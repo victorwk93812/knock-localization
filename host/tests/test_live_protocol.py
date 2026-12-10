@@ -231,15 +231,22 @@ def test_format_round_trip():
 def test_zone_layout_matches_the_proposal():
     # Proposal section 2: sensor positions in cm, origin at the centre, y up.
     expected = {
-        0: (-10, 6.67), 1: (0, 6.67), 2: (10, 6.67),
-        7: (-10, 0), 8: (0, 0), 3: (10, 0),
-        6: (-10, -6.67), 5: (0, -6.67), 4: (10, -6.67),
+        5: (-10, 6.67), 4: (0, 6.67), 3: (10, 6.67),
+        6: (-10, 0), 8: (0, 0), 2: (10, 0),
+        7: (-10, -6.67), 0: (0, -6.67), 1: (10, -6.67),
     }  # fmt: skip
     for zone, pos in expected.items():
         assert protocol.zone_centre_cm(zone) == pytest.approx(pos, abs=0.01)
     assert sorted(protocol.ZONE_CELL.values()) == [(c, r) for c in range(3) for r in range(3)]
-    assert protocol.ZONE_NAMES[0] == "top-left" and protocol.ZONE_NAMES[4] == "bottom-right"
-    assert protocol.ZONE_NAMES[7] == "left" and protocol.ZONE_NAMES[8] == "centre"
+    assert protocol.ZONE_NAMES == (
+        "bottom-centre", "bottom-right", "right", "top-right", "top-centre",
+        "top-left", "left", "bottom-left", "centre",
+    )  # fmt: skip
+    # The name of each zone says where its cell is.
+    for zone, name in enumerate(protocol.ZONE_NAMES):
+        x, y = protocol.zone_centre_cm(zone)
+        assert ("left" in name) == (x < 0) and ("right" in name) == (x > 0), name
+        assert ("top" in name) == (y > 0) and ("bottom" in name) == (y < 0), name
 
 
 def test_keypad_layout_matches_the_plate():

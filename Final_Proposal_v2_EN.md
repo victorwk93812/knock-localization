@@ -29,21 +29,23 @@ The plate is 30 cm (x) × 20 cm (y), divided into a 3 × 3 grid of **10 × 6.67 
 ```
   y
   ↑  ┌──────────────┬──────────────┬──────────────┐  +10
-     │      I0      │      I1      │      I2      │       I0 (−10, 6.67)  I1 (0, 6.67)  I2 (10, 6.67)
-     │  P0          │              │          P1  │  +5   P0 (−13, 5)     P1 (13, 5)
+     │      I5      │      I4      │      I3      │       I5 (−10, 6.67)  I4 (0, 6.67)  I3 (10, 6.67)
+     │  P2          │              │          P1  │  +5   P2 (−13, 5)     P1 (13, 5)
      ├──────────────┼──────────────┼──────────────┤ +3.33
-     │      I7      │      I8      │      I3      │       I7 (−10, 0)     I8 (0, 0)     I3 (10, 0)
+     │      I6      │      I8      │      I2      │       I6 (−10, 0)     I8 (0, 0)     I2 (10, 0)
      ├──────────────┼──────────────┼──────────────┤ −3.33
-     │  P3          │              │          P2  │  −5   P3 (−13, −5)    P2 (13, −5)
-     │      I6      │      I5      │      I4      │       I6 (−10,−6.67)  I5 (0,−6.67)  I4 (10,−6.67)
+     │  P3          │              │          P0  │  −5   P3 (−13, −5)    P0 (13, −5)
+     │      I7      │      I0      │      I1      │       I7 (−10,−6.67)  I0 (0,−6.67)  I1 (10,−6.67)
      └──────────────┴──────────────┴──────────────┘  −10
    −15            −5               5             15 → x
 
-        ════ cable bundle ════►  [ Discovery board + breadboard, on the table beside the plate ]
+            ▼ cable bundles leave under this long edge (y = −10) ▼
+        [ Discovery board + breadboard, on the base beside this edge ]
 ```
 
-- **I0–I8:** nine GY-BMI160 modules at the centers of the nine cells. **Zone ID = sensor ID** (0–8).
-- **P0–P3:** Φ27 piezo discs at **(±13, ±5) cm**, 2 cm in from the short edges and 5 cm in from the long edges: P0 (−13, +5) on A0, P1 (+13, +5) on A1, P2 (+13, −5) on A2, P3 (−13, −5) on A3. They were first planned at the four inner grid intersections, (±5, ±3.33) cm, and were moved on 10 December 2026, before anything was glued. The discs sit near the short edges because the arrival-time method (2c) locates a knock well only inside and close to the rectangle the discs span, and that rectangle now covers most of the plate (numbers in §6, 2c).
+- **I0–I8:** nine GY-BMI160 modules at the centers of the nine cells. **Zone ID = sensor ID** (0–8). I0 is the middle of the bottom row, the row nearest the breadboard; I1–I7 follow counter-clockwise around the edge as seen from above (I1 bottom-right, I2 right, I3 top-right, I4 top, I5 top-left, I6 left, I7 bottom-left); I8 is the center. I*k* is on multiplexer channel *k*, I8 on the trunk.
+- **Numbering changed on 10 December 2026,** before anything was glued. Before, the ring started top-left and ran clockwise (I0 top-left … I7 left), and the discs were P0 (−13, +5), P1 (+13, +5), P2 (+13, −5), P3 (−13, −5). The positions themselves did not move, and I*k* is still on channel *k* and P*k* on A*k*. Reason: the numbers now follow the order of the multiplexer's channel pins and of A0–A3 as seen from the breadboard, so the wire bundles run side by side without crossing.
+- **P0–P3:** Φ27 piezo discs at **(±13, ±5) cm**, 2 cm in from the short edges and 5 cm in from the long edges: P0 (+13, −5) on A0, P1 (+13, +5) on A1, P2 (−13, +5) on A2, P3 (−13, −5) on A3. They were first planned at the four inner grid intersections, (±5, ±3.33) cm, and were moved on 10 December 2026, before anything was glued. The discs sit near the short edges because the arrival-time method (2c) locates a knock well only inside and close to the rectangle the discs span, and that rectangle now covers most of the plate (numbers in §6, 2c).
 - **Electronics off the plate.** The plate itself weighs only about **140 g**. The Discovery board plus breadboard would add a comparable mass, cover most of the center cell and dominate the plate's vibration modes. They sit next to the plate instead, on the base board that lies on the table; each sensor bundle drops to the base under the plate, and all bundles run on the base toward one long edge (§3.4).
 - **Table reference sensor (new):** the Discovery board's onboard LSM6DSL now sits on the table, so it measures **table-borne** vibration. It is used to reject false triggers (someone bumping the table), see §4.2.
 - **Grid marking:** print a 1:1 paper template (cell lines + the test grid of §7.1) and copy its cell lines, part positions and test points to the top face of the plate with a fine marker; the marks show through the transparent plate when the parts are glued to the underside. The same template provides the labeled knock points for the Benchmark 2 dataset.
@@ -174,15 +176,17 @@ Python (`pyserial` + `pygame`) reads `HIT:<zone>` and drives an avatar state mac
 
 | Zone | Position | Action |
 |---|---|---|
-| 0 | top-left | Wave hello |
-| 1 | top-center | Nod in agreement |
-| 2 | top-right | Clap and cheer |
-| 3 | right | Turn to the right |
-| 4 | bottom-right | Hands on head, surprised |
-| 5 | bottom-center | Laugh |
-| 6 | bottom-left | Bow in thanks |
-| 7 | left | Turn to the left |
+| 0 | bottom-center | Laugh |
+| 1 | bottom-right | Hands on head, surprised |
+| 2 | right | Turn to the right |
+| 3 | top-right | Clap and cheer |
+| 4 | top-center | Nod in agreement |
+| 5 | top-left | Wave hello |
+| 6 | left | Turn to the left |
+| 7 | bottom-left | Bow in thanks |
 | 8 | center | Jump |
+
+Each action belongs to a place on the plate; the renumbering of 10 December 2026 (§2) changed the zone numbers, not which action plays where.
 
 Assets: 9 sprite sequences (or GIFs / 3D clips) plus an idle loop.
 
@@ -258,7 +262,7 @@ In the accelerometer band (≲ 200 Hz at 400 Hz ODR) the wavelength is comparabl
 | T4 | **Throughput:** round-robin loop time (GPIO toggle or DWT counter); FIFO levels for 10 min | No FIFO overflow at 400 Hz |
 | T5 | **Configuration and saturation:** samples per second per sensor; hardest knock right next to a module | ODR correct; peaks below ±16 g |
 | T6 | **Noise floor:** each sensor stationary 60 s on the mounted plate; RMS | Thresholds ≥ 5σ |
-| T7 | **Gain calibration:** 20 knocks 2 cm from each sensor toward the plate center → c_i; symmetry check with center knocks (I1 = I5, I3 = I7, four corners equal; the plate is rectangular, so I1 ≠ I3 is expected) | Spread after calibration < 10 % |
+| T7 | **Gain calibration:** 20 knocks 2 cm from each sensor toward the plate center → c_i; symmetry check with center knocks (I0 = I4, I2 = I6, the four corners I1, I3, I5, I7 equal; the plate is rectangular, so I0 ≠ I2 is expected) | Spread after calibration < 10 % |
 | T8 | **Mounting comparison** on an acrylic offcut (same 2 mm sheet if possible): cyanoacrylate vs. thin tape | Pick the higher, more repeatable amplitude |
 | T9 | **Piezo front end:** VMID with the multimeter; idle ADC level; hardest knock with a scope/ADC log | VMID = 1.65 ± 0.05 V; idle ≈ 1900 counts (1.53 V) while sampling; clamps hold; pin stays within injected-current limits |
 | T10 | **Piezo timing sanity:** knock beside each piezo, then at the center | Nearest piezo fires first; center knock gives symmetric arrivals; v_eff estimated |

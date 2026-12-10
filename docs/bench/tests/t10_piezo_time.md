@@ -12,9 +12,10 @@ sets the minimum time between knocks.
   against the plate, and
   the plate on its feet. Positions in cm from the plate center, x along the
   30 cm edge, as seen from above:
-  P0 (−13, +5), P1 (+13, +5), P2 (+13, −5), P3 (−13, −5); P0 on A0, P1
-  on A1, and so on. Each disc is 2 cm from a short edge; P0 and P3 share the
-  left short edge, P1 and P2 the right one.
+  P0 (+13, −5), P1 (+13, +5), P2 (−13, +5), P3 (−13, −5); P0 on A0, P1
+  on A1, and so on. Each disc is 2 cm from a short edge; P0 and P1 share the
+  right short edge, P2 and P3 the left one. (Numbering of 10 December 2026:
+  until then P0 and P2 were at each other's places.)
 - The disc positions and the center marked on the top face.
 
 ## Geometry and what it predicts
@@ -26,13 +27,20 @@ onset may travel slower than this band.
 
 | Knock | Path differences between discs | Expected time difference |
 |---|---|---|
-| Beside P*k* | The disc on the same short edge is 10 cm away; the two on the other short edge 26 cm and 27.9 cm | Same edge: 0.2–0.4 ms after P*k*. Other edge: 0.6–1.2 ms after P*k*, the two of them within about 0.1 ms of each other |
+| Beside P*k* | The disc on the same short edge is 10 cm away (P1 for P0, P0 for P1, P3 for P2, P2 for P3); the two on the other short edge 26 cm (the one at the same y) and 27.9 cm (the diagonal one) | Same edge: 0.2–0.4 ms after P*k*. Other edge: 0.6–1.2 ms after P*k*, the two of them within about 0.1 ms of each other |
 | Center | All four discs are 13.9 cm away | Near 0. A knock 1 cm off the mark changes two paths by up to 2 cm between them: 45–90 µs |
-| (−8, +4) | P0 5.1 cm, P3 10.3 cm, P1 21.0 cm, P2 22.8 cm | P3 0.1–0.2 ms, P1 0.35–0.7 ms, P2 0.4–0.8 ms after P0 |
+| (−8, +4) | P2 5.1 cm, P3 10.3 cm, P1 21.0 cm, P0 22.8 cm | P3 0.1–0.2 ms, P1 0.35–0.7 ms, P0 0.4–0.8 ms after P2 |
 
 So for a knock beside P*k* the order is: P*k*, then its neighbor on the same
 short edge, then the two discs on the other short edge (their order between
-themselves may vary).
+themselves may vary):
+
+| Knock beside | First | Second | Last two |
+|---|---|---|---|
+| P0 (+13, −5) | P0 | P1 | P3 (26 cm), P2 (27.9 cm) |
+| P1 (+13, +5) | P1 | P0 | P2 (26 cm), P3 (27.9 cm) |
+| P2 (−13, +5) | P2 | P3 | P1 (26 cm), P0 (27.9 cm) |
+| P3 (−13, −5) | P3 | P2 | P0 (26 cm), P1 (27.9 cm) |
 
 ## Wiring
 
@@ -107,12 +115,12 @@ Per knock, in the log and from the script:
 ```text
 onset times [us] relative to the trigger, and relative to the earliest channel
 knock   src    t0   t1    t2    t3   dt0  dt1   dt2   dt3        order
-    1    fw  81.4  5.0  21.5  94.0  76.4  0.0  16.5  89.0  P1 P2 P0 P3
+    1    fw  21.5  5.0  81.4  94.0  16.5  0.0  76.4  89.0  P1 P0 P2 P3
 ```
 
 (The numbers are from the synthetic sample `host/tests/data/t10_piezo_time.csv`,
-a knock at (2, 1) cm with a speed of 500 m/s; they show the format, not what
-the plate will give.)
+a knock at (2, 1) cm with a speed of 500 m/s, which is 12.5, 11.7, 15.5 and
+16.2 cm from P0 to P3; they show the format, not what the plate will give.)
 
 `order` lists the discs from first to last arrival. With `--known-pos` the script
 adds the four distances, per knock the speed and the `fit residual` in µs, and

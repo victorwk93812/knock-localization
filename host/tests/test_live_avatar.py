@@ -68,16 +68,16 @@ def test_pose_alone_advances_the_state():
 
 def test_new_hit_replaces_the_running_action_at_once():
     avatar = Avatar()
-    avatar.hit(0, 1.0)
+    avatar.hit(5, 1.0)
     avatar.pose(1.4)
-    avatar.hit(6, 1.5)  # in the middle of the wave
-    assert (avatar.state, avatar.zone, avatar.since) == (ACTION, 6, 1.5)
+    avatar.hit(7, 1.5)  # in the middle of the wave
+    assert (avatar.state, avatar.zone, avatar.since) == (ACTION, 7, 1.5)
     # The bow runs for its full length from the new hit.
-    avatar.update(1.5 + av.ACTION_SECONDS[6] - 0.01)
+    avatar.update(1.5 + av.ACTION_SECONDS[7] - 0.01)
     assert avatar.state == ACTION
-    avatar.update(1.5 + av.ACTION_SECONDS[6])
+    avatar.update(1.5 + av.ACTION_SECONDS[7])
     assert avatar.state == IDLE
-    assert _labels(avatar) == ["0 wave hello", "6 bow", "idle"]
+    assert _labels(avatar) == ["5 wave hello", "7 bow", "idle"]
 
 
 def test_same_zone_again_restarts_the_action():
@@ -104,12 +104,12 @@ def test_uncertain_hit_shows_the_reaction_and_no_action():
 
 def test_uncertain_hit_replaces_an_action_and_is_replaced_by_a_hit():
     avatar = Avatar()
-    avatar.hit(2, 1.0)
+    avatar.hit(3, 1.0)
     avatar.hit(None, 1.3)
     assert avatar.state == UNSURE
-    avatar.hit(4, 1.6)
-    assert (avatar.state, avatar.zone) == (ACTION, 4)
-    assert _labels(avatar) == ["2 clap and cheer", "not sure", "4 surprised"]
+    avatar.hit(1, 1.6)
+    assert (avatar.state, avatar.zone) == (ACTION, 1)
+    assert _labels(avatar) == ["3 clap and cheer", "not sure", "1 surprised"]
 
 
 def test_invalid_zone_is_refused():
@@ -127,8 +127,8 @@ def test_no_jump_in_the_picture_at_any_change_of_state():
     # Hit in idle, hit during an action, uncertain, the end of each reaction.
     avatar = Avatar()
     eps = 1e-4
-    events = [(1.0, 5), (1.7, 8), (2.0, None), (2.4, 3), (6.0, 6)]
-    checks = [t for t, _ in events] + [2.4 + av.ACTION_SECONDS[3], 6.0 + av.ACTION_SECONDS[6]]
+    events = [(1.0, 0), (1.7, 8), (2.0, None), (2.4, 2), (6.0, 7)]
+    checks = [t for t, _ in events] + [2.4 + av.ACTION_SECONDS[2], 6.0 + av.ACTION_SECONDS[7]]
     for t in sorted(checks):
         before = avatar.pose(t - eps)
         for when, zone in events:
@@ -191,40 +191,40 @@ def test_each_action_shows_what_its_name_says():
     def sk(zone, t):
         return av.skeleton(av.action_pose(zone, t))
 
-    # 0 wave: the left hand above the head, moving sideways; the right arm down.
-    xs = [sk(0, 0.5 + 0.05 * i).l_hand[0] for i in range(8)]
-    wave = sk(0, 0.6)
+    # 5 wave: the left hand above the head, moving sideways; the right arm down.
+    xs = [sk(5, 0.5 + 0.05 * i).l_hand[0] for i in range(8)]
+    wave = sk(5, 0.6)
     assert wave.l_hand[1] > wave.head[1] and wave.r_hand[1] < wave.r_shoulder[1]
     assert max(xs) - min(xs) > 0.08
-    # 1 nod: the head goes down and comes back, three times; one fist is up.
-    yes = sk(1, 0.6)
+    # 4 nod: the head goes down and comes back, three times; one fist is up.
+    yes = sk(4, 0.6)
     assert yes.r_hand[1] > yes.r_shoulder[1] and yes.l_hand[1] < yes.l_hip[1] + 0.05
-    nods = [av.action_pose(1, 0.01 * i).head_nod for i in range(170)]
+    nods = [av.action_pose(4, 0.01 * i).head_nod for i in range(170)]
     peaks = sum(1 for a, b, c in zip(nods, nods[1:], nods[2:]) if b > a and b >= c and b > 0.9)
     assert peaks == 3 and nods[0] == 0.0 and nods[-1] == 0.0
-    # 2 clap and cheer: hands together first, then both above the head.
-    clap = sk(2, 0.15)
+    # 3 clap and cheer: hands together first, then both above the head.
+    clap = sk(3, 0.15)
     assert abs(clap.l_hand[0] - clap.r_hand[0]) < 0.08 and clap.l_hand[1] < clap.l_shoulder[1]
-    cheer = sk(2, 1.9)
+    cheer = sk(3, 1.9)
     assert cheer.l_hand[1] > cheer.head[1] + cheer.head_r and cheer.r_hand[1] > cheer.head[1] + cheer.head_r
-    # 3 / 7 turn: mirror images, pointing to their side.
-    right, left = av.action_pose(3, 0.8), av.action_pose(7, 0.8)
+    # 2 / 6 turn: mirror images, pointing to their side.
+    right, left = av.action_pose(2, 0.8), av.action_pose(6, 0.8)
     assert right.turn == pytest.approx(1.0) and left.turn == pytest.approx(-1.0)
     assert av.skeleton(right).r_hand[0] > 0.35 and av.skeleton(left).l_hand[0] < -0.35
     assert av.skeleton(right).r_hand[0] == pytest.approx(-av.skeleton(left).l_hand[0])
-    # 4 surprised: both hands on the head, eyes wide.
-    shock = av.action_pose(4, 0.8)
+    # 1 surprised: both hands on the head, eyes wide.
+    shock = av.action_pose(1, 0.8)
     s = av.skeleton(shock)
     for hand in (s.l_hand, s.r_hand):
         assert math.dist(hand, s.head) < s.head_r + 0.04
     assert shock.eye_open > 1.3 and shock.mark == "!"
-    # 5 laugh: mouth open, the body shakes.
-    squash = [av.action_pose(5, 0.01 * i).squash for i in range(100)]
-    assert av.action_pose(5, 0.5).mouth_open == 1.0 and max(squash) - min(squash) > 0.1
-    # 6 bow: deep in the middle, upright at both ends.
-    assert av.action_pose(6, 1.0).bow == pytest.approx(1.0)
-    assert av.action_pose(6, 0.0).bow == 0.0 and av.action_pose(6, av.ACTION_SECONDS[6]).bow == 0.0
-    assert sk(6, 1.0).head[1] < sk(6, 0.0).head[1] - 0.15
+    # 0 laugh: mouth open, the body shakes.
+    squash = [av.action_pose(0, 0.01 * i).squash for i in range(100)]
+    assert av.action_pose(0, 0.5).mouth_open == 1.0 and max(squash) - min(squash) > 0.1
+    # 7 bow: deep in the middle, upright at both ends.
+    assert av.action_pose(7, 1.0).bow == pytest.approx(1.0)
+    assert av.action_pose(7, 0.0).bow == 0.0 and av.action_pose(7, av.ACTION_SECONDS[7]).bow == 0.0
+    assert sk(7, 1.0).head[1] < sk(7, 0.0).head[1] - 0.15
     # 8 jump: off the ground in the middle, on it at both ends.
     hops = [av.action_pose(8, 0.01 * i).hop for i in range(126)]
     assert max(hops) == pytest.approx(av.JUMP_HEIGHT, rel=0.02) and hops[0] == 0.0 and hops[-1] == 0.0

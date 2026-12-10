@@ -100,7 +100,7 @@ Date started: ________  Tested by: ________  Computer (OS): ________
 Steps: [assembly.md](assembly.md).
 
 - [ ] Feet as tall as the measured gap needs (connector and wire bend + 5 mm): ____ mm
-- [ ] Cell lines, part positions and the 35 test points copied from the 1:1 template to the top face
+- [ ] Cell lines, part positions and the 35 test points copied from the 1:1 template to the top face; labels written in the numbering of 10 December 2026 (I0 bottom-centre, counter-clockwise; P0 bottom-right, P1 top-right, P2 top-left, P3 bottom-left)
 - [ ] 9 modules glued to the underside at the cell centers, same orientation, on the marks seen through the plate
 - [ ] 4 piezos glued to the underside at (±13, ±5) cm (center 2 cm from the short edge, 5 cm from the long edge), brass face against the plate
 - [ ] Each bundle drops to the base in a slack arc and is taped there; nothing touches the plate; all bundles run on the base toward one long edge; strain relief at the breadboard
@@ -116,8 +116,8 @@ Steps: [assembly.md](assembly.md).
   |---|---|---|---|---|---|---|---|---|---|
   | Gain c_i | | | | | | | | | |
 
-- [ ] Symmetry after calibration: I1 vs I5 ______ % · I3 vs I7 ______ % ·
-      corners spread ______ % (all < 10 %)
+- [ ] Symmetry after calibration: I0 vs I4 ______ % · I2 vs I6 ______ % ·
+      corners (I1, I3, I5, I7) spread ______ % (all < 10 %)
 - [ ] **T10 (t10):** nearest piezo first at P0 / P1 / P2 / P3 ·
       center knock arrival spread: ______ µs (< 100) · v_eff ≈ ______ m/s
       at (____, ____) cm, fit residual ______ µs

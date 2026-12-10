@@ -13,11 +13,13 @@ on screen (0.12 s into an action, 0.3 s back to idle).
 
 The nine actions (proposal 5.2), by zone:
 
-    0 wave hello      1 nod (and a "yes" fist)      2 clap and cheer
-    7 turn left       8 jump       3 turn right
-    6 bow             5 laugh      4 hands on head, surprised
+    5 wave hello      4 nod (and a "yes" fist)      3 clap and cheer
+    6 turn left       8 jump       2 turn right
+    7 bow             0 laugh      1 hands on head, surprised
 
-"Left" and "right" are the viewer's: zone 3 is on the right of the plate and
+The table is laid out like the plate seen from above (zone 0 is the middle of
+the bottom row). An action belongs to a place on the plate, not to a number.
+"Left" and "right" are the viewer's: zone 2 is on the right of the plate and
 the avatar turns to the right of the screen.
 
 Layers: `Pose` (joint angles and face values) <- `action_pose` / `idle_pose`
@@ -37,10 +39,10 @@ UNSURE = "unsure"
 
 #: Action shown for each zone.
 ACTION_NAMES = (
-    "wave hello", "nod", "clap and cheer", "turn right", "surprised",
-    "laugh", "bow", "turn left", "jump",
+    "laugh", "surprised", "turn right", "clap and cheer", "nod",
+    "wave hello", "turn left", "bow", "jump",
 )  # fmt: skip
-ACTION_SECONDS = (2.0, 1.7, 2.4, 1.7, 1.7, 2.1, 2.1, 1.7, 1.25)
+ACTION_SECONDS = (2.1, 1.7, 1.7, 2.4, 1.7, 2.0, 1.7, 2.1, 1.25)
 UNSURE_NAME = "not sure"
 UNSURE_SECONDS = 1.0
 
@@ -193,7 +195,7 @@ def _clap_and_cheer(t: float) -> Pose:
 
 
 def _turn(t: float, side: float) -> Pose:
-    w = _window(t, 0.22, ACTION_SECONDS[3], 0.3)
+    w = _window(t, 0.22, ACTION_SECONDS[2], 0.3)
     point = _mix(_HANG, _POINT, w)
     pose = Pose(turn=side * w, lean=side * 0.03 * w, smile=0.5, brow=0.3 * w)
     return _arms(pose, _HANG, point) if side > 0 else _arms(pose, point, _HANG)
@@ -218,7 +220,7 @@ def _laugh(t: float) -> Pose:
 
 
 def _bow(t: float) -> Pose:
-    w = _window(t, 0.55, ACTION_SECONDS[6] - 0.15, 0.5)
+    w = _window(t, 0.55, ACTION_SECONDS[7] - 0.15, 0.5)
     arm = _mix(_HANG, _STRAIGHT, w)
     return _arms(Pose(bow=w, eye_open=1.0 - 0.95 * w, smile=0.45, head_nod=0.3 * w), arm, arm)
 
@@ -255,21 +257,21 @@ def unsure_pose(t: float) -> Pose:
 def action_pose(zone: int, t: float) -> Pose:
     """Pose of the action of `zone`, `t` seconds after it started."""
     if zone == 0:
-        return _wave(t)
-    if zone == 1:
-        return _nod(t)
-    if zone == 2:
-        return _clap_and_cheer(t)
-    if zone == 3:
-        return _turn(t, +1.0)
-    if zone == 4:
-        return _surprised(t)
-    if zone == 5:
         return _laugh(t)
+    if zone == 1:
+        return _surprised(t)
+    if zone == 2:
+        return _turn(t, +1.0)
+    if zone == 3:
+        return _clap_and_cheer(t)
+    if zone == 4:
+        return _nod(t)
+    if zone == 5:
+        return _wave(t)
     if zone == 6:
-        return _bow(t)
-    if zone == 7:
         return _turn(t, -1.0)
+    if zone == 7:
+        return _bow(t)
     if zone == 8:
         return _jump(t)
     raise ValueError(f"zone must be 0..8, got {zone!r}")

@@ -72,7 +72,7 @@ normalised to a mean of one:
 The laptop script (\code{capture.py --mode gain-solve}) computes them from nine recordings
 and prints the line to paste into the firmware's settings. As a check, knocks at the
 centre of the plate must then give equal scaled peaks on sensors that are equivalent by
-symmetry (I1 and I5; I3 and I7; the four corners), to within \qty{10}{\percent}. The
+symmetry (I0 and I4; I2 and I6; the four corners I1, I3, I5 and I7), to within \qty{10}{\percent}. The
 script also prints the coefficient of variation of each $R_i$, which says how repeatable
 the knocks were.
 
@@ -186,17 +186,19 @@ program needs no image files. Drawing uses pygame-ce.
 
 \begin{table}[htbp]
   \centering
-  \caption{Zones and actions of the animated figure (from the proposal).}
+  \caption{Zones and actions of the animated figure (from the proposal). An action belongs
+  to a place on the plate: the renumbering of 10~December 2026
+  (\cref{sec:history-numbering}) changed the zone numbers and left each action where it was.}
   \label{tab:actions}
   \begin{tabular}{@{}cll@{\qquad\qquad}cll@{}}
     \toprule
     Zone & Position & Action & Zone & Position & Action \\
     \midrule
-    0 & top left & wave hello & 5 & bottom centre & laugh \\
-    1 & top centre & nod & 6 & bottom left & bow \\
-    2 & top right & clap and cheer & 7 & left & turn to the left \\
-    3 & right & turn to the right & 8 & centre & jump \\
-    4 & bottom right & hands on head & & & \\
+    0 & bottom centre & laugh & 5 & top left & wave hello \\
+    1 & bottom right & hands on head & 6 & left & turn to the left \\
+    2 & right & turn to the right & 7 & bottom left & bow \\
+    3 & top right & clap and cheer & 8 & centre & jump \\
+    4 & top centre & nod & & & \\
     \bottomrule
   \end{tabular}
 \end{table}

@@ -2,8 +2,9 @@
 //!
 //! Wiring: as for T9 (four piezo channels on Arduino A0..A3). Piezo positions
 //! on the plate in cm, origin at the centre, x along the 30 cm edge, as seen
-//! from above: P0 (−13, 5), P1 (13, 5), P2 (13, −5), P3 (−13, −5); channel
-//! k = Pk. The discs are glued to the underside, 2 cm from the short edges.
+//! from above: P0 (13, −5), P1 (13, 5), P2 (−13, 5), P3 (−13, −5); channel
+//! k = Pk. The discs are glued to the underside, 2 cm from the short edges:
+//! P0 and P1 at the right one, P2 and P3 at the left one.
 //! Run `host/bench/capture.py` on the virtual COM port to record the CSV.
 //!
 //! LED2 on = armed. Knock on the top face: first beside each piezo, then at

@@ -176,7 +176,7 @@ def test_t07_sample_matches_the_firmware_layout():
     assert len(data) == 20 * (9 + 8 + 9)  # sensor 5 has no rows in knock 2
     notes = run.knock_notes("peaks")
     assert all(len(v) == 9 for v in notes.values())
-    assert "# knock 2 peaks,2012,592,151,159,112,nan,339,947,349" in lines
+    assert "# knock 2 peaks,2012,592,365,243,322,nan,401,561,783" in lines
     assert math.isnan(notes[2][5])  # absent = nan, not 0
 
 
@@ -184,7 +184,7 @@ def test_t07_old_format_file_still_loads():
     # First firmware version: the header once, 0 for an absent sensor.
     lines = (DATA / "t07_capture_old.csv").read_text().splitlines()
     assert sum(line.startswith("# t07_capture") for line in lines) == 1
-    assert "# knock 2 peaks,2012,592,151,159,112,0,339,947,349" in lines
+    assert "# knock 2 peaks,2012,592,365,243,322,0,401,561,783" in lines
     assert not any("nan" in line for line in lines)
     old = capture.parse_file(DATA / "t07_capture_old.csv")
     new = capture.parse_file(DATA / "t07_capture.csv")
@@ -347,11 +347,11 @@ def test_gain_solve_recovers_the_true_gains():
     assert analysis.data["gains"].mean() == pytest.approx(1.0)
     # After calibration a centre knock is symmetric.
     sym = analysis.data["center_symmetry"]
-    assert sym["I1/I5"] == pytest.approx(1.0, abs=0.03)
-    assert sym["I3/I7"] == pytest.approx(1.0, abs=0.03)
+    assert sym["I0/I4"] == pytest.approx(1.0, abs=0.03)
+    assert sym["I2/I6"] == pytest.approx(1.0, abs=0.03)
     assert sym["corner_spread"] < 0.05
     assert analysis.data["center_pass"] is True
-    for needle in ("I1/I5", "I3/I7", "corners I0/I2/I4/I6", "spread", "T7"):
+    for needle in ("I0/I4", "I2/I6", "corners I1/I3/I5/I7", "spread", "T7"):
         assert needle in analysis.text
     with pytest.raises(ValueError):
         capture.analyze_gain_solve(runs[:8], capture.Options())
@@ -625,5 +625,5 @@ def test_cli_gain_solve(tmp_path, capsys):
         files.append(str(path))
     assert capture.main(["--mode", "gain-solve", "--no-plot", *files]) == 0
     out = capsys.readouterr().out
-    assert "c_i" in out and "I1/I5" in out
+    assert "c_i" in out and "I0/I4" in out
     assert out.rstrip().splitlines()[-1].startswith("pub const GAINS: [f32; 9] = [")

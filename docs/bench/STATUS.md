@@ -93,6 +93,17 @@ and the tests without a binary (T8, T11, T12, T14).
 
 ## Notes on t10 (arrival times)
 
+- **2026-12-10: sensors and discs renumbered**, before anything was glued
+  (proposal §2). The positions did not move. I0 is now the middle of the row
+  nearest the breadboard, (0, −6.67), and I1 to I7 follow counter-clockwise
+  seen from above; P0 is at (+13, −5) and P2 at (−13, +5), P1 and P3 stay.
+  I*k* is still on multiplexer channel *k* and P*k* on A*k*, so every log
+  taken on the breadboard stays valid: there a number means a channel, not a
+  place. Reason: the numbers follow the order of the multiplexer's channel
+  pins and of A0–A3 as seen from the breadboard, so the bundles do not cross.
+  `capture.py` (disc positions, the corners I1, I3, I5, I7 and the pairs
+  I0/I4 and I2/I6 of the symmetry check), the host display and the test data
+  follow. The firmware holds no positions. Not run on hardware.
 - **2026-12-10: the piezo discs moved to (±13, ±5) cm**, before anything was
   glued (proposal §2 and §6). `capture.py` (the wave-speed fit), the synthetic
   test data and the [t10](tests/t10_piezo_time.md) page use the new positions.

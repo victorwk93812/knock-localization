@@ -1,9 +1,16 @@
 # Where the piezo discs sit, and the calculation behind it
 
-The four piezo discs are at **(±13, ±5) cm**: P0 (−13, +5), P1 (+13, +5),
-P2 (+13, −5), P3 (−13, −5). They were first planned at the four inner grid
+The four piezo discs are at **(±13, ±5) cm**: P0 (+13, −5), P1 (+13, +5),
+P2 (−13, +5), P3 (−13, −5). They were first planned at the four inner grid
 intersections, (±5, ±3.33) cm, and were moved on 10 December 2026, before
 anything was glued. This page records the calculation that led to the move.
+
+The disc numbers were reassigned on the same day (proposal §2): P0 and P2
+changed places, so that the leads reach A0–A3 in order without crossing. The
+four positions are the same, so every factor on this page is unchanged; only
+the table of direction vectors below is listed by disc name, and it uses the
+new names (for the planned positions too: P*k* is the disc in the same
+quadrant).
 
 Everything here is **computed from geometry, not measured**. The same material is
 in the report (§10, method 2c, and appendix F).
@@ -60,9 +67,9 @@ The rows $(u_{jx}, u_{jy})$ for a knock at the test point (12, 8):
 
 | Disc | Planned, (±5, ±3.33) | Built, (±13, ±5) |
 |---|---|---|
-| P0 | (0.96, 0.26) | (0.99, 0.12) |
+| P0 | (0.53, 0.85) | (−0.08, 1.00) |
 | P1 | (0.83, 0.55) | (−0.32, 0.95) |
-| P2 | (0.53, 0.85) | (−0.08, 1.00) |
+| P2 | (0.96, 0.26) | (0.99, 0.12) |
 | P3 | (0.83, 0.55) | (0.89, 0.46) |
 | $F$ | 14.9 | 4.9 |
 

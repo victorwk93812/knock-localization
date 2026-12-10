@@ -17,6 +17,7 @@ import avatar as av  # noqa: E402
 import knock_live  # noqa: E402
 import render  # noqa: E402
 import sources  # noqa: E402
+import protocol  # noqa: E402
 from model import LiveModel  # noqa: E402
 from test_live_protocol import FW_FEAT, FW_HIT, FW_RESTARTED, FW_SATURATED_ONE, FW_SETTINGS, FW_STATUS  # noqa: E402
 
@@ -79,11 +80,17 @@ def test_layout_fits_the_window_and_keeps_the_plate_3_to_2():
             assert rect.width > 0 and rect.height > 0
         assert lay.map.width / lay.map.height == pytest.approx(1.5, rel=0.02)
         assert not lay.map.colliderect(lay.avatar) and not lay.map.colliderect(lay.status)
-        # The cells tile the plate, in the plate's layout (I0 top-left ... I4 bottom-right).
+        # The cells tile the plate, in the plate's layout (I5 top-left ... I1 bottom-right).
         cells = [render.cell_rect(lay.map, z) for z in range(9)]
         assert sum(c.width * c.height for c in cells) == lay.map.width * lay.map.height
-        assert cells[0].topleft == lay.map.topleft and cells[4].bottomright == lay.map.bottomright
-        assert cells[8].collidepoint(lay.map.center) and cells[7].left == lay.map.left and cells[3].right == lay.map.right
+        assert cells[5].topleft == lay.map.topleft and cells[1].bottomright == lay.map.bottomright
+        assert cells[8].collidepoint(lay.map.center) and cells[6].left == lay.map.left and cells[2].right == lay.map.right
+        assert cells[0].midbottom[0] == cells[8].midbottom[0] and cells[0].bottom == lay.map.bottom  # I0: bottom, middle
+        # Every zone's cell is drawn where its sensor is on the plate (x right, y up; the screen's y runs down).
+        for zone, cell in enumerate(cells):
+            x_cm, y_cm = protocol.zone_centre_cm(zone)
+            assert cell.centerx == pytest.approx(lay.map.centerx + x_cm / 30.0 * lay.map.width, abs=1.5), zone
+            assert cell.centery == pytest.approx(lay.map.centery - y_cm / 20.0 * lay.map.height, abs=1.5), zone
 
 
 def test_every_pose_draws_and_the_pictures_differ(tmp_path):
@@ -199,20 +206,20 @@ def test_scripted_sim_run_gives_the_expected_states(app_factory):
         3.5: lambda: _key(pygame.K_a),          # not a knock key
     })  # fmt: skip
     assert _states(app, t0) == [
-        (0.5, "0 wave hello"),
+        (0.5, "5 wave hello"),
         (1.0, "8 jump"),
         (1.5, "not sure"),
         (2.5, "idle"),
-        (3.0, "3 turn right"),
+        (3.0, "2 turn right"),
         (4.7, "idle"),
     ]
     stream = app.model.stream
-    assert [k.zone for k in stream.knocks] == [0, 8, None, 3]
+    assert [k.zone for k in stream.knocks] == [5, 8, None, 2]
     assert all(k.feat is not None and k.source == "sim" for k in stream.knocks)
     assert [k.feat.n for k in stream.knocks] == [1, 2, 3, 4] and stream.bad_lines == 0
     # Every hit was on screen in the frame in which its key was handled.
     assert app.model.latencies_ms == [0.0, 0.0, 0.0, 0.0]
-    assert [line for line in trace if "avatar:" in line][0].endswith("avatar: 0 wave hello")
+    assert [line for line in trace if "avatar:" in line][0].endswith("avatar: 5 wave hello")
     assert app.frames == 361
 
 
@@ -220,8 +227,8 @@ def test_all_nine_keys_and_zero(app_factory):
     app, clock, _ = app_factory(sim=True)
     keys = [pygame.K_1, pygame.K_2, pygame.K_3, pygame.K_4, pygame.K_5, pygame.K_6, pygame.K_7, pygame.K_8, pygame.K_9, pygame.K_0, pygame.K_KP0]
     _run(app, clock, 3.0, {0.1 + 0.2 * i: (lambda k=k: _key(k)) for i, k in enumerate(keys)})
-    # Keypad rows from the bottom: 1 2 3 = I6 I5 I4, 4 5 6 = I7 I8 I3, 7 8 9 = I0 I1 I2.
-    assert [k.zone for k in app.model.stream.knocks] == [6, 5, 4, 7, 8, 3, 0, 1, 2, None, None]
+    # Keypad rows from the bottom: 1 2 3 = I7 I0 I1, 4 5 6 = I6 I8 I2, 7 8 9 = I5 I4 I3.
+    assert [k.zone for k in app.model.stream.knocks] == [7, 0, 1, 6, 8, 2, 5, 4, 3, None, None]
 
 
 def test_keys_do_nothing_without_sim(app_factory):
@@ -256,7 +263,7 @@ def test_replay_of_a_constructed_log_gives_the_expected_states(app_factory, tmp_
 
     _run(app, clock, 6.0, {i * FRAME: pump for i in range(361)})
     # Recorded at 2.0, 3.0 and 8.0 s; played at half those times after 0.5 s.
-    assert _states(app, t0) == [(1.5, "6 bow"), (2.0, "not sure"), (3.0, "idle"), (4.5, "3 turn right")]
+    assert _states(app, t0) == [(1.5, "6 turn left"), (2.0, "not sure"), (3.0, "idle"), (4.5, "3 clap and cheer")]
     stream = app.model.stream
     assert replay.done and stream.lines == len(recorded) and stream.bad_lines == 1
     assert stream.settings.version == "0.1.0" and stream.board.missing() == [4]
@@ -273,8 +280,8 @@ def test_lines_are_logged_except_replayed_ones(app_factory, tmp_path):
     _run(app, clock, 0.5, {0.25: lambda: _key(pygame.K_9)})
     app.close()
     entries = sources.load_log(log.path)
-    assert [(e.source, e.text.split(",")[0]) for e in entries] == [("port", "HIT:1"), ("sim", "HIT:2"), ("sim", "FEAT:1")]
-    assert [k.zone for k in app.model.stream.knocks] == [1, 2, 2]
+    assert [(e.source, e.text.split(",")[0]) for e in entries] == [("port", "HIT:1"), ("sim", "HIT:3"), ("sim", "FEAT:1")]
+    assert [k.zone for k in app.model.stream.knocks] == [1, 2, 3]
 
 
 def test_source_status_theme_and_quit_keys(app_factory):
@@ -331,9 +338,9 @@ def test_cli_scripted_sim_headless(tmp_path, capsys):
     args = ["--sim", "--sim-keys", "9@0.1,?@0.4", "--duration", "0.8", "--trace", "--size", "640x400", "--log-dir", str(tmp_path / "live")]
     assert knock_live.main(args) == 0
     out = capsys.readouterr().out
-    assert out.index("avatar: 2 clap and cheer") < out.index("avatar: not sure")
+    assert out.index("avatar: 3 clap and cheer") < out.index("avatar: not sure")
     assert "2 knock(s), 1 not sure; 4 line(s), 0 bad" in out
     (log,) = (tmp_path / "live").glob("*.log")
     entries = sources.load_log(log)
-    assert [e.text[:5] for e in entries] == ["HIT:2", "FEAT:", "HIT:?", "FEAT:"] and {e.source for e in entries} == {"sim"}
+    assert [e.text[:5] for e in entries] == ["HIT:3", "FEAT:", "HIT:?", "FEAT:"] and {e.source for e in entries} == {"sim"}
     assert 0.2 < entries[2].t - entries[0].t < 0.5  # the keys were 0.3 s apart

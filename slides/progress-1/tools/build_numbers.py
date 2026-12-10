@@ -432,9 +432,9 @@ def parse_design() -> dict:
     plate = find(r"acrylic sheet, \*\*(\d+) × (\d+) cm, (\d) mm thick\*\*", text, "proposal: plate")
     cell = find(r"3 × 3 grid of \*\*(\d+) × (\d\.\d+) cm\*\* cells", text, "proposal: cells")
     mass = find(r"The plate itself weighs only about \*\*(\d+) g\*\*", text, "proposal: plate mass")
-    find(r"I0 \(−10, 6\.67\) I1 \(0, 6\.67\) I2 \(10, 6\.67\)", text, "proposal: top row")
-    find(r"I7 \(−10, 0\) I8 \(0, 0\) I3 \(10, 0\)", text, "proposal: middle row")
-    find(r"I6 \(−10,−6\.67\) I5 \(0,−6\.67\) I4 \(10,−6\.67\)", text, "proposal: bottom row")
+    find(r"I5 \(−10, 6\.67\) I4 \(0, 6\.67\) I3 \(10, 6\.67\)", text, "proposal: top row")
+    find(r"I6 \(−10, 0\) I8 \(0, 0\) I2 \(10, 0\)", text, "proposal: middle row")
+    find(r"I7 \(−10,−6\.67\) I0 \(0,−6\.67\) I1 \(10,−6\.67\)", text, "proposal: bottom row")
     piezo = find(r"\*\*P0–P3:\*\* Φ27 piezo discs at \*\*\(±(\d+(?:\.\d+)?), ±(\d+(?:\.\d+)?)\) cm\*\*", text, "proposal: piezo positions")
     piezo_first = find(
         r"first planned at the four inner grid intersections, \(±(\d+(?:\.\d+)?), ±(\d+(?:\.\d+)?)\) cm", text, "proposal: first piezo positions"

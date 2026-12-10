@@ -1,11 +1,12 @@
 \section{Design history}
 \label{app:history}
 
-Four changes shaped the design described in this report: the second version of the
-proposal; the change of the piezo bias network after the first bench measurement; and two
+Five changes shaped the design described in this report: the second version of the
+proposal; the change of the piezo bias network after the first bench measurement; and three
 decisions taken on 10 December 2026, while the plate was being assembled and before
-anything was glued: all parts go on the underside of the plate, and the piezo discs move
-towards the short edges. A
+anything was glued: all parts go on the underside of the plate, the piezo discs move
+towards the short edges, and the sensors and discs are numbered in the order of the pins
+they are wired to. A
 number of smaller changes followed from individual tests; they are collected at the end.
 
 \subsection{From the first to the second proposal}
@@ -130,8 +131,9 @@ $(\pm5, \pm3.33)$~\unit{\centi\metre}.
         below. A median error of \qty{2}{\centi\metre} would have needed onset times good
         to \qtyrange{5}{11}{\micro\second}.
   \item \textbf{Change} (10 December 2026). Discs at $(\pm13, \pm5)$~\unit{\centi\metre}:
-        P0 $(-13, +5)$, P1 $(+13, +5)$, P2 $(+13, -5)$, P3 $(-13, -5)$, on the same ADC
-        inputs as before. The centre of each disc is \qty{2}{\centi\metre} from a short
+        P0 $(+13, -5)$, P1 $(+13, +5)$, P2 $(-13, +5)$, P3 $(-13, -5)$ in the numbering
+        adopted the same day (\cref{sec:history-numbering}), each disc P$k$ on ADC input
+        A$k$ as before. The centre of each disc is \qty{2}{\centi\metre} from a short
         edge and \qty{5}{\centi\metre} from a long edge.
   \item \textbf{Result, computed.} Median 1.55, largest value 4.9 (the four corner points
         of the grid), 21 points at 2 or below (\cref{tab:dop}). This is geometry and has
@@ -149,6 +151,37 @@ $(\pm5, \pm3.33)$~\unit{\centi\metre}.
         the positions for the wave-speed fit) and its test data were updated. No test
         point had to move: the nearest ones, $(\pm12, \pm4)$, are \qty{1.4}{\centi\metre}
         from a disc centre.
+\end{enumerate}
+
+\subsection{The numbering of the sensors and discs}
+\label{sec:history-numbering}
+
+The proposal numbered the eight outer sensors clockwise from the top left (I0 top left,
+I1 top centre, \ldots, I7 left) and the discs P0 $(-13, +5)$, P1 $(+13, +5)$,
+P2 $(+13, -5)$, P3 $(-13, -5)$.
+
+\begin{enumerate}
+  \item \textbf{Change} (10 December 2026, before anything was glued). I0 is the middle of
+        the bottom row, the row nearest the breadboard, and I1 to I7 follow
+        counter-clockwise as seen from above; I8 stays in the centre
+        (\cref{tab:positions}). P0 and P2 exchange places, so that P0 and P1 are at the
+        right short edge and P2 and P3 at the left one. No position moved: only the
+        numbers at the positions changed. Sensor I$k$ is on multiplexer channel $k$ and
+        disc P$k$ on input A$k$, as before.
+  \item \textbf{Reason.} Seen from the breadboard, which stands beside the long edge at
+        $y = \qty{-10}{\centi\metre}$, the numbers now follow the order of the multiplexer's
+        channel pins and of the inputs A0 to A3, so the cable bundles run side by side
+        without crossing. The cables do not become shorter: the far row of sensors is as
+        far from the breadboard as before.
+  \item \textbf{What follows.} The zone numbers of Benchmark~1 move with the sensors.
+        The actions of the animated figure and the keys of the simulated keypad stay with
+        their places on the plate (\cref{tab:actions}). In the symmetry check of the gain
+        calibration the pairs are now I0 with I4 and I2 with I6, and the corners are I1,
+        I3, I5 and I7. The geometric factor of the arrival-time method depends on the four
+        positions and not on their names, so its values are unchanged. The firmware holds
+        no positions and was not changed.
+  \item \textbf{Earlier logs.} The logs of the breadboard tests remain valid: there a
+        sensor number means a multiplexer channel, not a place on the plate.
 \end{enumerate}
 
 \subsection{Smaller changes from the bring-up}
@@ -177,4 +210,5 @@ $(\pm5, \pm3.33)$~\unit{\centi\metre}.
   9 Dec & Recording script starts a new file when the knock numbers start again & Two runs were merged into one file after a restart \\
   10 Dec & Modules, discs and wires on the underside; feet about \qty{30}{\milli\metre} & Knocking surface free; less mass taped to the plate (\cref{sec:history-underside}) \\
   10 Dec & Piezo discs moved to $(\pm13, \pm5)$~cm & Geometric dilution of the arrival-time method (\cref{sec:history-discs}) \\
+  10 Dec & Sensors and discs renumbered: I0 bottom centre, counter-clockwise; P0 and P2 exchanged & Cable bundles in the order of the pins, without crossing (\cref{sec:history-numbering}) \\
 \end{longtable}

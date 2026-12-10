@@ -79,6 +79,7 @@
     <aside class="notes">
       Source: proposal §2 for the grid and the sensors, docs/bench/assembly.md for the mounting. Origin at the plate centre, coordinates in cm. The drawing is a top view through the transparent plate; the side view is schematic.
       Piezo positions: decided on 10 December 2026, defined in figures/plate-layout.tex; proposal §2 and assembly.md give the same positions. The channel mapping is unchanged: Pk on pin Ak.
+      Numbering: reassigned on 10 December 2026, before gluing. I0 is the middle of the bottom row, the row nearest the breadboard (which stands beside the long edge at y = −10); I1 to I7 follow counter-clockwise seen from above; I8 is the centre. P0 and P1 are at the right short edge, P2 and P3 at the left one. Before, I0 was top-left and the ring ran clockwise. No position moved. Ik is still on multiplexer channel k. Reason: the numbers follow the order of the multiplexer's channel pins and of A0–A3 as seen from the breadboard, so the wire bundles run side by side without crossing. The wires do not get shorter.
       Geometry factor: position error = D × wave speed × timing error, for independent timing errors on the four discs; D depends only on where the knock is relative to the discs (the dilution of precision of satellite navigation; formula in the report, section on Benchmark 2). Seen from far outside the disc rectangle the four discs lie in nearly the same direction, so the time differences fix the direction of the knock but not its distance. build_numbers.py computes both medians over the test grid of proposal §7.1.
       Feet: {{plate.foot_cm}} cm squares of stacked foam, about 30 mm tall: tall enough for the downward connectors and the wire bend. assembly.md gives the same size, and why a larger foot would come too close to a disc.
       Wires: no wire touches the plate and no arc is taut. A wire slapping the plate is a fake knock; a taut one carries table vibration to the sensor.
@@ -324,6 +325,7 @@
       Every photo shows the state before assembly: nothing is glued, the parts lie on top of the plate, and the feet in the photos are five foam squares, lower than the 30 mm planned. The last frame waits for plate-after.jpg.
       The template in the photo is the first one: its circles mark the earlier piezo positions at the inner grid crossings. The marks will be copied to the top face of the plate with a fine marker and show through it.
       The plate photo is shown turned by 180° so that the labels I0 to I8 read upright.
+      The labels on the template in that photo are the numbering used until 10 December 2026 (I0 top-left, clockwise). They are not the numbers the sensors have now: slide 3 shows the current ones (I0 bottom-centre, counter-clockwise). The positions are the same.
       Foam tape under a sensor would damp exactly what we measure. 2 mm acrylic cracks, so nothing is drilled.
       The calibration describes the plate as built: moving a foot, a wire or a module means calibrating again.
       VERIFY: the mounting comparison (T8, tape against glue) has not been run; there is no spare module for it.

@@ -53,21 +53,36 @@ Gluing is permanent. Do these first:
 Seen from above, through the plate:
 
 ```
-        corrugated base, 30 × 50 cm, flat on the table
-┌───────────────────────────────┬─────────────────────────────────┐
-│ ▫                           ▫ │                                 │
-│     I0        I1        I2    │                                 │
-│  P0                       P1  │   breadboard + multiplexer      │
-│     I7        I8        I3    │   Discovery board               │
-│  P3                       P2  │   (no foam under them)          │
-│     I6        I5        I4    │                                 │
-│ ▫                           ▫ │                                 │
-└───────────────────────────────┴─────────────────────────────────┘
-  plate, 30 × 20 cm, on 4 feet      wires leave under this long edge
+  corrugated base, 30 × 50 cm, flat on the table
+┌───────────────────────────────┐  y = +10
+│ ▫                           ▫ │
+│     I5        I4        I3    │
+│  P2                       P1  │  plate, 30 × 20 cm, on 4 feet
+│     I6        I8        I2    │  (x to the right, y up)
+│  P3                       P0  │
+│     I7        I0        I1    │
+│ ▫                           ▫ │
+├───────────────────────────────┤  y = −10: the wires leave under this long edge
+│                               │
+│   breadboard + multiplexer    │
+│   Discovery board             │
+│   (no foam under them)        │
+│                               │
+└───────────────────────────────┘
 ```
 
-(The drawing is turned: the plate's 30 cm edge lies along the base's 30 cm
-edge, so the electronics sit beside one **long** edge of the plate.)
+The drawing has the plate's real orientation: x to the right along the 30 cm
+edge, y up. The plate's 30 cm edge lies along the base's 30 cm edge, and the
+electronics sit beside the **long** edge at y = −10.
+
+**Numbering.** I0 is the middle of the row nearest the breadboard; I1 to I7
+follow counter-clockwise around the edge (seen from above); I8 is the centre.
+P0 and P1 are at the right short edge, P2 and P3 at the left one. The numbers
+were reassigned on 10 December 2026, before anything was glued (before: I0
+top-left, clockwise, and P0 where P2 is now). The positions did not move.
+The numbers now follow the order of the multiplexer's channel pins and of
+A0–A3 as seen from the breadboard, so the wire bundles run side by side
+without crossing.
 
 From the side:
 
@@ -85,10 +100,10 @@ From the side:
   channel k goes to position Ik; the module at address 0x69 is I8, in the
   centre.
 - **Piezo discs:** P0–P3 at (±13, ±5) cm, brass face against the plate:
-  P0 (−13, +5), P1 (+13, +5), P2 (+13, −5), P3 (−13, −5). Each disc's centre
+  P0 (+13, −5), P1 (+13, +5), P2 (−13, +5), P3 (−13, −5). Each disc's centre
   is 2 cm from a short edge and 5 cm from a long edge, so the disc itself
   (radius 1.35 cm) ends 6.5 mm from the short edge. The nearest module centre
-  is 3.4 cm away (I2 from P1), the nearest test point 1.4 cm; the parts are
+  is 3.4 cm away (I3 from P1), the nearest test point 1.4 cm; the parts are
   under the plate, so no test point has to move. The discs were moved
   outwards to these positions on 10 December 2026, before gluing; the
   proposal gives the reason (§2 and §6, method 2c).
@@ -117,7 +132,10 @@ From the side:
    the 35 test points. Small dots and thin lines are enough. A template
    printed before 10 December 2026 shows the discs at their earlier
    positions: mark the discs by measuring instead, 2 cm from the short edge
-   and 5 cm from the long edge to the disc's centre. Then turn the
+   and 5 cm from the long edge to the disc's centre. Such a template also
+   carries the earlier numbers: copy the positions, but write the labels
+   from the drawing above (I0 in the middle of the row at the exit edge,
+   P0 and P1 at the right short edge), not from the template. Then turn the
    plate over onto the soft cloth. You now look at the underside and see the
    marks through the plate, mirrored: that is correct. A module glued on the
    mark labelled I0 is at I0.
@@ -125,7 +143,7 @@ From the side:
    wires attached, and the breadboard in place beside the base outline. Check
    that each bundle reaches the multiplexer with slack to spare once the
    plate stands on its feet: each one first drops to the base and then runs
-   along it. The far row (I0, I1, I2) has the longest way: 30 cm wires may be
+   along it. The far row (I3, I4, I5) has the longest way: 30 cm wires may be
    short if the breadboard sits far from the plate's edge. Move the
    breadboard until all nine reach. Check the four disc leads the same way:
    the discs sit near the short edges, about as far from the breadboard as
