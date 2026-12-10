@@ -8,26 +8,37 @@ Coordinates are in centimetres with the origin at the plate centre, $x$ to the r
 $y$ upwards in the plan view. A $3\times3$ grid divides it into cells of
 \qtyproduct{10 x 6.67}{\centi\metre} (\cref{fig:plate-layout}).
 
-\sharedfig{\figPlateLayout}{Plate layout: the nine accelerometer modules I0--I8 at the cell
-centres, the four piezo discs P0--P3 at the inner grid intersections, the four foam feet,
-and the edge over which all cables leave.}{fig:plate-layout}
+\sharedfig{\figPlateLayout}{Plate layout. Top, seen from above: the nine accelerometer
+modules I0--I8 at the cell centres, the four piezo discs P0--P3 near the short edges and
+the four foam feet in the corners, all on the underside of the plate. Bottom, side view
+(schematic): the parts hang under the plate, the cables drop to the base in slack arcs and
+run on it to the electronics, and the top face is free for knocking.}{fig:plate-layout}
 
 \begin{itemize}
+  \item \textbf{Everything hangs under the plate.} The modules, the discs and their wires
+        are on the underside. The top face is empty: it is the knocking surface, every
+        test point can be knocked where it is drawn, and a knock cannot hit a part or a
+        wire (\cref{sec:mounting}). All positions in this report are given as seen from
+        above.
   \item \textbf{Accelerometers I0--I8} sit at the centres of the nine cells
         (\cref{tab:positions}). The zone number of Benchmark~1 is the sensor number. The
         numbering runs clockwise around the edge, starting at the top left, and ends with
         I8 in the centre; it follows the wiring (I0--I7 are the eight multiplexer channels,
         I8 is the one sensor wired differently), not the rows of the grid.
-  \item \textbf{Piezo discs P0--P3} sit at the four inner grid intersections,
-        $(\pm5, \pm3.33)$~\unit{\centi\metre}. Each disc is at the corner of four cells, and
-        the four discs span a \qtyproduct{10 x 6.67}{\centi\metre} rectangle around the
-        centre cell.
+  \item \textbf{Piezo discs P0--P3} sit at $(\pm13, \pm5)$~\unit{\centi\metre}:
+        \qty{2}{\centi\metre} in from the short edges and \qty{5}{\centi\metre} in from the
+        long edges. The four discs span a \qtyproduct{26 x 10}{\centi\metre} rectangle that
+        covers most of the plate. The proposal had placed them at the four inner grid
+        intersections, $(\pm5, \pm3.33)$~\unit{\centi\metre}; they were moved on
+        10~December 2026, before anything was glued, because the arrival-time method
+        locates a knock well only inside and near the rectangle spanned by the discs
+        (\cref{sec:b2-tdoa,sec:history-discs}).
   \item \textbf{The electronics are off the plate.} The plate has a mass of about
         \qty{143}{\gram} ($\qty{0.3}{\metre}\times\qty{0.2}{\metre}\times\qty{2}{\milli\metre}\times\qty{1190}{\kilo\gram\per\cubic\metre}$).
         A Discovery board and a breadboard on it would add a comparable mass, cover most of
         the centre cell and change the plate's vibration more than anything else in the
-        design. They sit on the table beside one long edge, and all sensor cables leave over
-        that edge.
+        design. They sit on the base beside one long edge, and all sensor cables leave
+        under that edge.
   \item \textbf{Table reference.} Because the Discovery board stands on the table, its
         onboard LSM6DSL accelerometer measures vibration of the table and not of the plate.
         It is intended for rejecting events that come from the table (a bump, typing).
@@ -52,10 +63,10 @@ and the edge over which all cables leave.}{fig:plate-layout}
     I7 & left          & $-10$ & $0$     & multiplexer channel 7, \texttt{0x68} \\
     I8 & centre        & $0$   & $0$     & bus trunk, address \texttt{0x69} \\
     \midrule
-    P0 & --- & $-5$ & $+3.33$ & ADC input A0 \\
-    P1 & --- & $+5$ & $+3.33$ & ADC input A1 \\
-    P2 & --- & $+5$ & $-3.33$ & ADC input A2 \\
-    P3 & --- & $-5$ & $-3.33$ & ADC input A3 \\
+    P0 & --- & $-13$ & $+5$ & ADC input A0 \\
+    P1 & --- & $+13$ & $+5$ & ADC input A1 \\
+    P2 & --- & $+13$ & $-5$ & ADC input A2 \\
+    P3 & --- & $-13$ & $-5$ & ADC input A3 \\
     \bottomrule
   \end{tabular}
 \end{table}

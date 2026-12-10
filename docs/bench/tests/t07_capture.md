@@ -8,7 +8,7 @@ One binary, two uses:
   knocks give equal readings, and a symmetry check.
 
 **What it does:** watches all sensors, and when any of them sees more than 300 mg
-of dynamic acceleration it saves 20 samples (−10 ms … +40 ms) from every sensor,
+of dynamic acceleration it saves 20 samples (−10 ms … +37.5 ms) from every sensor,
 logs each sensor's peak, and sends the samples as CSV. LED2 toggles at every
 captured knock. The blue button ends the run.
 

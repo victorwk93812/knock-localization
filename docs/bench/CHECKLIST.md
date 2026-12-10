@@ -102,9 +102,9 @@ Steps: [assembly.md](assembly.md).
 - [ ] Feet as tall as the measured gap needs (connector and wire bend + 5 mm): ____ mm
 - [ ] Cell lines, part positions and the 35 test points copied from the 1:1 template to the top face
 - [ ] 9 modules glued to the underside at the cell centers, same orientation, on the marks seen through the plate
-- [ ] 4 piezos glued to the underside at (±5, ±3.33) cm, brass face against the plate
-- [ ] Each bundle drops to the base in a slack arc and is taped there; nothing touches the plate; one exit edge; strain relief at the breadboard
-- [ ] 4 foam feet in the corners, clear of the corner modules, equally tall
+- [ ] 4 piezos glued to the underside at (±13, ±5) cm (center 2 cm from the short edge, 5 cm from the long edge), brass face against the plate
+- [ ] Each bundle drops to the base in a slack arc and is taped there; nothing touches the plate; all bundles run on the base toward one long edge; strain relief at the breadboard
+- [ ] 4 foam feet in the corners, at least 5 mm clear of the corner modules and the discs, equally tall
 - [ ] t02 re-run on the assembled plate: all sensors still found
 - [ ] **T5 (t05), knocks, mounted:** hardest knock peak: ______ g on I__ (< 15.5)
 - [ ] **T6 (t06), mounted:** median noise RMS ______ mg · suggested threshold
@@ -120,6 +120,7 @@ Steps: [assembly.md](assembly.md).
       corners spread ______ % (all < 10 %)
 - [ ] **T10 (t10):** nearest piezo first at P0 / P1 / P2 / P3 ·
       center knock arrival spread: ______ µs (< 100) · v_eff ≈ ______ m/s
+      at (____, ____) cm, fit residual ______ µs
 - [ ] **T11 (t10 long window):** ring-down to below threshold: ______ ms →
       refractory period: ______ ms
 

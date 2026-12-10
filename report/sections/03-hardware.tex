@@ -91,6 +91,9 @@ the ceramic is red.
   \item \emph{Electronics on the plate} (first proposal): too much mass on a \qty{143}{\gram} sheet.
   \item \emph{Screws and standoffs:} no drilling in \qty{2}{\milli\metre} acrylic.
   \item \emph{Foam tape under the sensors:} it damps exactly the vibration that is measured.
+  \item \emph{Parts and cables on the top face} (the first assembly plan): they take up
+        part of the knocking surface, and the cables have to be taped along the plate
+        (\cref{sec:history-underside}).
   \item \emph{An output rate of \qty{800}{\hertz}:} the data alone would fill the bus (\cref{sec:bus-budget}).
   \item \emph{A faster bus (Fast-mode Plus):} excluded by the multiplexer.
   \item \emph{Schottky clamps:} not available; power Schottkys leak too much.
@@ -127,7 +130,8 @@ I8 on the bus trunk.
 With both straps on the module itself, only four wires run to each sensor.
 
 \paragraph{Flat back.} The module is glued with its back on the acrylic, so nothing may
-protrude there. The pin header is inserted from the component side and the tails on the
+protrude there. On the plate the module hangs under the sheet with its connector pointing
+down. The pin header is inserted from the component side and the tails on the
 back are cut flush, to less than about \qty{0.5}{\milli\metre}, which the glue layer takes
 up. The alternative, soldering four wires directly, is lighter and flatter but harder to
 rewire.
@@ -143,7 +147,7 @@ Each module carries a number (0--9) on tape.
 
 A disc has two electrodes on the same face: the brass plate (the large outer area) and the
 silvered ceramic in the middle. The other face is plain brass and is the one that is glued
-down. One lead is soldered to the brass near the rim, the other to the silver near its
+to the plate. One lead is soldered to the brass near the rim, the other to the silver near its
 edge, with a small joint made in under two seconds: too much heat lifts the silver or
 depolarises the ceramic, and a heavy blob of solder changes the disc's response. The leads
 are soldered before the disc is glued, because a good joint cannot be made afterwards. The two leads are
@@ -158,38 +162,68 @@ each disc; the high-pass corner of the input circuit depends on it (\cref{sec:co
 \label{sec:mounting}
 
 The rule is: sensors rigidly on the plate, the plate isolated from the table, as little
-extra mass as possible, and nothing loose touching the plate.
+extra mass on the plate as possible, and nothing loose touching the plate.
+
+\paragraph{Everything on the underside.} The modules, the piezo discs and all wires are on
+the underside of the plate. The top face stays empty and is the knocking surface. This was
+decided on 10 December 2026, while the plate was being assembled, for two reasons
+(\cref{sec:history-underside}): with parts on top, some test points lie on a part and a
+knock can hit a module or a wire; and cables on top have to be taped along the plate,
+which adds their mass and the tape's to a \qty{143}{\gram} sheet, whereas a cable under
+the plate can drop straight to the base.
 
 \begin{itemize}
-  \item \textbf{Accelerometer modules:} one small drop of cyanoacrylate under the flat
-        back, pressed for \qty{30}{\second}. A thin layer couples better than a thick one.
+  \item \textbf{Accelerometer modules:} one small drop of cyanoacrylate in the middle of
+        the flat back, the module placed on its mark and pressed for \qty{30}{\second}. A
+        thin layer couples better than a thick one.
         All nine modules are glued in the same orientation, so that their axes point the
-        same way.
-  \item \textbf{Piezo discs:} brass face down, glued in the same way, leads towards the
-        exit edge.
-  \item \textbf{Cables:} each bundle takes the shortest way to the exit edge and is taped
-        flat to the plate every few centimetres with polyimide tape. Cable ties are used
-        only off the plate. Past the edge each bundle has a slack arc of a few centimetres
-        and is then fixed to the base, so that a pull on the breadboard ends at that fixing
-        and not at the plate. A wire that can slap the plate produces false knocks.
+        same way. Under the plate a module hangs from its glue joint and is knocked from
+        directly above.
+  \item \textbf{Piezo discs:} brass face against the plate, glued in the same way, leads
+        towards the exit edge.
+  \item \textbf{Cables:} each bundle drops from its module to the base in a slack arc and
+        is taped to the base \qtyrange{3}{4}{\centi\metre} from the point below the module,
+        on the side towards the breadboard. The disc leads do the same. From the tape
+        onwards the wires run on the base to the breadboard; cable ties are used on the
+        base only. No wire touches the plate, another module or a disc, and no arc is
+        taut: a taut wire carries the table's vibration to the sensor and pulls on the
+        glue joint, and a wire that can slap the plate produces false knocks. A pull on
+        the breadboard ends at the tape on the base and not at a module.
 \end{itemize}
 
 The proposal planned a comparison of glue against thin double-sided tape on an offcut
 (test T8), using the spare module. The spare has since replaced a faulty module
-(\cref{sec:module-state}), so there is none left for the comparison. \todo{Either buy two
+(\cref{sec:module-state}), so there is none left for the comparison. A module that hangs
+from its joint and is knocked from above is one more reason for glue. \todo{Either buy two
 more modules and run T8, or record that cyanoacrylate was used without the comparison.}
 
 \subsection{Isolation from the table}
+\label{sec:isolation}
 
-The plate stands on four feet, \qty{2}{\centi\metre} in from each corner. Each foot is a
-stack of five or six \qtyproduct{2 x 2}{\centi\metre} squares cut from \qty{2}{\milli\metre}
-foam sheet, \qtyrange{10}{12}{\milli\metre} high, fixed with double-sided tape. The feet
-stand on a base of corrugated plastic board, \qtyproduct{30 x 50}{\centi\metre}, which lies
+The plate stands on four feet in its corners. Each foot is a stack of
+\qtyproduct{2.5 x 2.5}{\centi\metre} squares cut from \qty{2}{\milli\metre} foam sheet,
+fixed to each other with double-sided tape; the \qtyproduct{2 x 2}{\centi\metre} squares
+that had been cut for the first plan can be used if the stack stands firm. The outer edges
+of a foot are about \qty{5}{\milli\metre} inside the plate's edges, and a foot keeps at
+least \qty{5}{\milli\metre} from the corner modules and from the discs: a
+\qty{2.5}{\centi\metre} foot ends \qty{6.5}{\milli\metre} from the nearest disc, a
+\qty{3}{\centi\metre} foot would end \qty{1.5}{\milli\metre} from it.
+
+With the parts underneath, the feet have to be taller than the first plan's
+\qtyrange{10}{12}{\milli\metre}. Their height is set by measurement: with a connector
+plugged on a module and its wires bent the way they will run, the distance from the
+module's back to the lowest point of the wires, plus \qty{5}{\milli\metre}. This comes to
+about \qty{30}{\milli\metre}, some 15 layers. \todo{Record the measured gap and the height
+of the feet as built.} All four feet must be equally tall.
+
+The feet stand on a base of corrugated plastic board,
+\qtyproduct{30 x 50}{\centi\metre}, which lies
 flat on the table and also carries the breadboard and the Discovery board beside one long
-edge of the plate.
+edge of the plate. The wires are taped to this base.
 
-The feet serve two purposes. They keep the plate's underside clear of the table, so the
-plate can bend freely, and together with the plate's mass $m$ they form a mass--spring
+The feet serve three purposes. They make room under the plate for the modules, their
+connectors and the wires. They keep the plate clear of the table, so the
+plate can bend freely. And together with the plate's mass $m$ they form a mass--spring
 system of stiffness $k$ with the resonance frequency
 \begin{equation}
   f_0 = \frac{1}{2\pi}\sqrt{\frac{k}{m}} ,
@@ -197,7 +231,9 @@ system of stiffness $k$ with the resonance frequency
 above which (from about $\sqrt{2}\,f_0$) vibration of the table reaches the plate
 attenuated. The softer the feet, the lower $f_0$ and the better the isolation; soft feet
 also come closest to the free-edge condition assumed when the plate's modes are
-estimated in \cref{sec:modes}. \todo{Measure $f_0$ on the assembled plate (the bounce
+estimated in \cref{sec:modes}. A stack of the same foam is softer the taller it is, so
+the taller feet lower $f_0$; they are also easier to tilt, which is why a taller foot is
+made wider. \todo{Measure $f_0$ on the assembled plate (the bounce
 frequency after a tap, seen by all nine accelerometers in phase); the stiffness of the
 foam is not known.}
 
@@ -207,24 +243,57 @@ table reference, so it must move with the table.
 \subsection{Assembly}
 \label{sec:assembly}
 
-The assembly procedure fixes an order that keeps irreversible steps last: all breadboard
-tests pass; piezo leads are soldered and the input circuit tested with the discs loose;
-every module has a flat back, soldered straps and a label; a full-scale paper template
-with the cell lines and the knock points is taped under the transparent plate; every part
-is laid in place without glue to check that the cables reach; the plate is cleaned with
-isopropyl alcohol (not acetone, which attacks acrylic); modules and discs are glued with
-the plate flat on the table; the cables are taped; the plate goes on its feet. Afterwards
-the multiplexer scan (t02) and the noise test (t06) are repeated on the plate, followed by
-the tests that need the plate (\cref{sec:not-run}).
+The assembly procedure (\file{docs/bench/assembly.md}) fixes an order that keeps the
+irreversible steps last.
+
+\begin{enumerate}
+  \item \emph{Before any glue:} all breadboard tests pass; the piezo leads are soldered and
+        the input circuit is tested with the discs loose; every module has a flat back,
+        soldered straps and a label; the gap that the feet have to provide is measured.
+  \item \emph{Base and feet.} The plate's outline is marked on the base and the feet are
+        built inside its corners.
+  \item \emph{Marks on the top face.} The plate is laid on a full-scale paper template and
+        the cell lines, the nine sensor positions, the four disc positions and the 35 test
+        points are copied to the top face with a fine permanent marker. The plate is then
+        turned over onto a soft cloth. The marks are seen through the plate, mirrored; a
+        part glued on its mark is at its position. Seen from the underside left and right
+        are swapped, so no part is placed from memory.
+  \item \emph{Dry fit.} Every module and disc is laid on its position with its wires
+        attached, to check that each bundle reaches the breadboard with slack once the
+        plate stands on its feet.
+  \item \emph{Glue.} The places on the underside are cleaned with isopropyl alcohol (not
+        acetone, which attacks acrylic; and not on the top face, where it would remove
+        the marks). The modules and the discs are glued; the glue sets before anything
+        is pulled or turned.
+  \item \emph{Turn and wire.} The plate is turned over along the exit edge, like closing a
+        book, and held above the feet while each bundle is taped to the base in its slack
+        arc. Then the plate goes on its feet, with a small piece of double-sided tape on
+        each.
+  \item \emph{Check,} looking through the gap from the side and pressing lightly on the
+        middle of the plate: no connector and no module touches the base, no wire is
+        pinched under a foot, every arc is slack.
+\end{enumerate}
+
+Afterwards the multiplexer scan (t02) and the noise test (t06) are repeated on the plate.
+The knock part of t05 follows, with the hardest knock in use on the top face right above
+each module: that is the worst case for saturation, and with the modules underneath it is
+a place that people will hit. Then come the tests that need the plate
+(\cref{sec:not-run}).
 
 From then on the calibration and any trained model describe the plate as built. Moving a
-foot, re-routing a wire on the plate or replacing a module means calibrating again.
+foot or changing its height, moving the place where a wire is taped to the base or the
+shape of its arc, and replacing or re-gluing a module or a disc all mean calibrating
+again.
 
 \todo{The plate was being assembled when this draft was written. Add photographs of the
 assembled plate and note any deviation from the procedure.}
 
-\sharedfig{\figBreadboard}{Breadboard layout: multiplexer, bus trunk rows, and the four
-piezo input channels with the shared bias rail.}{fig:breadboard}
+The multiplexer and the piezo input circuit are on the breadboard. \Cref{fig:breadboard}
+shows how one piezo input channel is laid out there.
+
+\sharedfig{\figBreadboard}{Breadboard layout of one piezo input channel: four rows and a
+free fifth one, between the supply rails and the shared $\vmid$ rail. The other three
+channels repeat the pattern along the board.}{fig:breadboard}
 
 \subsection{State of the modules}
 \label{sec:module-state}

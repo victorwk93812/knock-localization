@@ -2,7 +2,7 @@
 
 Read this before trusting a number. Update it as tests are run on the board.
 
-**As of 2026-12-09:** t00 to t06 and t09 have run on hardware, on the
+**As of 2026-12-10:** t00 to t06 and t09 have run on hardware, on the
 breadboard, before the plate is assembled; the logs and their status are in
 [results/README.md](results/README.md). Not yet run on hardware: t07, t10, t13,
 and the tests without a binary (T8, T11, T12, T14).
@@ -23,8 +23,8 @@ and the tests without a binary (T8, T11, T12, T14).
   the script still reads them and takes a `0` without sample rows as absent.
 - **Trigger: 300 mg** of dynamic acceleration on any sensor; a first guess, to be
   set from the t06 noise numbers.
-- **Window:** 4 samples before and 16 after the trigger (−10 ms … +40 ms at
-  400 Hz). The windows of different sensors are aligned to about ±1 sample
+- **Window:** 4 samples before the trigger and 16 from it on (−10 ms …
+  +37.5 ms at 400 Hz). The windows of different sensors are aligned to about ±1 sample
   (±2.5 ms), because the sensors' FIFO data carries no timestamps. That is fine
   for peak amplitudes and useless for arrival times; arrival times come from the
   piezos (t10).
@@ -35,8 +35,10 @@ and the tests without a binary (T8, T11, T12, T14).
 - **2026-12-09: bias values changed after the first runs on hardware.** Bias
   resistor per channel 1 MΩ → **100 kΩ**; VMID divider 100 kΩ + 100 kΩ →
   **10 kΩ + 10 kΩ**. The ADC, sampling each channel 100 000 times a second,
-  loads the input like a resistor of about 1.75 MΩ to ground (1 / (f × C) with
-  about 5.7 pF, fitted to the measurement). With 1 MΩ the inputs idled at 1048,
+  loads the input like a resistor of 1.7–2 MΩ to ground (1 / (f × C) with
+  C = 5–6 pF, fitted to the measurements: 4.9 pF fits the first network,
+  5.9 pF the present one; the [t09](tests/t09_piezo_dc.md) page has the
+  model). With 1 MΩ the inputs idled at 1048,
   1050, 1010, 1032 mV (about 1300 counts, FAIL); t00, which converts only a
   few times, read 1594–1601 mV on the same wiring. With the new values: idle
   mean 1908.1, 1908.4, 1894.3, 1893.2 counts (1538, 1538, 1526, 1525 mV), RMS
@@ -89,11 +91,26 @@ and the tests without a binary (T8, T11, T12, T14).
 - **The channels are sampled 2.5 µs apart**, one after the other. t10 corrects
   its onset times for this; raw CSV rows are not corrected.
 
+## Notes on t10 (arrival times)
+
+- **2026-12-10: the piezo discs moved to (±13, ±5) cm**, before anything was
+  glued (proposal §2 and §6). `capture.py` (the wave-speed fit), the synthetic
+  test data and the [t10](tests/t10_piezo_time.md) page use the new positions.
+  The firmware does not use the positions. Not run on hardware.
+- **The expected time differences on the t10 page are computed** from the
+  theoretical group speed for 2–8 kHz, not measured.
+- **The window starts 1 ms before the trigger.** The center is now 13.9 cm
+  from every disc. If a weak, spread-out wave front needs more than 1 ms to
+  grow from the onset level to the trigger level (60 counts), the onset lies
+  before the window. Not seen yet, because not run; the t10 page says what it
+  would look like.
+
 ## Notes on the sensor bus (I2C1)
 
 - **Changed after the first run of t01 on the board.** The sensor bus now uses
   blocking transfers (no DMA, no interrupts) and takes its clock from the 16 MHz
-  oscillator directly. Only t01 has run with this so far.
+  oscillator directly. t01 to t06 have run with this since (t03: 10⁶
+  transfers without an error, `results/2026-12-05_131714_t03.log`).
 - **Why the clock:** at 80 MHz the HAL computes two bus timing values that are too
   large for their register fields. They are cut down without a warning, which
   leaves 100 ns of data set-up time: the 400 kHz minimum with no margin, on 30 cm
@@ -106,7 +123,13 @@ and the tests without a binary (T8, T11, T12, T14).
   ordinary error: the round went on, every sensor cost 250 ms (2.25 s for nine,
   more than t13's 2 s watchdog) and the bus was never recovered. Now the round
   stops at the first timeout, the bus is recovered, and t05 and t13 treat that
-  sensor as disconnected. Not yet tried on the board.
+  sensor as disconnected. **Seen on the board once, unplanned,** in t05 on
+  2026-12-09 (`results/2026-12-09_164726_t05_verbose.log`): under hard knocks
+  a transfer to I3 timed out with SDA and SCL both low; the round stopped,
+  the recovery ran (`bus recovery 1`; it reported SDA still low after its
+  nine clock pulses), I3 was left out and set up again 2.35 s later, and the
+  other sensors were read normally in the meantime. Not yet tried on
+  purpose (see "To try it" below), and not in t13.
 - **Time limit per transfer: 100 ms at 400 kHz, 250 ms at 100 kHz.** The longest
   transfer (a full sensor buffer) takes about 28 ms and 97 ms. One stuck transfer
   costs the other sensors one time limit, well inside their 425 ms buffers.
@@ -172,10 +195,13 @@ Paste the whole line when reporting a fault. The full bit-by-bit table is in
 
 ## Notes on t13 (silent sensors)
 
-- **Not run on hardware yet.** A sensor that answers but gives no frames for
+- **t13 itself has not run on hardware yet.** A sensor that answers but gives
+  no frames for
   more than 1 s is now reset and set up again during the run, at most once
   per second per sensor. This is the fault module 2 showed, if its cause was
-  a chip reset after set-up.
+  a chip reset after set-up. The same re-initialisation is in t05, and there
+  it has run on hardware: on 2026-12-09 I4 was reset by a knock and was back
+  in service after 1.05 s (see the t05 notes below).
 - **One such re-initialisation holds the loop for about 42 ms.** The other
   sensors are read about 46 ms after their previous readout that one time
   (about 19 of the 170 frames their buffers hold), so the `longest gap` of a
@@ -188,12 +214,21 @@ Paste the whole line when reporting a fault. The full bit-by-bit table is in
 
 ## Notes on t05 (I2C errors, silent sensors)
 
-- **Not run on hardware yet in this form.** After the breadboard run of
-  2026-12-04 (I5 printed `0.00` from knock 18 on, 57 I2C errors, `PASS`), t05
+- **Changed after the breadboard run of 2026-12-04** (I5 printed `0.00` from
+  knock 18 on, 57 I2C errors, `PASS`): t05
   now lists I2C errors per sensor, prints `--` for a sensor with no data in a
   knock's window, and resets and sets up again a sensor that gives no data
   for more than 1 s in phase 2, as t13 does. A sensor still silent or not
   answering at the end fails the test; I2C errors alone do not.
+- **Run on hardware in this form twice, on the breadboard with loose
+  modules.** 2026-12-05 (`results/2026-12-05_133609_t05_verbose.log`): no
+  I2C error, no sensor lost, so the new paths were not exercised.
+  2026-12-09 (`results/2026-12-09_164726_t05_verbose.log`): both were. I4
+  was reset by a knock (its registers back at power-on values), printed `--`
+  for one knock and was back in service after 1.05 s; I3 timed out with the
+  bus hung, printed `--` for two knocks and was back after 2.35 s. The test
+  ended `PASS` with both listed. Still to do: the knock part on the
+  assembled plate.
 - **`--features knock-bench/verbose`** prints each I2C error when it happens,
   at most 10 lines per second. Whether 10 lines per second leave the 20 ms
   readout undisturbed has not been measured.
@@ -221,7 +256,7 @@ manual, STM32L475 datasheet).
 - ADC prescaler bits and conversion time (affects the piezo sample rate; t09
   checks it).
 - ADC input figures used to justify the short sampling time (5 pF, 1 kΩ). The
-  5.7 pF behind the idle level is fitted to our own measurement.
+  5–6 pF behind the idle level is fitted to our own measurements.
 - STM32L475 absolute maximum pin voltage against the 3.95 V clamp.
 - LSM6DSL registers and its sensitivity at ±16 g (0.488 mg/LSB), used for the
   table reference in t00 and t06.
@@ -251,4 +286,8 @@ In the sources these places are marked `UNVERIFIED`.
   longer than 2 s resets the board.
 - **100 kHz fallback:** t04 and t13 cannot pass at 100 kHz (the bus is too slow
   to drain nine sensors every 20 ms).
-- **Grid points at (±4, ±4) cm lie on the piezo discs.** Knock 1 cm beside them.
+- **The test points (±12, ±4) cm are almost above a piezo disc.** The discs
+  are under the plate at (±13, ±5) cm, 1.4 cm from these points, and a disc's
+  radius is 1.35 cm. Knock them where they are drawn, like every other point,
+  and expect the largest piezo signals there (a hard knock may reach the ADC
+  limits on that channel).

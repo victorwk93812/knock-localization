@@ -120,7 +120,10 @@ the first sample over the threshold to the last byte of `HIT` leaving the MCU:
 | That round: reading all nine FIFOs (t04 of 2026-12-05: 13.2 min, 14.4 average, 19.4 max) | 13 … 19 ms |
 | Cutting nine windows, nine peaks, the decision | well under 1 ms (not measured) |
 | The `HIT` line: 6 bytes at 921600 baud | 0.07 ms |
-| **Total** | **about 51 ms at best, 65 ms typical, 80 ms at worst** |
+| **Total** | **about 51 ms at best, 63 ms typical, 80 ms at worst** |
+
+Typical is the sum of the rows with each wait at its middle and the round at
+its average: 37.5 + 1.25 + 10 + 14.4 + 0.07 = 63.2 ms.
 
 Nothing waits between the decision and the `HIT` line; the log line and `FEAT`
 come after it.

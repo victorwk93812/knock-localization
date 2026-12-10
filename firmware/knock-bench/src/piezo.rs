@@ -68,20 +68,32 @@
 //! R_adc = 1 / (f × C_adc) = 1 / (100 kS/s × 5.7 pF) ≈ 1.75 MΩ
 //! ```
 //!
-//! and forms a divider with the bias resistor between the pin and VMID. The
-//! 5.7 pF is not a datasheet figure: it is fitted to the first measurement
-//! below (it is close to the UNVERIFIED 5 pF above).
+//! and forms a divider with everything between VMID's open-circuit voltage
+//! and the pin: the bias resistor, the 10 kΩ series resistor, and the source
+//! resistance of the VMID divider, which the four channels share and which
+//! therefore counts four times for each of them:
 //!
-//! - First front end, 1 MΩ bias, VMID from 100 kΩ + 100 kΩ: 1.65 V × 1.75 /
-//!   2.75 = 1.05 V expected. Measured by `t09_piezo_dc` on 9 December 2026:
-//!   1048, 1050, 1010, 1032 mV (idle mean about 1300 counts instead of 2048).
-//!   The current of the four channels also pulled VMID itself down through
-//!   the 50 kΩ source resistance of that divider. `t00_board`, which converts
+//! ```text
+//! V_idle = 1.65 V × R_adc / (R_adc + R_series + R_bias + 4 × R_divider / 2)
+//! ```
+//!
+//! C_adc is not a datasheet figure. The 5.7 pF comes from a first estimate
+//! on the first front end that counted the bias resistor only; fitted with
+//! the full model it is 4.9 pF for the first front end and 5.9 pF for the
+//! present one (both close to the UNVERIFIED 5 pF above; the present front
+//! end fixes it poorly, because its level is only 0.12 V below 1.65 V).
+//!
+//! - First front end, 1 MΩ bias, VMID from 100 kΩ + 100 kΩ. Measured by
+//!   `t09_piezo_dc` on 9 December 2026: 1048, 1050, 1010, 1032 mV, mean about
+//!   1.035 V (idle mean about 1300 counts instead of 2048). First estimate,
+//!   bias resistor only: 1.65 V × 1.75 / 2.75 = 1.05 V. Full model with the
+//!   same 1.75 MΩ: 1.65 V × 1.75 / (1.75 + 0.01 + 1 + 0.2) = 0.98 V, 6 % below
+//!   the measurement. `t00_board`, which converts
 //!   each pin only a few times ([`read_levels`]), read 1594..1601 mV on the
 //!   same wiring.
-//! - Present front end, 100 kΩ bias, VMID from 10 kΩ + 10 kΩ: 1.65 V × 1.75 /
-//!   1.85 = 1.56 V; counting the 10 kΩ series resistor and the 5 kΩ source
-//!   resistance of the divider as well, about 1.54 V (1907 counts). Measured:
+//! - Present front end, 100 kΩ bias, VMID from 10 kΩ + 10 kΩ. Bias resistor
+//!   only: 1.65 V × 1.75 / 1.85 = 1.56 V. Full model: 1.65 V × 1.75 /
+//!   (1.75 + 0.01 + 0.1 + 0.02) = 1.54 V (1907 counts). Measured:
 //!   1908.1, 1908.4, 1894.3, 1893.2 counts (1538, 1538, 1526, 1525 mV), RMS
 //!   2.3..2.6 counts.
 //!

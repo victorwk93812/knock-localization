@@ -1,12 +1,13 @@
 //! T10 / T11: piezo arrival times, and (feature `long-window`) ring-down.
 //!
 //! Wiring: as for T9 (four piezo channels on Arduino A0..A3). Piezo positions
-//! on the plate in cm, origin at the centre: P0 (−5, 3.33), P1 (5, 3.33),
-//! P2 (5, −3.33), P3 (−5, −3.33); channel k = Pk. Run
-//! `host/bench/capture.py` on the virtual COM port to record the CSV.
+//! on the plate in cm, origin at the centre, x along the 30 cm edge, as seen
+//! from above: P0 (−13, 5), P1 (13, 5), P2 (13, −5), P3 (−13, −5); channel
+//! k = Pk. The discs are glued to the underside, 2 cm from the short edges.
+//! Run `host/bench/capture.py` on the virtual COM port to record the CSV.
 //!
-//! LED2 on = armed. Knock on the plate: first on each piezo, then at the
-//! centre. Each trigger (any channel more than 60 counts from its baseline)
+//! LED2 on = armed. Knock on the top face: first beside each piezo, then at
+//! the centre. Each trigger (any channel more than 60 counts from its baseline)
 //! captures −1 ms … +10 ms at the full rate and reports, per channel, the
 //! onset time (first crossing of 8 σ of that channel's pre-trigger noise, at
 //! least 6 counts, linearly interpolated and corrected for the 2.5 µs scan
@@ -16,8 +17,12 @@
 //! trigger, `nan` = no onset found). LED2 is off and knocks are ignored during
 //! the dump (about 0.4 s). Hold the blue button about half a second to finish.
 //!
-//! Expected (T10): the piezo you knock on arrives first; a centre knock gives
-//! nearly equal arrival times. The firmware cannot know where you knocked, so
+//! Expected (T10): the piezo you knock beside arrives first, the other piezo
+//! on the same short edge (10 cm away) second, and the two on the far short
+//! edge (26 cm and 27.9 cm away) last; a centre knock is 13.9 cm from all
+//! four and gives nearly equal arrival times. The largest difference between
+//! two channels is the time the onset needs for 27.9 cm, well inside the
+//! 10 ms after the trigger. The firmware cannot know where you knocked, so
 //! its own pass criteria are only: at least one knock captured, every knock
 //! gave an onset on all four channels, and no samples were lost while armed.
 //!
@@ -345,7 +350,7 @@ async fn run(
     let mut lost = 0u32;
 
     note!(
-        "knock on each piezo, then at the centre (LED2 on = armed); hold the button 0.5 s to finish"
+        "knock beside each piezo, then at the centre (LED2 on = armed); hold the button 0.5 s to finish"
     );
     loop {
         let event = match adc.settle(&mut trigger).await {

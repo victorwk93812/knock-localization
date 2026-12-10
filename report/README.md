@@ -72,8 +72,8 @@ is a `\todo`; a datasheet value that could not be checked in
 ### Shared figures
 
 Figures that the report shares with the slides and the documentation are
-included from `../figures/<name>.pdf` (the `figures/` directory at the top of
-the repository) through
+included from `../figures/out/<name>.pdf` (the built PDFs in the `figures/`
+directory at the top of the repository) through
 
 ```latex
 \sharedfig[width]{name}{caption}{label}
@@ -85,15 +85,15 @@ near the top of `main.tex`:
 
 | Macro | File expected | Used in |
 |---|---|---|
-| `\figPlateLayout` | `../figures/plate-layout.pdf` | Section 2 |
-| `\figBlockDiagram` | `../figures/system-block-diagram.pdf` | Section 2 |
-| `\figBreadboard` | `../figures/breadboard-layout.pdf` | Section 3 |
-| `\figSensorBus` | `../figures/sensor-bus.pdf` | Section 4 |
-| `\figPiezoChannel` | `../figures/piezo-channel.pdf` | Section 4 |
-| `\figAdcLoading` | `../figures/adc-loading-divider.pdf` | Section 4 |
+| `\figPlateLayout` | `../figures/out/plate-layout.pdf` | Section 2 |
+| `\figBlockDiagram` | `../figures/out/system-blocks.pdf` | Section 2 |
+| `\figBreadboard` | `../figures/out/breadboard-layout.pdf` | Section 3 |
+| `\figSensorBus` | `../figures/out/sensor-bus.pdf` | Section 4 |
+| `\figPiezoChannel` | `../figures/out/piezo-channel.pdf` | Section 4 |
+| `\figAdcLoading` | `../figures/out/adc-loading.pdf` | Section 4 |
 
-These names are assumptions. If the files are named differently, change the
-six definitions; nothing else refers to the names.
+If a file is renamed, change its definition; nothing else refers to the
+names.
 
 ### Report-only figures
 
@@ -110,7 +110,7 @@ Drawn in `figures/*.tex` and included with `\ownfig{file}{caption}{label}`:
 | `quantization-floor.tex` | Cells, cell centres, test grid | none |
 | `odr.tex` | Measured output rate per sensor | `odr.csv` (logs) |
 | `noise.tex` | Measured noise per sensor | `noise.csv` (logs) |
-| `tdoa-dop.tex` | Dilution of precision of the arrival-time method | `tdoa_dop.csv` (model) |
+| `tdoa-dop.tex` | Dilution of precision of the arrival-time method, for the disc positions planned and built | `tdoa_dop.csv` (model) |
 
 ## Regenerating the plot data
 
@@ -131,7 +131,8 @@ python3 report/scripts/model_curves.py    # computed curves; prints every calcul
   and prints the numbers quoted in sections 4, 6, 9 and 10 (filter corners,
   clamp currents, the ADC-loading model, plate constants and wave speeds,
   mode count, quantization floor, bus budget, latency, dilution of
-  precision). Run it to check a calculation in the text.
+  precision for both sets of disc positions, disc clearances and delays).
+  Run it to check a calculation in the text.
 
 The directory is called `plotdata` because the repository ignores directories
 named `data`.
@@ -142,4 +143,5 @@ named `data`.
 - Work through the section "Open items" of the PDF.
 - Bring `\draftstate` and the "State" paragraphs of sections 1, 9 and 10 up
   to date.
-- Replace the shared-figure placeholders, or check the six names.
+- Check that the six shared figures exist in `../figures/out/`, so that no
+  placeholder box is printed.

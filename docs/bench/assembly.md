@@ -39,7 +39,7 @@ Gluing is permanent. Do these first:
 |---|---|
 | Acrylic plate, 30 × 20 cm, 2 mm | Sensing surface. Do not drill it |
 | Corrugated plastic board, 30 × 50 cm | Base under everything; lies flat on the table |
-| Foam sheet, 2 mm | Feet: 3 × 3 cm squares, stacked to the measured height (about 30 mm, 15 layers) |
+| Foam sheet, 2 mm | Feet: 2.5 × 2.5 cm squares, stacked to the measured height (about 30 mm, 15 layers). The 2 × 2 cm squares already cut are fine if the stack stands firm |
 | Cyanoacrylate glue | Modules and piezo discs to the plate |
 | Double-sided tape | Foam layers to each other, feet to the base, plate to the feet, breadboard and board to the base |
 | Polyimide tape, 10 mm | Wires to the base; insulation of soldered joints |
@@ -56,11 +56,11 @@ Seen from above, through the plate:
         corrugated base, 30 × 50 cm, flat on the table
 ┌───────────────────────────────┬─────────────────────────────────┐
 │ ▫                           ▫ │                                 │
-│   I0        I1        I2      │                                 │
-│      P0          P1           │   breadboard + multiplexer      │
-│   I7        I8        I3      │   Discovery board               │
-│      P3          P2           │   (no foam under them)          │
-│   I6        I5        I4      │                                 │
+│     I0        I1        I2    │                                 │
+│  P0                       P1  │   breadboard + multiplexer      │
+│     I7        I8        I3    │   Discovery board               │
+│  P3                       P2  │   (no foam under them)          │
+│     I6        I5        I4    │                                 │
 │ ▫                           ▫ │                                 │
 └───────────────────────────────┴─────────────────────────────────┘
   plate, 30 × 20 cm, on 4 feet      wires leave under this long edge
@@ -84,12 +84,21 @@ From the side:
   y = +6.67, 0, −6.67 cm from the plate centre. The module on multiplexer
   channel k goes to position Ik; the module at address 0x69 is I8, in the
   centre.
-- **Piezo discs:** P0–P3 at (±5, ±3.33) cm, brass face against the plate.
+- **Piezo discs:** P0–P3 at (±13, ±5) cm, brass face against the plate:
+  P0 (−13, +5), P1 (+13, +5), P2 (+13, −5), P3 (−13, −5). Each disc's centre
+  is 2 cm from a short edge and 5 cm from a long edge, so the disc itself
+  (radius 1.35 cm) ends 6.5 mm from the short edge. The nearest module centre
+  is 3.4 cm away (I2 from P1), the nearest test point 1.4 cm; the parts are
+  under the plate, so no test point has to move. The discs were moved
+  outwards to these positions on 10 December 2026, before gluing; the
+  proposal gives the reason (§2 and §6, method 2c).
 - **Positions are given as seen from above.** Seen from the underside, left
   and right are swapped. Never place a part from memory while the plate lies
   upside down: glue it on its mark, which shows through the plate (step 2).
-- **Feet:** in the four corners, outer edges about 5 mm inside the plate's
-  edges, and at least 5 mm clear of the corner modules.
+- **Feet:** 2.5 × 2.5 cm, in the four corners, outer edges about 5 mm inside
+  the plate's edges, and at least 5 mm clear of the corner modules and of the
+  discs. A 2.5 cm foot placed like this ends 6.5 mm from the nearest disc; a
+  3 cm foot would leave 1.5 mm, which is too little.
 - **Same orientation for all nine modules:** the printed axis arrows point the
   same way on every module.
 - **Discovery board on the base without foam.** Its own accelerometer is the
@@ -105,7 +114,10 @@ From the side:
 2. **Mark the top face.** Lay the plate on the template (drawing up) and
    line up the edges. With the marker, copy to the top face: the cell lines,
    the nine sensor positions with their labels, the four disc positions and
-   the 35 test points. Small dots and thin lines are enough. Then turn the
+   the 35 test points. Small dots and thin lines are enough. A template
+   printed before 10 December 2026 shows the discs at their earlier
+   positions: mark the discs by measuring instead, 2 cm from the short edge
+   and 5 cm from the long edge to the disc's centre. Then turn the
    plate over onto the soft cloth. You now look at the underside and see the
    marks through the plate, mirrored: that is correct. A module glued on the
    mark labelled I0 is at I0.
@@ -115,7 +127,9 @@ From the side:
    plate stands on its feet: each one first drops to the base and then runs
    along it. The far row (I0, I1, I2) has the longest way: 30 cm wires may be
    short if the breadboard sits far from the plate's edge. Move the
-   breadboard until all nine reach.
+   breadboard until all nine reach. Check the four disc leads the same way:
+   the discs sit near the short edges, about as far from the breadboard as
+   the corner modules.
 4. **Clean.** Wipe the underside where parts will sit with isopropyl alcohol
    (it also removes marker ink, so keep it off the top face). Do not use
    acetone: it attacks acrylic.

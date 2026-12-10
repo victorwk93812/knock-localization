@@ -386,12 +386,15 @@ reference folder.} The mechanism inside the ADC by which the capacitor loses its
 between conversions has not been established either; the model is justified by its
 agreement with the measurements.
 
-\sharedfig[0.7\linewidth]{\figAdcLoading}{The DC path of one channel while the ADC is
-scanning: the divider's source resistance, the bias and series resistors, and the
-equivalent resistance of the sampling input.}{fig:adc-loading}
+\sharedfig{\figAdcLoading}{The DC path of one channel while the ADC is scanning, for the
+first and the present network: the bias resistor, the series resistor and the equivalent
+resistance of the sampling input. The source resistance of the divider behind
+$\vmid$, which \cref{eq:idle} also counts, is not drawn; the figure's \qty{1.05}{\volt}
+for the first network is the estimate without it (\cref{tab:idle}).}{fig:adc-loading}
 
 \paragraph{Idle level.} In the steady state no current flows through the disc, and the DC
-path of a channel is the chain of \cref{fig:adc-loading}: the divider's open-circuit
+path of a channel is the chain of \cref{fig:adc-loading} with one more element, which the
+figure does not draw, the source resistance of the divider: the divider's open-circuit
 voltage $V_0 = \qty{1.65}{\volt}$, its source resistance $\Rd/2$, the bias resistor $\Rb$,
 the series resistor $\Rs$ and the ADC's $\Radc$ to ground. All $N = 4$ channels draw their
 current through the same divider, so its source resistance counts $N$ times for each of
@@ -613,8 +616,10 @@ not yet say why.
 The firmware recovered from both events without help (\cref{sec:fault-handling}), which
 was the first time these code paths ran on hardware. But a sensor that resets during a
 knock loses that knock, so the cause has to be removed as well. The crimped sockets on
-header pins are the weak point; on the assembled plate the modules are glued and the
-cables taped, which removes most of the relative motion. \todo{After assembly, repeat the
+header pins are the weak point. On the assembled plate the modules are glued and each
+cable is fixed to the base a few centimetres from its module, but the connector hangs
+under the module on a slack arc of wire; whether that keeps the contacts closed under a
+knock from directly above is not known. \todo{After assembly, repeat the
 knock test on the plate and check that no sensor resets under the hardest knock in use. If
 resets remain, solder the supply wires at the module end and add a decoupling capacitor
 across each module's supply pins.}

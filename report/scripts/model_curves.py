@@ -11,7 +11,9 @@ Writes to report/figures/plotdata/:
                  for a uniform knock position, and the same for the 7 x 5 test
                  grid of the evaluation protocol
   tdoa_dop.csv   dilution of precision of the arrival-time method (2c) on a
-                 0.5 cm grid over the plate
+                 0.5 cm grid over the plate, for the disc positions as built,
+                 (+-13, +-5) cm, and for the positions first planned,
+                 (+-5, +-3.33) cm
 
 and prints every number the text quotes, so the calculations in sections 4, 6,
 9 and 10 can be checked in one run. Standard library only.
@@ -211,7 +213,11 @@ def bus() -> None:
 # ---------------------------------------------------------------------------
 # Arrival-time method (2c): geometric dilution of precision
 # ---------------------------------------------------------------------------
-PIEZOS = [(-5.0, 10 / 3), (5.0, 10 / 3), (5.0, -10 / 3), (-5.0, -10 / 3)]   # cm
+# Disc positions in cm, P0..P3. As built (moved on 10 December 2026, before
+# gluing), and as first planned (the four inner grid intersections).
+PIEZOS = [(-13.0, 5.0), (13.0, 5.0), (13.0, -5.0), (-13.0, -5.0)]
+PIEZOS_PLANNED = [(-5.0, 10 / 3), (5.0, 10 / 3), (5.0, -10 / 3), (-5.0, -10 / 3)]
+TEST_GRID = [(x, y) for x in (-12, -8, -4, 0, 4, 8, 12) for y in (-8, -4, 0, 4, 8)]
 
 
 def _inv3(m: list[list[float]]) -> list[list[float]]:
@@ -241,38 +247,93 @@ def hdop(x: float, y: float, discs: list[tuple[float, float]] | None = None) -> 
     return math.sqrt(c[0][0] + c[1][1])
 
 
+def _hdop_plot(x: float, y: float, discs: list[tuple[float, float]]) -> float:
+    """hdop() for the map: capped at 40, and defined at a disc centre.
+
+    Exactly at a disc the direction to that disc, and with it the factor, is
+    undefined. The built positions lie on the 0.5 cm grid of the map, so such
+    a node takes the mean of its four neighbours. This affects the picture
+    only (the node is under the circle drawn for the disc)."""
+    d = hdop(x, y, discs)
+    if math.isnan(d):
+        e = 0.5
+        d = sum(hdop(x + dx, y + dy, discs) for dx, dy in ((e, 0), (-e, 0), (0, e), (0, -e))) / 4
+    return min(d, 40.0)
+
+
+def _grid_stats(discs: list[tuple[float, float]]) -> tuple[list[float], str]:
+    vals = sorted(hdop(x, y, discs) for x, y in TEST_GRID)
+    text = (f"min {vals[0]:.2f}, median {vals[len(vals) // 2]:.2f}, max {vals[-1]:.2f}; "
+            f"points with DOP <= 2: {sum(v <= 2 for v in vals)} of {len(vals)}")
+    return vals, text
+
+
 def tdoa() -> None:
     with (OUT / "tdoa_dop.csv").open("w", newline="") as fh:
         w = csv.writer(fh, lineterminator="\n")
-        w.writerow(["x_cm", "y_cm", "dop", "log10_dop"])
+        w.writerow(["x_cm", "y_cm", "dop", "log10_dop", "dop_planned", "log10_dop_planned"])
         for iy in range(41):
             y = -10 + 0.5 * iy
             for ix in range(61):
                 x = -15 + 0.5 * ix
-                # The discs (y = +-3.33 cm) are not on this 0.5 cm grid, so
-                # no node is singular. Values are capped at 40 for the plot.
-                d = min(hdop(x, y), 40.0)
-                w.writerow([f"{x:.1f}", f"{y:.1f}", f"{d:.3f}", f"{math.log10(d):.4f}"])
+                d = _hdop_plot(x, y, PIEZOS)
+                dp = _hdop_plot(x, y, PIEZOS_PLANNED)
+                w.writerow([f"{x:.1f}", f"{y:.1f}", f"{d:.3f}", f"{math.log10(d):.4f}",
+                            f"{dp:.3f}", f"{math.log10(dp):.4f}"])
             fh.write("\n")
     print("arrival-time method: dilution of precision (position RMS / (v sigma_t))")
-    for pt in [(0, 0), (4, 0), (0, 4), (8, 0), (8, 4), (12, 0), (0, 8), (12, 8)]:
-        print(f"  {pt}: {hdop(*pt):.2f}")
-    grid = [(x, y) for x in (-12, -8, -4, 0, 4, 8, 12) for y in (-8, -4, 0, 4, 8)]
-    vals = sorted(hdop(x, y) for x, y in grid)
-    print(f"  7 x 5 test grid: min {vals[0]:.2f}, median {vals[len(vals) // 2]:.2f}, max {vals[-1]:.2f}; "
-          f"points with DOP <= 2: {sum(v <= 2 for v in vals)} of {len(vals)}")
-    # For comparison only: the same discs further out (not the built layout).
-    for ax, ay in ((7.5, 5.0), (12.0, 8.0), (13.0, 8.5)):
+    points = [(0, 0), (4, 0), (0, 4), (4, 4), (8, 0), (8, 4), (12, 0), (12, 4), (0, 8), (4, 8), (8, 8), (12, 8)]
+    print("  point: planned (+-5, +-3.33) -> built (+-13, +-5)")
+    for pt in points:
+        print(f"  {pt}: {hdop(*pt, PIEZOS_PLANNED):.2f} -> {hdop(*pt):.2f}")
+    for name, discs in (("planned (+-5, +-3.33)", PIEZOS_PLANNED), ("built (+-13, +-5)", PIEZOS)):
+        vals, text = _grid_stats(discs)
+        print(f"  7 x 5 test grid, {name}: {text}")
+        counts = {}
+        for v in vals:
+            counts[f"{v:.2f}"] = counts.get(f"{v:.2f}", 0) + 1
+        print("    values (count): " + ", ".join(f"{k} ({n})" for k, n in counts.items()))
+        whole = sorted(_hdop_plot(-15 + 0.5 * ix, -10 + 0.5 * iy, discs) for iy in range(41) for ix in range(61))
+        print(f"    whole plate, 0.5 cm grid: median {whole[len(whole) // 2]:.2f}, "
+              f"share with DOP <= 2: {100 * sum(v <= 2 for v in whole) / len(whole):.0f} %")
+    # For comparison only: other positions that were considered (not built).
+    for ax, ay in ((13.0, 8.3), (13.0, 6.0), (12.0, 5.0)):
         alt = [(-ax, ay), (ax, ay), (ax, -ay), (-ax, -ay)]
-        v2 = sorted(hdop(x + 0.01, y + 0.01, alt) for x, y in grid)
-        print(f"  discs at (+-{ax}, +-{ay}): test grid min {v2[0]:.2f}, median {v2[len(v2) // 2]:.2f}, "
-              f"max {v2[-1]:.2f}; points with DOP <= 2: {sum(v <= 2 for v in v2)} of {len(v2)}")
+        _, text = _grid_stats(alt)
+        print(f"  discs at (+-{ax}, +-{ay}): test grid {text}")
+    # Clearances of the built positions (cm)
+    r_disc = 1.35
+    modules = [(x, y) for x in (-10, 0, 10) for y in (20 / 3, 0, -20 / 3)]
+    px, py = PIEZOS[1]
+    print(f"  centre to disc: {math.hypot(px, py):.2f} cm (planned {math.hypot(*PIEZOS_PLANNED[1]):.2f} cm)")
+    print(f"  disc centre to short edge {15 - px:.1f} cm, to long edge {10 - py:.1f} cm; "
+          f"disc rim to short edge {15 - px - r_disc:.2f} cm")
+    print(f"  nearest module centre: {min(math.hypot(px - x, py - y) for x, y in modules):.2f} cm; "
+          f"nearest test point: {min(math.hypot(px - x, py - y) for x, y in TEST_GRID):.2f} cm")
+    for side in (2.0, 2.5, 3.0):
+        # A square foot in the corner with its outer edges 0.5 cm inside the plate's edges.
+        gap = (10 - 0.5 - side) - py - r_disc
+        print(f"  foot {side:.1f} cm square: {gap * 10:.1f} mm between foot and disc")
     for v in (225.4, 450.8):
         print(f"  v = {v} m/s: one sample (10 us) = {v * 10e-6 * 1e3:.2f} mm of path; "
               f"2 cm of path = {0.02 / v * 1e6:.0f} us")
-    # Largest arrival-time differences between two discs
-    for name, d in (("x spacing", 0.10), ("y spacing", 0.0667), ("diagonal", math.hypot(0.10, 0.0667))):
+    # Largest arrival-time differences between two discs, at the group speeds
+    # of the 2-8 kHz band
+    dx, dy = 2 * px / 100, 2 * py / 100
+    for name, d in (("x spacing", dx), ("y spacing", dy), ("diagonal", math.hypot(dx, dy))):
         print(f"  {name} {d * 100:.2f} cm: {d / 450.8 * 1e3:.2f} to {d / 225.4 * 1e3:.2f} ms")
+    # Delay of the first edge reflection behind the direct wave, for a wave
+    # that passes the disc at right angles to the edge
+    for name, d in (("short edge", 15 - px), ("long edge", 10 - py)):
+        print(f"  reflection from the {name}, detour {2 * d:.0f} cm: "
+              f"{2 * d / 100 / 450.8 * 1e3:.2f} to {2 * d / 100 / 225.4 * 1e3:.2f} ms")
+    # Position error budget: path error v * sigma_t allowed for 2 cm
+    for name, dop in (("planned, grid median", _grid_stats(PIEZOS_PLANNED)[0][17]),
+                      ("built, grid median", _grid_stats(PIEZOS)[0][17]),
+                      ("built, grid worst", _grid_stats(PIEZOS)[0][-1])):
+        path = 20.0 / dop
+        print(f"  2 cm at DOP {dop:.2f} ({name}): path error {path:.1f} mm = "
+              f"{path / 450.8 * 1e3:.0f} to {path / 225.4 * 1e3:.0f} us")
 
 
 if __name__ == "__main__":
