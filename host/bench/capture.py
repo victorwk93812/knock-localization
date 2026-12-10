@@ -53,7 +53,7 @@ import numpy as np
 DEFAULT_BAUD = 921_600
 
 #: Piezo positions in cm, origin at the plate centre; channel k = Pk.
-PIEZO_POS_CM = np.array([[-13.0, 5.0], [13.0, 5.0], [13.0, -5.0], [-13.0, -5.0]])
+PIEZO_POS_CM = np.array([[13.0, -5.0], [13.0, 5.0], [-13.0, 5.0], [-13.0, -5.0]])
 
 #: Defaults used when a piezo stream carries no `# meta` line.
 PIEZO_RATE_HZ = 100_000.0
@@ -66,8 +66,10 @@ ONSET_MIN_COUNTS = 6.0
 #: (the Discovery board's LSM6DSL, a different sensor type).
 SENSORS = 9
 TABLE_REFERENCE = 9
-CORNERS = (0, 2, 4, 6)
-SYMMETRY_PAIRS = ((1, 5), (3, 7))
+#: The ring I0..I7 starts at the middle of the bottom row and runs counter-clockwise
+#: (seen from above), so the odd numbers are the corners; I8 is the centre.
+CORNERS = (1, 3, 5, 7)
+SYMMETRY_PAIRS = ((0, 4), (2, 6))
 
 PIEZO_COLUMNS = ["knock", "sample", "t_us", "ch0", "ch1", "ch2", "ch3"]
 T07_COLUMNS = ["knock", "sensor", "sample", "x_mg", "y_mg", "z_mg"]
@@ -724,7 +726,7 @@ def symmetry_report(values: np.ndarray, label: str) -> tuple[str, dict]:
     spread = float((corners.max() - corners.min()) / corners.mean())
     data["corner_spread"] = spread
     lines.append(
-        f"  {label} corners I0/I2/I4/I6 = "
+        f"  {label} corners {'/'.join(f'I{k}' for k in CORNERS)} = "
         + " ".join(f"{v:.3f}" for v in corners)
         + f"  spread (max-min)/mean = {100 * spread:.1f} %"
     )

@@ -250,6 +250,11 @@ def test_simulator_lines_parse_and_point_at_the_zone():
     assert hit == protocol.Hit(None) and feat.n == 10
     first, second = (feat.amplitudes[i] for i in feat.ranking()[:2])
     assert first / second < 1.15  # two neighbours, too close to call
+    # For every sensor on the edge the simulator's "neighbour" is the next cell, not a diagonal one.
+    for a in range(8):
+        ax, ay = protocol.zone_centre_cm(a)
+        bx, by = protocol.zone_centre_cm(a - 1 if a % 2 else 8)
+        assert sorted((abs(ax - bx), abs(ay - by))) == pytest.approx([0.0, 10.0 if ay == by else 20.0 / 3])
 
 
 def test_simulator_knock_goes_through_the_queue():
@@ -326,7 +331,7 @@ def test_model_drives_the_avatar_flash_and_latency():
     assert m.last_knock is None and m.flash(1.0) == 0.0 and m.latency() is None and m.candidates() == []
     m.feed(FW_SETTINGS, 0.5)
     m.feed("HIT:3", 1.000)
-    assert m.avatar.label() == "3 turn right" and m.avatar.since == 1.000
+    assert m.avatar.label() == "3 clap and cheer" and m.avatar.since == 1.000
     assert m.flash(1.000) == 1.0 and 0.0 < m.flash(1.0 + FLASH_S / 2) < 0.5 and m.flash(1.0 + FLASH_S) == 0.0
     m.feed(FEAT_1, 1.003)
     assert m.frame_shown(1.012) == pytest.approx([12.0])
@@ -337,7 +342,7 @@ def test_model_drives_the_avatar_flash_and_latency():
     stats = m.latency()
     assert (stats.count, stats.last_ms, stats.median_ms, stats.max_ms) == (3, pytest.approx(6.0), pytest.approx(10.0), pytest.approx(12.0))
     assert "median 10" in stats.text()
-    assert m.avatar.label() == "5 laugh"
+    assert m.avatar.label() == "5 wave hello"
 
 
 def test_model_names_the_candidates_of_an_uncertain_knock():

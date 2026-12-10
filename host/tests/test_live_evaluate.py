@@ -36,7 +36,7 @@ def _feat(n: int, zone: int | None = None) -> str:
 def test_score_counts_accuracy_uncertain_and_confusion():
     trials = (
         [Trial(0, 0)] * 8 + [Trial(0, 1)] + [Trial(0, None)]  # zone 0: 8 right, 1 wrong, 1 not sure
-        + [Trial(3, 3)] * 5 + [Trial(3, 4)] * 3 + [Trial(3, 8)] * 2
+        + [Trial(2, 2)] * 5 + [Trial(2, 3)] * 3 + [Trial(2, 8)] * 2
         + [Trial(8, None)] * 2
     )  # fmt: skip
     result = scoring.score(trials)
@@ -45,13 +45,13 @@ def test_score_counts_accuracy_uncertain_and_confusion():
     assert result.accuracy_answered == pytest.approx(13 / 19)
     assert result.uncertain_share == pytest.approx(3 / 22)
     assert len(result.confusion) == 9 and all(len(row) == 9 for row in result.confusion)
-    assert result.confusion[0][:2] == (8, 1) and result.confusion[3][3] == 5
-    assert result.confusion[3][4] == 3 and result.confusion[3][8] == 2
+    assert result.confusion[0][:2] == (8, 1) and result.confusion[2][2] == 5
+    assert result.confusion[2][3] == 3 and result.confusion[2][8] == 2
     assert sum(map(sum, result.confusion)) == 19
     assert result.uncertain_by_zone == (1, 0, 0, 0, 0, 0, 0, 0, 2)
-    assert result.zone_accuracy(0) == pytest.approx(0.8) and result.zone_accuracy(3) == pytest.approx(0.5)
+    assert result.zone_accuracy(0) == pytest.approx(0.8) and result.zone_accuracy(2) == pytest.approx(0.5)
     assert result.zone_accuracy(8) == 0.0 and math.isnan(result.zone_accuracy(5))
-    # Errors in cm between cell centres: 0-1 is 10, 3-4 is 6.67, 3-8 is 10.
+    # Errors in cm between cell centres: 0-1 is 10, 2-3 is 6.67, 2-8 is 10.
     assert result.mean_error_cm == pytest.approx((10 + 3 * 20 / 3 + 2 * 10) / 19)
 
 
@@ -73,8 +73,8 @@ def test_report_text():
     assert "accuracy answered  94.4 %   (17 of 18" in text
     rows = {line.split("  ")[0]: line for line in text.splitlines() if line[:1].isdigit()}
     assert len(rows) == 9
-    assert rows["0 top-left"].split() == ["0", "top-left", "9", ".", ".", ".", ".", ".", ".", "1", ".", ".", "90.0", "%"]
-    assert rows["4 bottom-right"].split()[-4:] == [".", "2", "80.0", "%"]
+    assert rows["0 bottom-centre"].split() == ["0", "bottom-centre", "9", ".", ".", ".", ".", ".", ".", "1", ".", ".", "90.0", "%"]
+    assert rows["4 top-centre"].split()[-4:] == [".", "2", "80.0", "%"]
     assert rows["8 centre"].split()[-1] == "n/a"
 
 
@@ -217,7 +217,7 @@ def test_guided_session_with_redo_skip_and_noise(tmp_path):
     assert len(stream.knocks) == 5 and stream.bad_lines == 1 and stream.restarts == 1
 
     order = [text.index(s) for s in (
-        "[  1/4] knock zone 0 (top-left, keypad 7)", "HIT:0  ok", "[  2/4] knock zone 3 (right, keypad 6)",
+        "[  1/4] knock zone 0 (bottom-centre, keypad 2)", "HIT:0  ok", "[  2/4] knock zone 3 (top-right, keypad 9)",
         "extra HIT ignored: within 0.4 s", "HIT:4  WRONG (asked for 3)", "[  3/4] knock zone 8 (centre, keypad 5)",
         "taken back: zone 3", "HIT:3  ok", "NOTE: the board restarted by the watchdog", "skipped zone 8",
         "[  4/4] knock zone 5", "'x': not a command", "(/dev/ttyACM0: lost (gone); retrying)", "HIT:?  not sure", "all zones done",
@@ -260,9 +260,9 @@ def test_guided_session_with_typed_knocks():
     ticks = iter(float(i) for i in range(1, 100))
     guide, stream, out = Guide([0, 4, 8]), Stream(), io.StringIO()
     sim = sources.Simulator(None, seed=2)
-    items = [Command("7\n"), Command("1\n"), Command("r\n"), Command("3\n"), Command("0\n"), Command("9\n")]
+    items = [Command("2\n"), Command("1\n"), Command("r\n"), Command("8\n"), Command("0\n"), Command("9\n")]
     evaluate.run_guided(guide, stream, items, out, sim=sim, clock=lambda: next(ticks))
-    # 7 = top-left (I0), 1 = bottom-left (wrong, taken back), 3 = bottom-right (I4), 0 = not sure.
+    # 2 = bottom (I0), 1 = bottom-left (wrong, taken back), 8 = top (I4), 0 = not sure.
     assert [(t.target, t.predicted) for t in guide.trials()] == [(0, 0), (4, 4), (8, None)]
     assert all(t.amplitudes is not None for t in guide.trials())
     assert len(stream.knocks) == 4  # the session ended before the last typed key
@@ -275,7 +275,7 @@ def test_guided_session_with_typed_knocks():
 def test_cli_simulated_session_writes_all_files(tmp_path):
     # A perfect operator and board for 2 knocks per zone, in sequence, plus one "not sure".
     typed = "".join(f"{protocol.ZONE_KEYPAD[z]}\n" for z in range(9) for _ in range(2))
-    typed = typed.replace("7\n7\n", "7\n0\n", 1)  # the second knock in zone 0 is not sure
+    typed = typed.replace("2\n2\n", "2\n0\n", 1)  # the second knock in zone 0 is not sure
     out = io.StringIO()
     args = ["--sim", "--per-zone", "2", "--order", "sequential", "--min-gap", "0", "--out", str(tmp_path)]
     assert evaluate.main(args, out=out, stdin=io.StringIO(typed)) == 0

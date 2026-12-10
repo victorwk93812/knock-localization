@@ -402,7 +402,7 @@ class Simulator:
         if zone is None:
             a = self._rng.randrange(protocol.SENSORS - 1)
             ax, ay = protocol.zone_centre_cm(a)
-            bx, by = protocol.zone_centre_cm(8 if a % 2 else a + 1)  # a neighbour
+            bx, by = protocol.zone_centre_cm(a - 1 if a % 2 else 8)  # a neighbour: corners are odd
             pos = ((ax + bx) / 2.0, (ay + by) / 2.0)
         else:
             pos = protocol.zone_centre_cm(zone)

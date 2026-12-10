@@ -49,13 +49,17 @@ again; the program retries every second and shows the state in the status line.
 
 ```
  keypad      plate (sensor = zone)     action
- 7 8 9       I0  I1  I2                wave hello   nod              clap and cheer
- 4 5 6       I7  I8  I3                turn left    jump             turn right
- 1 2 3       I6  I5  I4                bow          laugh            hands on head, surprised
+ 7 8 9       I5  I4  I3                wave hello   nod              clap and cheer
+ 4 5 6       I6  I8  I2                turn left    jump             turn right
+ 1 2 3       I7  I0  I1                bow          laugh            hands on head, surprised
 ```
 
-The zone numbers run clockwise around the edge (0 top-left … 7 left) with 8 in
-the centre, as in the proposal §2; they do not run row by row.
+The zone numbers start at the middle of the bottom row, the row nearest the
+breadboard, and run counter-clockwise around the edge (0 bottom-centre,
+1 bottom-right, 2 right … 7 bottom-left) with 8 in the centre, as in the
+proposal §2; they do not run row by row. An action belongs to a place on the
+plate, and so does a keypad key: when the numbers were reassigned on
+10 December 2026, the actions and keys stayed where they were.
 
 ### What is on the screen
 
@@ -152,9 +156,9 @@ Close `knock_live.py` first (one program per port). The terminal asks for one
 zone at a time and takes the next `HIT` line, with its `FEAT`, as the answer:
 
 ```
-[  1/90] knock zone 3 (right, keypad 6)
+[  1/90] knock zone 3 (top-right, keypad 9)
           HIT:3  ok
-[  2/90] knock zone 0 (top-left, keypad 7)
+[  2/90] knock zone 0 (bottom-centre, keypad 2)
           HIT:1  WRONG (asked for 0)
 ```
 
