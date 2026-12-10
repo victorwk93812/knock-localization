@@ -17,6 +17,7 @@ import avatar as av  # noqa: E402
 import knock_live  # noqa: E402
 import render  # noqa: E402
 import sources  # noqa: E402
+import protocol  # noqa: E402
 from model import LiveModel  # noqa: E402
 from test_live_protocol import FW_FEAT, FW_HIT, FW_RESTARTED, FW_SATURATED_ONE, FW_SETTINGS, FW_STATUS  # noqa: E402
 
@@ -85,6 +86,11 @@ def test_layout_fits_the_window_and_keeps_the_plate_3_to_2():
         assert cells[5].topleft == lay.map.topleft and cells[1].bottomright == lay.map.bottomright
         assert cells[8].collidepoint(lay.map.center) and cells[6].left == lay.map.left and cells[2].right == lay.map.right
         assert cells[0].midbottom[0] == cells[8].midbottom[0] and cells[0].bottom == lay.map.bottom  # I0: bottom, middle
+        # Every zone's cell is drawn where its sensor is on the plate (x right, y up; the screen's y runs down).
+        for zone, cell in enumerate(cells):
+            x_cm, y_cm = protocol.zone_centre_cm(zone)
+            assert cell.centerx == pytest.approx(lay.map.centerx + x_cm / 30.0 * lay.map.width, abs=1.5), zone
+            assert cell.centery == pytest.approx(lay.map.centery - y_cm / 20.0 * lay.map.height, abs=1.5), zone
 
 
 def test_every_pose_draws_and_the_pictures_differ(tmp_path):
