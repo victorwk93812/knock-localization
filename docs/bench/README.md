@@ -12,6 +12,7 @@ This page gets a new tester from an empty laptop to the first passing test.
 | [assembly.md](assembly.md) | How the plate, sensors, feet, base and wires go together |
 | [results/](results/README.md) | Saved logs of the runs, and how to save one |
 | [STATUS.md](STATUS.md) | What has not been proven yet: first-guess thresholds, unverified values, known limits |
+| [../design/piezo-positions.md](../design/piezo-positions.md) | Why the piezo discs sit at (±13, ±5) cm: the calculation behind the move |
 
 > **Nothing here has run on the board yet.** The test binaries compile and their
 > logic is unit-tested on a PC, nothing more. Expect to find firmware bugs as well
