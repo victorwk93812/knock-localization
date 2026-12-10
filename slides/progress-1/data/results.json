@@ -4,6 +4,7 @@
     "sources": [
       "docs/bench/results/*.log",
       "docs/bench/STATUS.md",
+      "docs/bench/tests/t09_piezo_dc.md",
       "Final_Proposal_v2_EN.md",
       "firmware/knock-bench/src/board.rs (pin map)",
       "docs/app/benchmark1.md",
@@ -294,8 +295,16 @@
         2.3,
         2.6
       ],
-      "fitted_c_pf": 5.7,
-      "r_adc_mohm_quoted": 1.75,
+      "c_pf_range": [
+        "5",
+        "6"
+      ],
+      "r_adc_mohm_range": [
+        "1.7",
+        "2"
+      ],
+      "c_first_network_pf": 4.9,
+      "c_present_network_pf": 5.9,
       "idle_limit_counts": [
         1900,
         150
@@ -359,6 +368,39 @@
       "setup_ns_16mhz": 500
     }
   },
+  "t09_page": {
+    "source": "docs/bench/tests/t09_piezo_dc.md, section 'Why the bias is 100 kΩ'",
+    "c_pf_range": [
+      "5",
+      "6"
+    ],
+    "r_adc_mohm_range": [
+      "1.7",
+      "2"
+    ],
+    "measured_first_mv": [
+      1048,
+      1050,
+      1010,
+      1032
+    ],
+    "measured_first_mean_v": 1.035,
+    "c_pf": 5.7,
+    "r_adc_mohm": 1.75,
+    "first_estimate_v": 1.05,
+    "full_model_first_v": 0.98,
+    "full_model_first_below_pct": 6,
+    "full_model_present_v": 1.54,
+    "full_model_present_counts": 1907,
+    "fit_first": {
+      "r_adc_mohm": 2.04,
+      "c_pf": 4.9
+    },
+    "fit_present": {
+      "r_adc_mohm": 1.68,
+      "c_pf": 5.9
+    }
+  },
   "design": {
     "plate_cm": [
       30,
@@ -371,6 +413,10 @@
     ],
     "plate_mass_g": 140,
     "piezo_xy_cm": [
+      "13",
+      "5"
+    ],
+    "piezo_xy_first_cm": [
       "5",
       "3.33"
     ],
@@ -410,7 +456,11 @@
     ],
     "accel_window_ms": [
       -10,
-      40
+      37.5
+    ],
+    "accel_window_samples": [
+      4,
+      16
     ],
     "piezo_window_ms": [
       -1,
@@ -471,7 +521,7 @@
         "hit_line": 0.07,
         "hit_line_bytes": 6,
         "best": 51,
-        "typical": 65,
+        "typical": 63,
         "worst": 80
       }
     },
@@ -493,8 +543,8 @@
       "5"
     ],
     "piezo_xy_cm_proposal": [
-      "5",
-      "3.33"
+      "13",
+      "5"
     ],
     "foot_cm": "2.5",
     "foot_inset_cm": "0.5"
@@ -524,10 +574,20 @@
     "spike_v": 30.0,
     "spike_ma": 2.605,
     "r_adc_mohm": 1.7543859649122808,
-    "idle_before_v": 1.0509554140127388,
-    "idle_after_simple_v": 1.5610217596972564,
+    "r_adc_mohm_range": [
+      1.6666666666666667,
+      2.0
+    ],
+    "idle_first_estimate_v": 1.0509554140127388,
+    "idle_before_v": 0.9765047049772149,
     "idle_after_v": 1.536169816590634,
     "idle_after_counts": 1906.2470905874686,
+    "idle_before_mean_v": 1.035,
+    "idle_after_mean_v": 1.53175,
+    "r_adc_fit_first_mohm": 2.036341463414634,
+    "r_adc_fit_present_mohm": 1.6839534883720935,
+    "c_fit_first_pf": 4.910767756617559,
+    "c_fit_present_pf": 5.938406297472723,
     "mv_per_count": 0.8058608058608059,
     "floor_cm": 3.227571038198187,
     "latency": {
@@ -755,7 +815,7 @@
       {
         "id": "T9",
         "name": "Piezo front end",
-        "criterion": "VMID = 1.65 ± 0.05 V; idle ≈ 1900 counts (1.54 V) while sampling; clamps hold; pin stays within injected-current limits"
+        "criterion": "VMID = 1.65 ± 0.05 V; idle ≈ 1900 counts (1.53 V) while sampling; clamps hold; pin stays within injected-current limits"
       },
       {
         "id": "T10",
@@ -899,7 +959,6 @@
     "plate.cell": "10 × 6.67 cm",
     "plate.mass_g": "140",
     "plate.piezo_xy": "(±13, ±5)",
-    "plate.piezo_xy_proposal": "(±5, ±3.33)",
     "plate.piezo_xy_first": "(±5, ±3.33)",
     "plate.foot_cm": "2.5",
     "dop.first": "8.2",
@@ -994,9 +1053,16 @@
     "fe.clamp_hi": "3.95",
     "fe.spike_v": "30",
     "fe.spike_ma": "2.6",
+    "adc.c_range": "5–6",
+    "adc.r_range": "1.7–2",
+    "adc.c_first_pf": "4.9",
+    "adc.c_now_pf": "5.9",
     "adc.c_pf": "5.7",
     "adc.r_mohm": "1.75",
-    "adc.before_model_v": "1.05",
+    "adc.first_estimate_v": "1.05",
+    "adc.before_model_v": "0.98",
+    "adc.before_mean_v": "1.035",
+    "adc.model_below_pct": "6",
     "adc.before_mv_min": "1010",
     "adc.before_mv_max": "1050",
     "adc.t00_mv": "1594–1601",
@@ -1026,7 +1092,7 @@
     "lat.loop_max_ms": "19.4",
     "lat.line_ms": "0.07",
     "lat.fw_best": "51",
-    "lat.fw_typical": "65",
+    "lat.fw_typical": "63",
     "lat.fw_worst": "80",
     "lat.left_ms": "20",
     "lat.host_median": "4–5",

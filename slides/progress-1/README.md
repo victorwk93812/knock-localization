@@ -109,7 +109,8 @@ python3 -m pytest slides/progress-1/tests -q         # extraction, arithmetic, f
 | Source | For |
 |---|---|
 | `docs/bench/results/*.log` (the valid ones) | bus scan, soak, throughput, rates, noise, piezo idle levels, the recovery run of 9 December |
-| `docs/bench/STATUS.md` | the piezo values of the first front end, which have no log |
+| `docs/bench/STATUS.md` | the piezo values of the first front end, which have no log; the range of the ADC's capacitance |
+| `docs/bench/tests/t09_piezo_dc.md` | the ADC loading: first estimate, full model, the fit to each network |
 | `Final_Proposal_v2_EN.md` | design values, targets, tables, the test grid |
 | `docs/app/benchmark1.md` | settings and latency budget of the Benchmark 1 firmware |
 | `host/live/README.md` | the laptop program's reaction time |
