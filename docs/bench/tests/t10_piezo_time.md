@@ -127,9 +127,29 @@ adds the four distances, per knock the speed and the `fit residual` in µs, and
 `median v_eff = … m/s`. In long-window mode it prints the ring-down per
 channel in ms and `longest ring-down … ms: refractory period must be longer`.
 
-The onset of a channel is the first sample that leaves that channel's own
-pre-knock noise band (8 σ, at least 6 counts), interpolated between samples and
-corrected for the 2.5 µs between channels.
+**The trigger.** A knock is captured when one channel has been more than 60
+counts from its baseline, on the same side, for **3 samples in a row** (30 µs).
+A single sample beyond the threshold does not count: the inputs carry spikes
+one sample wide, up to about 64 counts, several hundred per second (see the
+t09 notes in [../STATUS.md](../STATUS.md)), and a knock lasts milliseconds.
+The trigger time, `t_us = 0` in the CSV and the zero of the onset times, is
+the **first** of the three samples, so asking for three does not shift any
+time. The same rule decides when the plate is quiet enough to arm again.
+
+**The onset** of a channel is the first sample, from the trigger time on,
+that begins 3 samples in a row outside that channel's own pre-knock noise band
+(8 σ, at least 6 counts) on the same side. It is interpolated between samples
+and corrected for the 2.5 µs between channels. One-sample spikes in the 1 ms
+before the trigger are left out of σ (one spike of 64 counts would otherwise
+raise the band from about 8 to about 50 counts), and a spike after the trigger
+is not taken for an arrival. `capture.py` uses the same rule when it computes
+onsets itself (`src` = `host`).
+
+The peaks in the log and in the script's table are raw samples; on a channel
+with a weak signal a peak near 64 counts can be a spike. In long-window mode
+each row holds the sample furthest from the baseline after a 3-point median,
+which removes one-sample spikes, so a spike late in the window is not taken
+for ringing.
 
 ## Pass
 
@@ -171,3 +191,4 @@ knock position it was measured at and the fit residual; longest ring-down; file 
 | Center knocks: onsets at the very start of the window, or the plots show the signal already moving before −1000 µs | The wave reached the discs more than 1 ms before any channel crossed the trigger threshold, so the start of the knock is outside the window. Knock harder or with a knuckle; if it stays, report it (the 1 ms before the trigger is a constant in the firmware) |
 | Ring-down `inf` | Still ringing after 500 ms: check that the plate stands on all four feet and no cable rests on it |
 | `samples lost while armed` | Report it; the firmware could not keep up |
+| Knocks reported while nobody knocks | Not one-sample spikes: the trigger ignores those. A disturbance at least 3 samples wide: hum from the laptop charger (run on battery), or someone touching the table. Run [t09](t09_piezo_dc.md) and look at its spike lines |

@@ -10,21 +10,29 @@
 //! Pass: every mean within 1900 ± 150 counts (below mid-scale because the
 //! running ADC loads the bias resistor, see [`IDLE_TARGET`]), every RMS below
 //! 8 counts, and the delivered sample rate within 1 % of 100 kS/s per channel.
+//! One more line per channel, without a verdict, counts the one-sample
+//! spikes: samples more than 15 counts from the channel's mean whose two
+//! neighbours are not (see `TRIGGER_RUN` in `knock_drivers::piezo` for what
+//! they are). Min, max and RMS include them.
 //!
 //! Phase 2 (until the blue button is pressed): LED2 on = armed. Knock on or
 //! near each piezo, including the hardest knock you intend to use. For every
-//! trigger (any channel more than 60 counts from its baseline) the log shows,
+//! trigger (any channel more than 60 counts from its baseline for 3 samples
+//! in a row, on the same side; a single sample does not count) the log shows,
 //! per channel, min / max / peak deviation, whether the waveform flat-topped
 //! (5 or more consecutive samples within 3 counts of the extreme: a clamp or
 //! a rail was reached) and a warning if a sample sat on an ADC rail (0 or
-//! 4095). The window from −1 ms to +10 ms goes out as CSV at the full rate
+//! 4095). Min, max and peak are raw samples, so on a channel that did not
+//! respond they can be a spike; `no response` on the line says that the
+//! channel never stayed beyond the threshold for 3 samples in a row in this
+//! window. The window from −1 ms to +10 ms goes out as CSV at the full rate
 //! (decimation 1, about 0.4 s per knock at 921600 baud; LED2 is off and
 //! knocks are ignored meanwhile). Hold the button for about half a second to
 //! finish.
 //!
 //! Final pass criteria: all four channels responded to at least one knock
-//! (peak deviation above the trigger threshold), no samples were lost while
-//! armed, and the firmware got here. Ends with the RESULT line; LED2 then
+//! (beyond the trigger threshold for 3 samples in a row, the trigger's own
+//! rule), no samples were lost while armed, and the firmware got here. Ends with the RESULT line; LED2 then
 //! blinks slowly on PASS, fast on FAIL.
 //!
 //! With `--features knock-bench/quick`: phase 1 lasts 1 s and phase 2 ends by
@@ -87,7 +95,8 @@ const IDLE_RMS_LIMIT: f32 = 8.0;
 const RATE_TOLERANCE: f32 = 0.01;
 
 /// Trigger threshold: deviation from the channel's baseline in counts
-/// (60 counts = 48 mV).
+/// (60 counts = 48 mV). A channel must stay beyond it for
+/// [`sig::TRIGGER_RUN`] consecutive samples.
 const TRIGGER_COUNTS: u16 = 60;
 /// Window: 100 frames (1 ms) before the trigger, 1000 (10 ms) from it on.
 const PRE_FRAMES: usize = 100;
@@ -164,6 +173,21 @@ async fn idle_phase(report: &mut Report, adc: &mut Piezo) -> Option<sig::Frame> 
             IDLE_RMS_LIMIT
         );
     }
+    // One-sample spikes: a number to follow when the wiring changes. No
+    // verdict: their source is not known and the trigger ignores them.
+    let seconds = run.stats.frames() as f32 / nominal;
+    for (ch, spikes) in run.spikes.ch.iter().enumerate() {
+        note!(
+            "A{}: {} one-sample spikes over {} counts ({:.0} per second), largest {} counts; {} other samples over {} counts",
+            ch,
+            spikes.isolated,
+            run.spikes.limit(),
+            spikes.isolated as f32 / seconds,
+            spikes.largest,
+            spikes.other,
+            run.spikes.limit()
+        );
+    }
     Some(run.stats.means())
 }
 
@@ -188,20 +212,32 @@ fn describe_knock(
         let Some(ext) = sig::extremes(samples, FLAT_TOLERANCE) else {
             continue;
         };
+        // Min, max and peak are raw samples and can be a one-sample spike.
+        // "Responded" is the trigger's rule applied to this channel alone:
+        // several consecutive samples beyond the threshold on one side.
         let peak = ext.peak_dev(baseline);
-        if peak > f32::from(TRIGGER_COUNTS) {
+        let answered = sig::first_run(
+            samples,
+            baseline,
+            f32::from(TRIGGER_COUNTS),
+            usize::from(sig::TRIGGER_RUN),
+            0,
+        )
+        .is_some();
+        if answered {
             *seen = true;
         }
         let high = ext.flat_top_high(baseline, FLAT_MIN_DEV, FLAT_RUN);
         let low = ext.flat_top_low(baseline, FLAT_MIN_DEV, FLAT_RUN);
         row!(
-            "knock {} A{}: min {} max {} peak dev {:.0} counts ({} mV){}{}{}",
+            "knock {} A{}: min {} max {} peak dev {:.0} counts ({} mV){}{}{}{}",
             knock,
             ch,
             ext.min,
             ext.max,
             peak,
             sig::counts_to_mv(peak as u16, piezo::VDDA_MV),
+            if answered { "" } else { ", no response" },
             if high { ", FLAT-TOP high" } else { "" },
             if low { ", FLAT-TOP low" } else { "" },
             if ext.at_rail() { ", AT ADC RAIL" } else { "" }
@@ -312,9 +348,10 @@ async fn knock_phase(
         check!(
             report,
             *seen,
-            "A{}: responded to at least one knock (peak deviation above {} counts)",
+            "A{}: responded to at least one knock (more than {} counts from its baseline for {} samples in a row)",
             ch,
-            TRIGGER_COUNTS
+            TRIGGER_COUNTS,
+            sig::TRIGGER_RUN
         );
     }
     check!(

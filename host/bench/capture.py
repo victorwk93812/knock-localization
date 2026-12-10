@@ -60,6 +60,17 @@ PIEZO_RATE_HZ = 100_000.0
 PIEZO_SKEW_US = 2.5
 ONSET_K_SIGMA = 8.0
 ONSET_MIN_COUNTS = 6.0
+#: Consecutive samples beyond a threshold, on the same side of the baseline,
+#: that make an onset (and fire the firmware's trigger): `TRIGGER_RUN` in
+#: `knock_drivers::piezo`. The piezo inputs carry spikes one sample wide, up
+#: to about 64 counts, about 500 per second on three channels (t09 on
+#: 10 December 2026); a single sample beyond a threshold is therefore not
+#: taken for signal.
+ONSET_RUN = 3
+#: A baseline sample further than this from the baseline mean, whose
+#: neighbours are not, is a one-sample spike and is left out of the baseline
+#: statistics (`SPIKE_COUNTS` in the firmware).
+SPIKE_COUNTS = 15.0
 
 #: Accelerometer layout: corners, and the pairs that must match for a centre knock.
 #: Sensors 0..8 are the BMI160s I0..I8; in t06 sensor 9 is the table reference
@@ -821,22 +832,62 @@ def piezo_knocks(run: Run) -> list[PiezoKnock]:
     return knocks
 
 
+def first_run(
+    samples: np.ndarray, baseline: float, threshold: float, run: int = ONSET_RUN, start: int = 0
+) -> int | None:
+    """Index of the first sample of the first run of `run` consecutive samples,
+    at or after `start`, that all deviate from `baseline` by more than
+    `threshold` on the same side; None if there is none. A run cut short by
+    the end of the data does not count. Same rule as the firmware
+    (`knock_drivers::piezo::first_run`)."""
+    dev = np.asarray(samples, dtype=float) - baseline
+    side = np.where(dev > threshold, 1, np.where(dev < -threshold, -1, 0))
+    run = max(run, 1)
+    length = 0
+    for i in range(max(start, 0), len(side)):
+        if side[i] == 0:
+            length = 0
+            continue
+        length = length + 1 if length and side[i] == side[i - 1] else 1
+        if length >= run:
+            return i + 1 - length
+    return None
+
+
+def baseline_stats(baseline: np.ndarray) -> tuple[float, float]:
+    """Mean and standard deviation of a baseline without its one-sample
+    spikes: samples more than `SPIKE_COUNTS` from the plain mean whose
+    neighbours within the baseline are not. (One spike of 64 counts among 100
+    samples of 1 count RMS would raise an 8 sigma threshold from 8 to 52
+    counts.) Same rule as the firmware."""
+    base = np.asarray(baseline, dtype=float)
+    beyond = np.abs(base - base.mean()) > SPIKE_COUNTS
+    neighbour = np.zeros(len(base), dtype=bool)
+    neighbour[1:] |= beyond[:-1]
+    neighbour[:-1] |= beyond[1:]
+    keep = ~(beyond & ~neighbour)
+    if not keep.any():
+        return float(base.mean()), 0.0
+    return float(base[keep].mean()), float(base[keep].std())
+
+
 def onset_position(
     samples: np.ndarray, baseline_len: int, k_sigma: float, min_threshold: float
 ) -> float:
-    """Fractional sample index of the first crossing of max(k*sigma, min) over
-    the baseline mean, linearly interpolated; NaN if none. Same rule as the
-    firmware (`knock_drivers::piezo::onset`)."""
+    """Fractional sample index of the onset: the first sample after the
+    baseline that begins `ONSET_RUN` consecutive samples beyond
+    max(k*sigma, min) from the baseline mean, on the same side; linearly
+    interpolated; NaN if none. One-sample spikes are neither an onset nor
+    part of the baseline's sigma. Same rule as the firmware
+    (`knock_drivers::piezo::onset`)."""
     if baseline_len <= 0 or baseline_len >= len(samples):
         return float("nan")
-    base = samples[:baseline_len]
-    dev = np.abs(samples - base.mean())
-    threshold = max(k_sigma * float(base.std()), min_threshold)
-    above = np.nonzero(dev[baseline_len:] > threshold)[0]
-    if len(above) == 0:
+    mean, sigma = baseline_stats(samples[:baseline_len])
+    threshold = max(k_sigma * sigma, min_threshold)
+    i = first_run(samples, mean, threshold, ONSET_RUN, baseline_len)
+    if i is None:
         return float("nan")
-    i = baseline_len + int(above[0])
-    before, after = float(dev[i - 1]), float(dev[i])
+    before, after = abs(float(samples[i - 1]) - mean), abs(float(samples[i]) - mean)
     fraction = (threshold - before) / (after - before) if before < threshold else 1.0
     return i - 1 + fraction
 
@@ -897,6 +948,11 @@ def analyze_piezo(run: Run, opts: Options) -> Analysis:
         ["knock", "rows"] + [f"base{c}" for c in range(4)] + [f"peak{c}" for c in range(4)], rows
     )
     text += "\n(counts; peak = largest deviation from the pre-trigger mean; * = a sample on an ADC rail)"
+    if decim == 1:
+        text += (
+            "\n(peaks are raw samples: the inputs carry one-sample spikes of up to about 64 counts,"
+            " so a peak of that size on a quiet channel can be a spike)"
+        )
     data: dict = {"knocks": knocks}
     onsets: dict[int, np.ndarray] = {}
 

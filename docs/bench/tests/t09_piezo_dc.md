@@ -201,16 +201,43 @@ PASS: A0: idle mean 1908.1 counts (expected 1900 +- 150 ...)
 PASS: A0: idle RMS 2.31 counts (limit 8 ...)
 ```
 
+Then, after the four channels, one line per channel that counts the
+**one-sample spikes** (no PASS or FAIL):
+
+```text
+INFO: A0: 2103 one-sample spikes over 15 counts (420 per second), largest 64 counts; 0 other samples over 15 counts
+```
+
+- A one-sample spike is a sample more than 15 counts from the channel's mean
+  whose two neighbours are not. The inputs carry such spikes; they are not
+  signal from the discs (see the t09 notes in [../STATUS.md](../STATUS.md)).
+  On 10 December 2026: 400–500 per second on A0, A1 and A3, a few tens on A2,
+  up to about 65 counts. Write the four counts down and compare them after
+  any change to the wiring.
+- `min` and `max` in the line above include the spikes, so they show the
+  largest spike, not the noise. The RMS hardly notices them.
+- `other samples over 15 counts` are samples that far out with a neighbour
+  that is too: hum, a touched plate, or a real signal. Expect 0 or a few.
+
 Phase 2, per knock and channel:
 
 ```text
 --- knock 3 (trigger on A1) ---
 INFO: knock 3 A1: min 0 max 4095 peak dev 2187 counts (1762 mV), FLAT-TOP high, AT ADC RAIL
+INFO: knock 3 A3: min 1871 max 1957 peak dev 64 counts (52 mV), no response
 ```
+
+A knock is reported when a channel has been more than 60 counts from its
+baseline, on the same side, for **3 samples in a row** (30 µs). A single sample
+does not count, however large: that is a spike.
 
 `FLAT-TOP` = at least 5 samples in a row at the extreme: the signal was limited.
 `AT ADC RAIL` = a sample was 0 or 4095: the pin went outside 0–3.3 V and the
 diodes carried current. Both are warnings.
+`no response` = this channel never stayed beyond 60 counts for 3 samples in a
+row in this window. `min`, `max` and `peak dev` are taken from every sample, so
+on such a channel they can be a spike (about 64 counts), as in the A3 line
+above. The same rule decides "responded to at least one knock" at the end.
 
 The script prints a table of baseline and peak per knock (`*` marks a rail hit)
 and saves plots of the waveforms.
@@ -295,7 +322,9 @@ flat-topped or hit a rail; the resistor and capacitor values built.
 | Idle RMS high on one channel | Floating input (wire to A*j* missing), missing 1 nF, long untwisted lead |
 | Idle RMS high on all | Hum on VMID: missing 10 µF / 100 nF. Or mains pickup through the laptop's charger: run on battery |
 | Knocks reported while nobody knocks, similar size (50–80 counts) on all channels, idle RMS 5–9 | Laptop charger (60 Hz interference). Run on battery |
-| A channel never responds | Disc open or cracked (re-check with the meter), leads swapped to the wrong rows |
+| Knocks reported every half second while nobody knocks, each about 60 counts on one channel, on battery, idle RMS normal (below 3) | One-sample spikes on the inputs reaching the trigger threshold (seen on 10 December 2026: 94 "knocks" in 64 s). Firmware from before the 3-samples-in-a-row trigger: rebuild and flash the present one. With the present firmware this must not happen; if it does, the disturbance is wider than two samples: report the spike lines of phase 1 (count, largest, and `other samples`) and keep the CSV |
+| The spike count of phase 1 rises or falls after a wiring change | That is what the line is for: the source of the spikes is not known. Note what changed (wire length, routing, ground, supply) with the four counts |
+| A channel never responds | Disc open or cracked (re-check with the meter), leads swapped to the wrong rows. If its `peak dev` is above 60 but the line says `no response`, the peak was a spike, not the disc |
 | Wrong channel responds | Wires to A0–A3 crossed |
 | `inputs never settled` | An input keeps moving: floating, or someone is touching the table |
 | Knocks trigger constantly | Trigger (60 counts) too low for this set-up. Report the idle RMS |
