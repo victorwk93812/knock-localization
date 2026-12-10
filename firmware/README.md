@@ -29,6 +29,16 @@ cargo clippy -p knock-drivers --target x86_64-unknown-linux-gnu --all-targets --
 cargo fmt --check
 ```
 
+To see what the piezo trigger does with a recording (a t09 or t10 CSV saved
+by `host/bench/capture.py`), replay it on the host. The test prints, per
+window, where the trigger fires, and how many windows fire with the earlier
+single-sample rule and with the present one:
+
+```sh
+PIEZO_REPLAY_CSV=../data/bench/<file>.csv cargo test -p knock-drivers \
+    --target x86_64-unknown-linux-gnu replay_a_recording -- --ignored --nocapture
+```
+
 I2C1 runs at 400 kHz. To build for 100 kHz (the T3 fallback):
 
 ```sh
@@ -79,8 +89,8 @@ it.
 `t03`–`t07` and `t13` take `--features knock-bench/quick`, which shortens them
 to about 10 s for a smoke run. They share `knock_bench::imu` (array bring-up
 and round-robin FIFO readout).
-| `t09_piezo_dc` | T9 | piezo front end on A0..A3 | 5 s idle: mean 1900 ± 150 counts (the running ADC loads the 100 kΩ bias), RMS < 8 counts, sample rate 100 kS/s ± 1 %. Then knocks until the button: min / max / peak, flat-top (clamp) and ADC-rail flags per channel, CSV of −1…+10 ms; all four channels must respond |
-| `t10_piezo_time` | T10, T11 | piezo front end on A0..A3 | per knock: onset time per channel (8 σ, skew-corrected), arrival order, Δt to the earliest, peaks; CSV of −1…+10 ms + `# knock <n> onsets_us,…`. With `--features knock-bench/long-window`: 500 ms peak-hold window and ring-down time per channel (`# knock <n> ringdown_us,…`) |
+| `t09_piezo_dc` | T9 | piezo front end on A0..A3 | 5 s idle: mean 1900 ± 150 counts (the running ADC loads the 100 kΩ bias), RMS < 8 counts, sample rate 100 kS/s ± 1 %; count and size of the one-sample spikes per channel (no verdict). Then knocks until the button (trigger: 60 counts for 3 samples in a row): min / max / peak, flat-top (clamp) and ADC-rail flags per channel, CSV of −1…+10 ms; all four channels must respond |
+| `t10_piezo_time` | T10, T11 | piezo front end on A0..A3 | per knock (trigger: 60 counts for 3 samples in a row; time zero is the first of them): onset time per channel (8 σ for 3 samples in a row, skew-corrected), arrival order, Δt to the earliest, peaks; CSV of −1…+10 ms + `# knock <n> onsets_us,…`. With `--features knock-bench/long-window`: 500 ms peak-hold window and ring-down time per channel (`# knock <n> ringdown_us,…`) |
 
 Every test prints the same report over defmt and then idles blinking LED2:
 slowly (1 Hz) on PASS, fast (5 Hz) on FAIL.
@@ -115,7 +125,7 @@ mutex.
 | `running` | Streaming statistics: `Accum`, `AccelAccum` (mean, RMS, dynamic RMS without storing samples), `MinMaxMean`, `median`. |
 | `knock` | Knock capture: `SampleRing` (ring buffer with sample numbers and time anchor), `Baseline`, `Earliest`, `Refractory`, `extract_window`, `peak_dynamic`, `argmax`. |
 | `zone` | Benchmark 1 decision: `apply_gains`, `classify(scaled, ratio)` → `Decision` (`Zone(k)` / `Uncertain { first, second }` / `NoSignal`), `saturated(window)` (an axis ≥ 15.5 g); the lines of the live protocol as `Display` types `Banner`, `Hit`, `Feat`, `SaturatedNote`, with their maximum lengths. |
-| `piezo` | Four interleaved 12-bit channels: `frames`, `channel`, `deinterleave`, `IdleStats`, `Trigger` (per-channel baseline + threshold), `Recorder` / `Window` (pre/post-trigger capture, optional peak-hold decimation), `onset` + `onset_time_us` (k·σ crossing, interpolated, scan-skew corrected), `arrival_order`, `extremes` (flat-top / rail), `envelope`, `ring_down`. |
+| `piezo` | Four interleaved 12-bit channels: `frames`, `channel`, `deinterleave`, `IdleStats`, `SpikeCounter` (one-sample spikes), `Trigger` (per-channel baseline + threshold; fires on `TRIGGER_RUN` = 3 consecutive samples beyond it and reports the first, so one-sample spikes do not fire it), `Recorder` / `Window` (pre/post-trigger capture, optional peak-hold decimation after a 3-point median), `first_run`, `onset` + `onset_time_us` (k·σ for 3 samples in a row, interpolated, scan-skew corrected), `arrival_order`, `extremes` (flat-top / rail), `envelope`, `ring_down`. |
 
 `init_accel_fifo` sets the project configuration: soft reset, accelerometer
 normal mode (gyroscope stays suspended), 400 Hz normal filter, ±16 g,

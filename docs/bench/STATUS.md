@@ -32,6 +32,66 @@ and the tests without a binary (T8, T11, T12, T14).
 
 ## Notes on t09 (piezo front end)
 
+- **2026-12-10: the piezo inputs carry one-sample spikes; the trigger now asks
+  for three samples in a row.** Changed in the firmware and tested on the
+  host; **not yet run on hardware.**
+  - What happened: t09 on battery (log `results/2026-12-10_212039_t09.log`).
+    Phase 1 passed on all four channels (mean 1907.4, 1907.6, 1893.2, 1892.4
+    counts; RMS 2.87, 2.83, 0.99, 2.64). Phase 2 reported 94 "knocks" in 64 s,
+    one every 0.5–0.6 s, which is as fast as the firmware re-arms. Almost none
+    was a knock, and real knocks were lost while the false windows were sent.
+  - What the recording shows: A0, A1 and A3 carry spikes **exactly one sample
+    wide** (10 µs), of both polarities, about 500 per second per channel, up
+    to about 64 counts. On A0, 488 of 492 spikes of 15 counts or more are one
+    sample wide. The sample after a spike is back at the noise level (1.7
+    counts on average, against 1.0 typical): no decay tail. A2 has few and
+    small ones (about 40 per second, up to about 18 counts). The idle RMS
+    stays low (2.6–2.9 counts; A2 1.0) because the spikes are rare, so the
+    RMS check does not see them. The idle min and max do: 1843 and 1972 on A0
+    (−64, +65).
+  - They were already there on 9 December on battery, a little smaller: idle
+    min/max 1859/1963 on A0 (−49, +55) in `results/2026-12-09_164852_t09.log`.
+    They have grown to about ±64 and now cross the trigger threshold of 60
+    counts. The 9 December statement "on battery: no false triggers" was true
+    for that size.
+  - **The source is not known.** Ruled out: signal from the discs. The input
+    network is 10 kΩ in series and 1 nF to ground at the pin (time constant
+    10 µs); a voltage on the disc side cannot rise and vanish within one
+    sample through it, and a spike of 60 counts at the pin would leave about
+    22 counts on the next sample. So the spikes enter after the filter: the
+    wire to the pin, the ADC, or its supply. Not looked into yet.
+  - The fix: the trigger fires when a channel has been more than 60 counts
+    from its baseline, on the same side, for **3 consecutive samples**
+    (30 µs). The trigger time is the first of the three, so t10's timing does
+    not move. A real knock stays beyond the threshold for many samples. The
+    same rule is used for settling before a knock, for "channel responded" in
+    t09 and for the onset in t10 (firmware and `capture.py`); spikes are left
+    out of the baseline tracking and of the onset's noise estimate; the long
+    window of T11 takes a 3-point median before its peak hold.
+  - Replay of the recording through the new trigger on the host (per window,
+    baseline from its first 50 rows): **3 of the 94 windows still fire.** Two
+    are a weak, slow, real signal on A3 (peak about 80 counts, beyond the
+    threshold for up to 0.5 ms; they fire on the same sample as before). The
+    third was captured on a spike on A0 and holds a real signal on A1 4.5 ms
+    later, which is where it now fires.
+  - **Reported values stay raw.** Idle min, max and RMS, and the min, max and
+    peak of a knock, are taken from every sample, so on a quiet channel they
+    can be a spike (up to about 64 counts). t09 writes `no response` on the
+    line of a channel that never stayed beyond the threshold for 3 samples.
+  - t09 phase 1 now counts the spikes per channel (samples more than 15
+    counts from the mean whose two neighbours are not) and prints the count
+    and the largest. No pass or fail: it is the number to follow when the
+    wiring changes. Expected from this recording (counted with the same rule
+    over its complete windows, 0.7 s in all): 400–500 per second on A0, A1
+    and A3, a few tens per second on A2, the largest about 65 counts.
+  - Limits of the rule: a signal that changes side faster than every three
+    samples (above about 17 kHz) cannot fire the trigger; the input filter's
+    corner is 16 kHz. A disturbance three or more samples wide on one side
+    would still fire it; none in this recording did. A signal that hovers
+    right at the threshold fires a few samples later than before, when it
+    first stays beyond it for three samples. The 60 Hz interference with the
+    charger (below) is a slow signal and is **not** removed by this.
+
 - **2026-12-09: bias values changed after the first runs on hardware.** Bias
   resistor per channel 1 MΩ → **100 kΩ**; VMID divider 100 kΩ + 100 kΩ →
   **10 kΩ + 10 kΩ**. The ADC, sampling each channel 100 000 times a second,
@@ -83,7 +143,8 @@ and the tests without a binary (T8, T11, T12, T14).
   voltage and injected current for analog pins). Not yet checked: the datasheet
   is not in `references/`.
 - **Thresholds:** idle level 1900 ± 150 counts (set from the log of
-  9 December, see above). First guesses: idle noise below 8 counts RMS, knock trigger 60 counts from the baseline, flat-top = 5
+  9 December, see above). First guesses: idle noise below 8 counts RMS, knock trigger 60 counts from the baseline
+  for 3 samples in a row (see the note of 10 December above), flat-top = 5
   consecutive samples within 3 counts of the extreme. They will be set from the
   first real log.
 - **Knocks during the data dump are ignored.** Each knock takes about 0.4 s to
@@ -255,8 +316,8 @@ Paste the whole line when reporting a fault. The full bit-by-bit table is in
 | t05, t07 | knock trigger 300 mg | t06 on the mounted plate (5 × the median noise) |
 | t05 | saturation flag at 15.5 g on any axis | fixed (full scale is 16 g) |
 | t06 | sensor flagged when noisier than 3 × the median | experience |
-| t09, t10 | trigger 60 counts; idle RMS limit 8 counts | first t09 log |
-| t10 | onset = 8 σ of the pre-trigger noise, at least 6 counts | first t10 log |
+| t09, t10 | trigger 60 counts for 3 samples in a row; idle RMS limit 8 counts | first t09 log; the 3 samples from the t09 log of 10 December |
+| t10 | onset = 8 σ of the pre-trigger noise, at least 6 counts, for 3 samples in a row | first t10 log |
 | t05, t07, t10 | 300 ms between knocks | t10 long window (T11) |
 
 ## Values not checked against a primary source
