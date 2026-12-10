@@ -1,0 +1,8 @@
+# The repository ignores every data/ folder (bench recordings). This one
+# holds the deck's generated numbers and is committed.
+!/data/
+
+# screenshots from tools/check_deck.py --shots (the PDF in out/ is committed)
+/out/shots/
+__pycache__/
+.pytest_cache/

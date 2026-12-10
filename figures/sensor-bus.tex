@@ -1,0 +1,59 @@
+%! steps = 4
+% Sensor bus (proposal §3.2 and §3.3, docs/bench/tests/t02_mux_scan.md,
+% pin map in firmware/knock-bench/src/board.rs).
+% Steps: 1 trunk, 2 multiplexer, 3 channels, 4 the module at 0x69.
+% A double line is one SDA + SCL pair. Supply wires are not drawn: every
+% module and the multiplexer take 3V3 and GND from the breadboard rails.
+\documentclass{standalone}
+\usepackage{knockfig}
+\begin{document}
+\begin{tikzpicture}[
+    pair/.style={kn accel line, double=white, double distance=1.6pt, line width=0.7pt},
+    mod/.style={kn accel, minimum width=1.1cm, minimum height=0.6cm, inner sep=0pt},
+  ]
+  \kncanvas{(0,0.2)}{(14,9.2)}
+
+  % ---- step 1: the board and the trunk -----------------------------------
+  \node[kn box, minimum width=2.9cm, minimum height=3.3cm] (disco) at (1.55,5.2) {};
+  \node[anchor=north, align=center] at (1.55,6.7) {Discovery\\board};
+  \node[anchor=east, inner sep=3pt] (scl) at (3.0,5.1) {D15 = PB8};
+  \node[anchor=east, inner sep=3pt] (sda) at (3.0,4.3) {D14 = PB9};
+  \draw[kn accel line] (3.0,5.1) -- (6.3,5.1);
+  \draw[kn accel line] (3.0,4.3) -- (6.3,4.3);
+  \node[kn note, text=knAccelInk, anchor=south west] at (3.1,5.1) {SCL};
+  \node[kn note, text=knAccelInk, anchor=south west] at (3.1,4.3) {SDA};
+  \node[kn note, anchor=south west] at (3.05,6.0) {trunk: I2C1, 400 kHz};
+  \node[kn note, anchor=north west] at (0.1,3.3) {3V3 and GND go to the\\breadboard rails};
+
+  % ---- step 2: the multiplexer -------------------------------------------
+  \fromstep{2}{
+    \node[kn box, minimum width=2.3cm, minimum height=8.5cm] (mux) at (7.45,4.7) {};
+    \node[anchor=north, align=center] at (7.45,8.8)
+      {TCA9548A\\0x70\\[2pt]\textcolor{knInkTwo}{A0–A2 low}\\\textcolor{knInkTwo}{RST high}};
+  }
+
+  % ---- step 3: eight channels, one module each ---------------------------
+  \fromstep{3}{
+    \foreach \k in {0,...,7} {
+      \pgfmathsetmacro\y{6.5-0.8*\k}
+      \node[mod] (I\k) at (10.2,\y) {I\k};
+      \draw[pair] (8.6,\y) -- (I\k.west);
+      \node[anchor=east, inner sep=3pt, text=knInkTwo] at (8.6,\y) {\k};
+    }
+    \node[kn note, anchor=south] at (9.55,6.95) {SD\textit{k}, SC\textit{k}};
+    \draw[decorate, decoration={brace, amplitude=4pt}, kn thin, knInkTwo]
+      (10.95,6.8) -- (10.95,0.6);
+    \node[kn note, anchor=west] at (11.2,3.7)
+      {address 0x68\\SAO → GND\\CS → 3V3\\[3pt]straps soldered\\on each module};
+  }
+
+  % ---- step 4: the ninth module, directly on the trunk -------------------
+  \fromstep{4}{
+    \node[mod] (I8) at (4.7,2.2) {I8};
+    \draw[kn accel line] (4.5,5.1) node[circ, color=knAccel] {} -- (4.5,2.5);
+    \draw[kn accel line] (4.9,4.3) node[circ, color=knAccel] {} -- (4.9,2.5);
+    \node[kn note, anchor=north, align=center] at (4.7,1.8)
+      {address 0x69\\SAO → 3V3\\CS → 3V3};
+  }
+\end{tikzpicture}
+\end{document}
