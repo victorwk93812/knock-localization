@@ -14,10 +14,13 @@ This page gets a new tester from an empty laptop to the first passing test.
 | [STATUS.md](STATUS.md) | What has not been proven yet: first-guess thresholds, unverified values, known limits |
 | [../design/piezo-positions.md](../design/piezo-positions.md) | Why the piezo discs sit at (±13, ±5) cm: the calculation behind the move |
 
-> **Nothing here has run on the board yet.** The test binaries compile and their
-> logic is unit-tested on a PC, nothing more. Expect to find firmware bugs as well
-> as hardware faults. When a test fails in a way its page doesn't explain, save the
-> terminal output and report it.
+> **Part of this has run on the board.** t00 to t06 and t09 have run on the
+> breadboard, before the plate is assembled; t07, t10, t13 and the tests without
+> a binary (T8, T11, T12, T14) have not. [results/README.md](results/README.md)
+> lists the saved logs and which of them are still valid, and
+> [STATUS.md](STATUS.md) says what each run showed and what is still open. Expect
+> to find firmware bugs as well as hardware faults: when a test fails in a way its
+> page doesn't explain, save the terminal output and report it.
 
 ---
 
