@@ -214,9 +214,11 @@ def bus() -> None:
 # Arrival-time method (2c): geometric dilution of precision
 # ---------------------------------------------------------------------------
 # Disc positions in cm, P0..P3. As built (moved on 10 December 2026, before
-# gluing), and as first planned (the four inner grid intersections).
-PIEZOS = [(-13.0, 5.0), (13.0, 5.0), (13.0, -5.0), (-13.0, -5.0)]
-PIEZOS_PLANNED = [(-5.0, 10 / 3), (5.0, 10 / 3), (5.0, -10 / 3), (-5.0, -10 / 3)]
+# gluing), and as first planned (the four inner grid intersections). The
+# order is the numbering of 10 December 2026: P0 bottom right, P1 top right,
+# P2 top left, P3 bottom left. The factor does not depend on the order.
+PIEZOS = [(13.0, -5.0), (13.0, 5.0), (-13.0, 5.0), (-13.0, -5.0)]
+PIEZOS_PLANNED = [(5.0, -10 / 3), (5.0, 10 / 3), (-5.0, 10 / 3), (-5.0, -10 / 3)]
 TEST_GRID = [(x, y) for x in (-12, -8, -4, 0, 4, 8, 12) for y in (-8, -4, 0, 4, 8)]
 
 
