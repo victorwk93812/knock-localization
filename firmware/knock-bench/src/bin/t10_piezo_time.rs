@@ -8,12 +8,18 @@
 //! Run `host/bench/capture.py` on the virtual COM port to record the CSV.
 //!
 //! LED2 on = armed. Knock on the top face: first beside each piezo, then at
-//! the centre. Each trigger (any channel more than 60 counts from its baseline)
-//! captures −1 ms … +10 ms at the full rate and reports, per channel, the
-//! onset time (first crossing of 8 σ of that channel's pre-trigger noise, at
-//! least 6 counts, linearly interpolated and corrected for the 2.5 µs scan
-//! skew per channel), the arrival order, the time differences to the earliest
-//! channel in µs, and the peak amplitudes. The window is sent as CSV followed
+//! the centre. The trigger fires when a channel has been more than 60 counts
+//! from its baseline, on the same side, for 3 samples in a row; a single
+//! sample does not count (the inputs carry one-sample spikes, see
+//! `TRIGGER_RUN` in `knock_drivers::piezo`). The trigger time, `t_us = 0`, is
+//! the **first** of those 3 samples. Each trigger captures −1 ms … +10 ms at
+//! the full rate and reports, per channel, the onset time (the first sample
+//! from the trigger time on that begins 3 in a row beyond 8 σ of that
+//! channel's pre-trigger noise, at least 6 counts, linearly interpolated and
+//! corrected for the 2.5 µs scan skew per channel; one-sample spikes in the
+//! pre-trigger part are left out of σ), the arrival order, the time
+//! differences to the earliest channel in µs, and the peak amplitudes (raw
+//! samples: a peak can be a spike). The window is sent as CSV followed
 //! by `# knock <n> onsets_us,<t0>,<t1>,<t2>,<t3>` (µs relative to the
 //! trigger, `nan` = no onset found). LED2 is off and knocks are ignored during
 //! the dump (about 0.4 s). Hold the blue button about half a second to finish.
@@ -29,9 +35,11 @@
 //!
 //! With `--features knock-bench/long-window` (T11) each trigger captures
 //! −5 ms … +500 ms instead, decimated by 25 with peak hold (one row per
-//! 250 µs holding the sample furthest from the baseline), and reports the
-//! ring-down per channel: the time from the trigger until the signal stays
-//! within the trigger threshold. The CSV has the same columns and is followed
+//! 250 µs holding the sample furthest from the baseline, after a 3-point
+//! median that removes one-sample spikes), and reports the ring-down per
+//! channel: the time from the trigger until the signal stays within the
+//! trigger threshold. Thanks to the median a spike late in the window is not
+//! taken for ringing. The CSV has the same columns and is followed
 //! by `# knock <n> ringdown_us,<r0>,<r1>,<r2>,<r3>` (`nan` = channel never
 //! exceeded the threshold, `inf` = still ringing at the end of the window).
 //! The dump takes about 0.8 s. Pass: at least one knock, every channel that
@@ -72,7 +80,8 @@ const TIME_LIMIT: Option<Duration> = None;
 const TIME_LIMIT: Option<Duration> = Some(Duration::from_secs(10));
 
 /// Trigger threshold: deviation from the channel's baseline in counts
-/// (60 counts = 48 mV). Also the ring-down threshold.
+/// (60 counts = 48 mV). A channel must stay beyond it for
+/// [`sig::TRIGGER_RUN`] consecutive samples. Also the ring-down threshold.
 const TRIGGER_COUNTS: u16 = 60;
 
 /// Timing window: full rate, 1 ms before the trigger and 10 ms from it on.
@@ -95,8 +104,9 @@ const ENTRIES: usize = PRE + POST;
 /// Time per window entry in microseconds.
 const ENTRY_US: u32 = piezo::SAMPLE_PERIOD_US * DECIMATION as u32;
 
-/// Onset threshold: `ONSET_K` standard deviations of the pre-trigger samples,
-/// but at least `ONSET_MIN_COUNTS`.
+/// Onset threshold: `ONSET_K` standard deviations of the pre-trigger samples
+/// (one-sample spikes left out), but at least `ONSET_MIN_COUNTS`. The onset
+/// is the first of [`sig::TRIGGER_RUN`] consecutive samples beyond it.
 #[cfg(not(feature = "long-window"))]
 const ONSET_K: f32 = 8.0;
 #[cfg(not(feature = "long-window"))]
