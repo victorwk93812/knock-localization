@@ -138,7 +138,17 @@ the four discs, the least-squares estimate has the position error
 \end{equation}
 where row $j$ of the $4 \times 3$ matrix $G$ is $(u_{jx},\, u_{jy},\, 1)$ and
 $\mathbf u_j = (\mathbf r - \mathbf p_j)/\lVert \mathbf r - \mathbf p_j \rVert$ is the unit
-vector from disc $j$ to the knock. The factor DOP, the dilution of precision familiar from
+vector from disc $j$ to the knock. The rows follow from \cref{eq:tdoa}: a small
+displacement $\delta\mathbf r$ of the knock changes the path to disc $j$ by
+$\mathbf u_j \cdot \delta\mathbf r$, and a shift $\delta t_0$ of its time changes every
+arrival time alike, so that
+$v_\mathrm{eff}\,\delta t_j = u_{jx}\,\delta x + u_{jy}\,\delta y + v_\mathrm{eff}\,\delta t_0$.
+With equal, independent errors the covariance of the least-squares solution
+$(\delta x,\, \delta y,\, v_\mathrm{eff}\,\delta t_0)$ is
+$(v_\mathrm{eff}\,\sigma_t)^2\,(G^\mathsf{T} G)^{-1}$. The factor is small when the discs
+are seen from the knock in well-spread directions. When they all lie on one side, the first
+two columns of $G$ resemble the third, and a change of position can hardly be told apart
+from a change of $t_0$. The factor DOP, the dilution of precision familiar from
 satellite navigation, depends only on geometry. \Cref{fig:tdoa-dop} shows it for two sets
 of disc positions: those of the proposal and those that were built. Everything in this
 paragraph and the following ones is computed from \cref{eq:dop} with
@@ -217,7 +227,11 @@ The move has a price, and positions that would have been better still were not a
 \begin{itemize}
   \item \emph{The centre gets worse,} from 1.08 to 1.49. Seen from the middle of the plate
         the discs now lie mostly to the left and right, so the arrival times determine $x$
-        well and $y$ less well.
+        well and $y$ less well. At the centre $G^\mathsf{T} G$ is diagonal by symmetry and
+        the factor splits by axis into $1/(2\lvert u_x\rvert)$ and
+        $1/(2\lvert u_y\rvert)$: 0.60 and 0.90 for the planned positions
+        ($\lvert u_x\rvert = 0.83$, $\lvert u_y\rvert = 0.55$), 0.54 and 1.39 for the built
+        ones ($\lvert u_x\rvert = 0.93$, $\lvert u_y\rvert = 0.36$).
   \item \emph{Earlier reflections.} Each disc is \qty{2}{\centi\metre} from a short edge,
         and the reflection from that edge follows the direct wave after
         \qtyrange{0.09}{0.18}{\milli\second} instead of \qtyrange{0.3}{0.6}{\milli\second}
@@ -231,6 +245,20 @@ The move has a price, and positions that would have been better still were not a
         were not used. A foot must also keep clear of the discs where they are now, which
         limits its size to \qtyproduct{2.5 x 2.5}{\centi\metre}.
 \end{itemize}
+
+\paragraph{Limits of this calculation.} The factor ranks layouts; it does not predict the
+accuracy that will be measured. It leaves out four things.
+\begin{itemize}
+  \item \emph{Dispersion.} \Cref{eq:tdoa} assumes one known speed, while the speed of a
+        bending wave depends on frequency (\cref{sec:regimes}).
+  \item \emph{Reflections,} which can disturb an onset that they follow closely.
+  \item \emph{Unequal errors.} Every disc is given the same $\sigma_t$. A disc far from the
+        knock receives a weaker and more spread-out front and probably times it worse.
+  \item \emph{The size of a disc,} \qty{27}{\milli\metre} across, which the model treats
+        as a point.
+\end{itemize}
+The two layouts differ by a factor of five in the median, so these omissions are unlikely
+to reverse the ranking.
 
 \paragraph{Consequences.}
 \begin{itemize}
