@@ -3,6 +3,10 @@ $pdf_mode = 1;                       # pdflatex
 $pdflatex = 'pdflatex -interaction=nonstopmode -halt-on-error -file-line-error %O %S';
 $bibtex_use = 2;                     # biber; the .bbl is a by-product and is cleaned
 @default_files = ('main.tex');
+# With the authors' names (authors.local.tex, written by tools/authors.py) the
+# build is main-named.pdf, which git ignores, with by-products main-named.*.
+# The committed main.pdf is the public build and is not touched then.
+$jobname = 'main-named' if -e 'authors.local.tex';
 $max_repeat = 6;
 # By-products beyond latexmk's defaults (the list of open items, biber's files).
 $clean_ext = 'opn bbl run.xml';

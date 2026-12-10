@@ -25,6 +25,43 @@ nothing else in the document, and is not a fault of the report.
 
 `main.pdf` is committed. Build by-products are not (see `.gitignore`).
 
+## Authors' names
+
+The repository is public, so `main.tex` holds the placeholders
+`[Author names]` and `[Course name and term]`, and the committed `main.pdf`
+is built with them. The names come from a file that git ignores. From the
+top of the repository:
+
+```sh
+cp authors.env.example authors.env     # once; then fill in authors.env
+python3 tools/authors.py               # -> report/authors.local.tex (ignored)
+cd report && latexmk                   # -> main-named.pdf (ignored)
+```
+
+While `authors.local.tex` exists, `main.tex` reads it (it redefines
+`\reportauthors` and `\reportcourse`) and `latexmkrc` builds under the name
+`main-named`: the PDF and all by-products are `main-named.*`, and `main.pdf`
+is not touched. No tracked file changes. Back to the public build:
+
+```sh
+python3 tools/authors.py --clear       # removes authors.local.tex, keeps authors.env
+cd report && latexmk                   # -> main.pdf, with placeholders
+```
+
+`python3 tools/authors.py --status` says which build is active without
+printing the names. `latexmk -c` and `-C` act on the build that is active;
+`rm main-named.*` removes what a named build left.
+
+Names must be in Latin script here. The report is set with pdflatex, which
+prints Latin letters, also accented ones, but no Chinese characters or other
+scripts. For such a name add a romanized form to `authors.env`
+(`AUTHOR_1_ROMAN=...`, likewise `COURSE_ROMAN`): the slides show the original
+and the report the romanized form. Without it `tools/authors.py` stops with a
+message that names the key and writes no `authors.local.tex`.
+
+"Claude (Anthropic)" under the authors on the title page is part of
+`main.tex`. The PDF's author field (`pdfauthor`) is empty in every build.
+
 ## Layout
 
 | Path | Content |
@@ -39,9 +76,10 @@ nothing else in the document, and is not a fault of the report.
 
 ## Things to fill in
 
-At the top of `main.tex`: `\reportauthors`, `\reportcourse`,
-`\reportinstitution`, `\reportdate`, `\reportrepo`. `\draftstate` is the date
-the text describes; change it when the text is brought up to date.
+At the top of `main.tex`: `\reportinstitution`, `\reportdate`, `\reportrepo`.
+`\draftstate` is the date the text describes; change it when the text is
+brought up to date. `\reportauthors` and `\reportcourse` are not filled in
+there: see "Authors' names" above.
 
 ## Open items: `\todo` and `\verify`
 
@@ -139,7 +177,8 @@ named `data`.
 
 ## Before submitting
 
-- Fill in the placeholders at the top of `main.tex`.
+- Fill in the placeholders at the top of `main.tex`, and the names through
+  `authors.env` (hand in `main-named.pdf`).
 - Work through the section "Open items" of the PDF.
 - Bring `\draftstate` and the "State" paragraphs of sections 1, 9 and 10 up
   to date.

@@ -14,3 +14,15 @@ data/
 
 # Datasheets and manuals (copyrighted; kept locally)
 references/
+
+# Authors' names and the course name, and everything built with them
+# (authors.env.example, tools/authors.py)
+authors.env
+slides/progress-1/data/authors.local.json
+slides/progress-1/out/*.named.pdf
+report/authors.local.tex
+report/main-named.*
+
+# Python by-products
+__pycache__/
+.pytest_cache/

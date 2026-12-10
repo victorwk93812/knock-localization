@@ -2,7 +2,9 @@
 <!-- Progress demo 1. Serve from the repository root (the figures live in /figures):
        python3 -m http.server 8000
      and open http://localhost:8000/slides/progress-1/
-     Numbers written as {{key}} are filled from data/results.json by js/deck.js. -->
+     Numbers written as {{key}} are filled from data/results.json by js/deck.js.
+     The authors' names and the course are filled from data/authors.local.json
+     if tools/authors.py has written it; do not type them into this file. -->
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -21,11 +23,11 @@
     <h1>Knock localization<br>on an acrylic plate</h1>
     <p class="sub">Where did the knock land? Nine accelerometers, four piezo discs, one STM32.</p>
     <div class="who">
-      <p>AUTHOR 1 · AUTHOR 2</p>
-      <p class="course">COURSE</p>
+      <p><span data-authors>AUTHOR 1 · AUTHOR 2</span> · Claude (Anthropic)</p>
+      <p class="course" data-course>COURSE</p>
     </div>
     <aside class="notes">
-      Replace AUTHOR 1, AUTHOR 2 and COURSE in index.html before presenting.
+      Names and course: not typed here. They come from authors.env through tools/authors.py (see the README).
       Plan: about 12 minutes of slides, then the live demo (slide 13), then next steps.
       Every slide can be cut without breaking the next one.
     </aside>
