@@ -243,7 +243,7 @@ async fn knock_phase(
     let deadline = KNOCK_PHASE_LIMIT.map(|d| Instant::now() + d);
 
     note!(
-        "phase 2: knock on each piezo (LED2 on = armed, threshold {} counts); hold the button 0.5 s to finish",
+        "phase 2: tap disc 0, 1, 2, 3 in turn, waiting for LED2 after each, then give the hardest knock next to one disc (LED2 on = armed, threshold {} counts); hold the button 0.5 s to finish",
         TRIGGER_COUNTS
     );
     let mut responded = [false; CHANNELS];
