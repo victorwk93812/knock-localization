@@ -151,9 +151,12 @@ equalises them.
 
 ### Pass
 
-After calibration, for center knocks: I1 and I5 agree within 10 %, I3 and I7
-agree within 10 %, and the four corners (I0, I2, I4, I6) agree within 10 %.
-I1 ≠ I3 is expected: the plate is rectangular.
+After calibration, for center knocks: I0 and I4 (bottom and top) agree within
+10 %, I2 and I6 (right and left) agree within 10 %, and the four corners
+(I1, I3, I5, I7) agree within 10 %. I0 ≠ I2 is expected: the plate is
+rectangular. (In the numbering used until 10 December 2026 these were the
+pairs I1/I5 and I3/I7 and the corners I0, I2, I4, I6; the places are the
+same.)
 
 ### Write down
 
