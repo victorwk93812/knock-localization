@@ -127,7 +127,9 @@ use embassy_stm32::exti::ExtiInput;
 use embassy_stm32::mode::Async;
 use embassy_stm32::{bind_interrupts, dma, pac, peripherals};
 use embassy_time::{Duration, Instant, with_timeout};
-use knock_drivers::piezo::{self, CHANNELS, Frame, IdleStats, Recorder, Trigger};
+use knock_drivers::piezo::{
+    self, CHANNELS, Frame, IdleStats, Recorder, SPIKE_COUNTS, SpikeCounter, Trigger,
+};
 
 use crate::board::{PiezoResources, SYSCLK_HZ};
 use crate::report::{CsvError, CsvWriter};
@@ -204,7 +206,7 @@ pub enum PiezoError {
     /// The ADC flagged a hardware overrun (a conversion finished before DMA
     /// had fetched the previous one) and has stopped issuing DMA requests.
     AdcOverrun,
-    /// The inputs never stayed within the trigger threshold for 50 ms.
+    /// The trigger kept firing: the inputs never stayed quiet for 50 ms.
     NotQuiet,
     /// The ADC prescaler did not read back as written.
     ClockConfig,
@@ -217,6 +219,10 @@ pub enum PiezoError {
 pub struct IdleRun {
     /// Per-channel statistics.
     pub stats: IdleStats,
+    /// One-sample spikes per channel: samples more than
+    /// [`SPIKE_COUNTS`] from the channel's mean whose two neighbours are
+    /// not. The mean is the running mean of the measurement so far.
+    pub spikes: SpikeCounter,
     /// Delivered per-channel sample rate measured against the embassy time
     /// base, in Hz. `None` if the run was a single chunk.
     pub rate_hz: Option<f32>,
@@ -393,6 +399,7 @@ impl Piezo {
     pub async fn idle(&mut self, frames: u32) -> Result<IdleRun, PiezoError> {
         self.resync();
         let mut stats = IdleStats::new();
+        let mut spikes = SpikeCounter::new(SPIKE_COUNTS);
         let mut first: Option<Instant> = None;
         let mut timed_frames = 0u32;
         let mut last = Instant::now();
@@ -408,22 +415,34 @@ impl Piezo {
                 timed_frames += CHUNK_FRAMES as u32;
             }
             stats.push_interleaved(chunk);
+            // The reference is the mean of everything measured so far,
+            // this chunk included.
+            spikes.push_interleaved(chunk, stats.means());
         }
         let rate_hz = first.and_then(|t0| {
             let us = last.duration_since(t0).as_micros();
             (timed_frames != 0 && us != 0).then(|| timed_frames as f32 * 1e6 / us as f32)
         });
-        Ok(IdleRun { stats, rate_hz })
+        Ok(IdleRun {
+            stats,
+            spikes,
+            rate_hz,
+        })
     }
 
     /// Get ready for the next knock: discard the backlog, re-centre the
-    /// trigger baseline and wait until all channels have stayed within the
-    /// threshold for about 50 ms (so the tail of the previous knock does not
-    /// fire the trigger again).
+    /// trigger baseline and wait until the trigger has not fired for about
+    /// 50 ms (so the tail of the previous knock does not fire it again).
+    ///
+    /// "Fired" is the trigger's own rule: several consecutive samples of one
+    /// channel beyond the threshold (see `knock_drivers::piezo::TRIGGER_RUN`).
+    /// One-sample spikes above the threshold do not restart the wait.
     ///
     /// Returns [`PiezoError::NotQuiet`] if that does not happen within 3 s.
     pub async fn settle(&mut self, trigger: &mut Trigger) -> Result<(), PiezoError> {
         self.resync();
+        // The stream starts anew: runs from before the gap do not count.
+        trigger.reset();
         let deadline = Instant::now() + SETTLE_TIMEOUT;
         let mut quiet = 0u8;
         let mut first = true;
@@ -431,7 +450,9 @@ impl Piezo {
             let chunk = self.read_chunk().await?;
             if first || trigger.find(chunk).is_some() {
                 // Not quiet relative to the old baseline: take this chunk's
-                // mean as the new one and start counting again.
+                // mean as the new one and start counting again. (This also
+                // clears the trigger's runs; the rest of the chunk after the
+                // firing frame has not been looked at.)
                 let mut stats = IdleStats::new();
                 stats.push_interleaved(chunk);
                 trigger.set_baseline(stats.means());
@@ -455,6 +476,13 @@ impl Piezo {
     ///
     /// While waiting, the trigger baseline follows slow drift. Button and
     /// deadline are only checked before the trigger fires.
+    ///
+    /// The trigger fires on its third consecutive sample beyond the
+    /// threshold and reports how far back the run began; the recorder puts
+    /// the trigger entry there, so entry `pre` of the window (`t_us = 0`) is
+    /// the **first** sample of the run. Call this right after
+    /// [`Piezo::settle`]: the stream continues from there, and so do the
+    /// trigger's runs.
     pub async fn capture(
         &mut self,
         trigger: &mut Trigger,
@@ -468,16 +496,16 @@ impl Piezo {
             let chunk = self.read_chunk().await?;
             let mut quiet = true;
             for frame in piezo::frames(chunk) {
-                let hit = if recorder.triggered() {
+                let fired = if recorder.triggered() {
                     None
                 } else {
-                    trigger.hit(frame)
+                    trigger.push(frame)
                 };
-                if let Some(ch) = hit {
+                if let Some(fired) = fired {
                     quiet = false;
-                    channel = ch;
+                    channel = fired.channel;
                 }
-                if recorder.push(frame, hit.is_some()) {
+                if recorder.push_lagged(frame, fired.map(|f| f.lag)) {
                     return Ok(Event::Knock { channel });
                 }
             }
@@ -508,7 +536,8 @@ impl Piezo {
 /// ```
 ///
 /// `sample` counts entries from 0; `t_us` is the time of the entry's ch0
-/// sample relative to the entry holding the trigger (negative before it).
+/// sample relative to the entry holding the trigger (negative before it);
+/// that entry is the first of the consecutive samples that fired the trigger.
 /// Channel `k` of the same row was sampled `k ×` [`SCAN_SKEW_NS`] later.
 /// `decimation` is the recorder's frames-per-entry (with peak hold the values
 /// are the extreme of each group, see [`Recorder`]).

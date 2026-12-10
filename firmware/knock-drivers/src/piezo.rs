@@ -11,14 +11,29 @@
 //!
 //! - [`frames`], [`channel`], [`deinterleave`]: split the interleaved stream.
 //! - [`IdleStats`]: exact running mean / RMS noise / min / max per channel.
-//! - [`Trigger`]: "any channel deviates from its own baseline by more than a
-//!   threshold", with a slowly tracking baseline.
+//! - [`SpikeCounter`]: counts one-sample spikes, see below.
+//! - [`Trigger`]: "any channel stays beyond a threshold from its own baseline
+//!   for [`TRIGGER_RUN`] samples in a row", with a slowly tracking baseline.
 //! - [`Recorder`]: pre/post-trigger window capture into a ring, optionally
 //!   decimated with peak hold; [`Window`] reads the result in time order.
+//! - [`first_run`]: the same "several samples in a row" rule for a slice.
 //! - [`onset`], [`onset_time_us`], [`arrival_order`]: arrival time per channel
 //!   with scan-skew correction.
 //! - [`extremes`]: min / max and flat-top (clamp) detection.
 //! - [`envelope`], [`ring_down`]: decay time of a knock.
+//!
+//! # One-sample spikes
+//!
+//! The inputs carry spikes exactly one sample (10 µs) wide, of both
+//! polarities (numbers at [`TRIGGER_RUN`]). They are not signal from the
+//! discs, and a knock lasts milliseconds, so every *decision* in this module
+//! asks for several consecutive samples: the trigger ([`Trigger::push`]), the
+//! onset ([`onset`]) and "did this channel respond" ([`first_run`]). The
+//! decimating [`Recorder`] takes a 3-point median before its peak hold, which
+//! keeps spikes out of the ring-down measurement. Values that are only
+//! *reported* stay raw: [`ChannelStats`], [`extremes`], the full-rate
+//! recorder and `stats::peak_abs_dev`. A reported minimum, maximum or peak
+//! can therefore be a spike.
 
 use crate::stats;
 
@@ -33,6 +48,34 @@ pub const ADC_MAX: u16 = 4095;
 /// been measured. While the ADC scans, the inputs idle lower, at about 1900
 /// counts (1.53 V).
 pub const MID_SCALE: u16 = 2048;
+
+/// Consecutive samples of one channel that must lie beyond the threshold, on
+/// the same side of the baseline, before the [`Trigger`] fires (3 samples =
+/// 30 µs at 100 kS/s). Also the run length [`onset`] asks for.
+///
+/// Reason: on the bench (t09 on 10 December 2026, on battery) three of the
+/// four inputs carried about 500 spikes per second, each exactly one sample
+/// wide (488 of 492 spikes of 15 counts or more on A0), of both polarities and
+/// up to about 64 counts, with the next sample back at the noise level. A
+/// trigger on single samples at 60 counts fired on them every half second: 94
+/// windows in 64 s, almost none of them a knock. The input network (10 kΩ,
+/// 1 nF, τ = 10 µs) cannot pass anything from the disc that rises and
+/// vanishes within one sample: a 60-count spike at the pin would leave about
+/// 22 counts on the next sample. A real knock stays beyond the threshold for
+/// many samples. Three in a row rejects one-sample spikes, and two of them
+/// side by side, and costs 20 µs of trigger delay, which the reported lag
+/// ([`Fired::lag`]) takes back out of the timing.
+///
+/// What the rule cannot see: a signal that changes side faster than every
+/// three samples (above about 17 kHz) never fires it, whatever its size. The
+/// input filter's corner is 16 kHz.
+pub const TRIGGER_RUN: u8 = 3;
+
+/// Deviation from a channel's mean, in counts, above which a sample whose two
+/// neighbours stay within it counts as a one-sample spike ([`SpikeCounter`],
+/// and the baseline statistics of [`onset`]). 15 counts is 5 to 15 times the
+/// idle RMS measured so far (1.0 to 2.9 counts).
+pub const SPIKE_COUNTS: u16 = 15;
 
 /// One scan: one sample per channel, in channel order.
 pub type Frame = [u16; CHANNELS];
@@ -194,8 +237,105 @@ impl IdleStats {
     }
 }
 
-/// Threshold trigger: fires when any channel deviates from its own baseline
-/// by more than `threshold` counts.
+/// One-sample spikes of one channel, see [`SpikeCounter`].
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct ChannelSpikes {
+    /// Samples beyond the limit whose two neighbours are within it.
+    pub isolated: u32,
+    /// Largest deviation among the isolated ones, in counts (0 if none).
+    pub largest: u16,
+    /// Samples beyond the limit with a neighbour that is beyond it too: not
+    /// one-sample spikes but signal, hum or a wrong reference.
+    pub other: u32,
+    /// Deviation of the newest sample if it is beyond the limit, else 0.
+    last: u16,
+    /// Whether the sample before the newest one was beyond the limit.
+    before_last: bool,
+}
+
+/// Counts, per channel, the samples that deviate from a reference level by
+/// more than a limit while both their neighbours do not: spikes exactly one
+/// sample wide.
+///
+/// Feed it a continuous stream; the neighbours are remembered across calls.
+/// The very first sample has no left neighbour (taken as quiet), and the last
+/// sample fed is not judged, because its right neighbour is not known yet.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct SpikeCounter {
+    limit: u16,
+    /// Per-channel results, indexed by channel.
+    pub ch: [ChannelSpikes; CHANNELS],
+}
+
+impl SpikeCounter {
+    /// A counter for deviations of more than `limit` counts (see
+    /// [`SPIKE_COUNTS`]).
+    pub const fn new(limit: u16) -> Self {
+        Self {
+            limit,
+            ch: [ChannelSpikes {
+                isolated: 0,
+                largest: 0,
+                other: 0,
+                last: 0,
+                before_last: false,
+            }; CHANNELS],
+        }
+    }
+
+    /// The limit in counts (a deviation must be strictly larger).
+    pub const fn limit(&self) -> u16 {
+        self.limit
+    }
+
+    /// Add one frame; `reference` is the level each channel is compared with
+    /// (its mean).
+    pub fn push_frame(&mut self, frame: Frame, reference: Frame) {
+        for ((acc, sample), level) in self.ch.iter_mut().zip(frame).zip(reference) {
+            let dev = sample.abs_diff(level);
+            let beyond = dev > self.limit;
+            // Judge the previous sample now that its right neighbour is known.
+            if acc.last != 0 {
+                if acc.before_last || beyond {
+                    acc.other = acc.other.saturating_add(1);
+                } else {
+                    acc.isolated = acc.isolated.saturating_add(1);
+                    acc.largest = acc.largest.max(acc.last);
+                }
+            }
+            acc.before_last = acc.last != 0;
+            acc.last = if beyond { dev } else { 0 };
+        }
+    }
+
+    /// Add every complete frame of an interleaved buffer.
+    pub fn push_interleaved(&mut self, interleaved: &[u16], reference: Frame) {
+        for frame in frames(interleaved) {
+            self.push_frame(frame, reference);
+        }
+    }
+}
+
+/// What [`Trigger::push`] reports when the trigger fires.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Fired {
+    /// The channel that fired; with several in the same frame, the one whose
+    /// newest sample deviates most.
+    pub channel: usize,
+    /// How many frames before the frame just pushed the run began: the run
+    /// length minus one. **The trigger time is that first sample**, so the
+    /// number of samples asked for does not shift any timing.
+    pub lag: usize,
+}
+
+/// Threshold trigger: fires when a channel has stayed more than `threshold`
+/// counts from its own baseline, on the same side of it, for a number of
+/// consecutive samples ([`TRIGGER_RUN`] unless chosen otherwise).
+///
+/// A single sample beyond the threshold, however large, does not fire it; see
+/// [`TRIGGER_RUN`] for the reason. The trigger keeps the length of each
+/// channel's present run, so feed it every frame of a continuous stream
+/// ([`Trigger::push`]) and call [`Trigger::reset`] after a gap.
 ///
 /// The baseline is set from an idle measurement ([`Trigger::set_baseline`])
 /// and can follow slow drift ([`Trigger::track`]).
@@ -204,14 +344,28 @@ pub struct Trigger {
     /// Baselines in 1/256 count (Q8), so slow tracking does not stall.
     baseline_q8: [i32; CHANNELS],
     threshold: u16,
+    /// Consecutive samples required, at least 1.
+    run: u8,
+    /// Present run per channel: `+n` after `n` samples in a row above the
+    /// threshold, `-n` below it, 0 within. Saturates.
+    runs: [i16; CHANNELS],
 }
 
 impl Trigger {
-    /// A trigger with every baseline at [`MID_SCALE`].
+    /// A trigger with every baseline at [`MID_SCALE`] that asks for
+    /// [`TRIGGER_RUN`] consecutive samples.
     pub const fn new(threshold: u16) -> Self {
+        Self::with_run(threshold, TRIGGER_RUN)
+    }
+
+    /// Like [`Trigger::new`], asking for `run` consecutive samples (0 is taken
+    /// as 1). `run = 1` fires on single samples.
+    pub const fn with_run(threshold: u16, run: u8) -> Self {
         Self {
             baseline_q8: [(MID_SCALE as i32) << 8; CHANNELS],
             threshold,
+            run: if run == 0 { 1 } else { run },
+            runs: [0; CHANNELS],
         }
     }
 
@@ -220,11 +374,24 @@ impl Trigger {
         self.threshold
     }
 
-    /// Set every baseline, in counts.
+    /// Consecutive samples beyond the threshold that fire the trigger.
+    pub const fn run(&self) -> u8 {
+        self.run
+    }
+
+    /// Forget the runs in progress. Call when the stream is not continuous
+    /// (after discarding or losing samples).
+    pub fn reset(&mut self) {
+        self.runs = [0; CHANNELS];
+    }
+
+    /// Set every baseline, in counts. Also forgets the runs in progress,
+    /// which were measured against the old baseline.
     pub fn set_baseline(&mut self, baseline: Frame) {
         for (b, v) in self.baseline_q8.iter_mut().zip(baseline) {
             *b = i32::from(v) << 8;
         }
+        self.reset();
     }
 
     /// Current baselines rounded to counts.
@@ -238,39 +405,78 @@ impl Trigger {
 
     /// Move each baseline a quarter of the way toward the mean of a *quiet*
     /// interleaved buffer. Does nothing for a buffer without a complete frame.
+    ///
+    /// Samples beyond the threshold are left out of the mean. A buffer counts
+    /// as quiet when the trigger did not fire in it, and since single samples
+    /// do not fire it, a quiet buffer can hold spikes above the threshold;
+    /// leaving them out keeps them from pulling the baseline. (Spikes below
+    /// the threshold are averaged in: one of 60 counts in 1024 frames moves
+    /// the baseline by 0.015 count.)
     pub fn track(&mut self, quiet: &[u16]) {
-        let mut stats = IdleStats::new();
-        stats.push_interleaved(quiet);
-        let n = stats.frames();
-        if n == 0 {
-            return;
+        let limit = i32::from(self.threshold) << 8;
+        let mut sum = [0u64; CHANNELS];
+        let mut n = [0u32; CHANNELS];
+        for frame in frames(quiet) {
+            for (ch, (&sample, &baseline)) in frame.iter().zip(&self.baseline_q8).enumerate() {
+                if ((i32::from(sample) << 8) - baseline).abs() <= limit {
+                    sum[ch] += u64::from(sample);
+                    n[ch] += 1;
+                }
+            }
         }
-        for (b, acc) in self.baseline_q8.iter_mut().zip(&stats.ch) {
-            let mean_q8 = ((acc.sum << 8) / u64::from(n)) as i32;
-            *b += (mean_q8 - *b) / 4;
+        for (b, (sum, n)) in self.baseline_q8.iter_mut().zip(sum.into_iter().zip(n)) {
+            if n != 0 {
+                let mean_q8 = ((sum << 8) / u64::from(n)) as i32;
+                *b += (mean_q8 - *b) / 4;
+            }
         }
     }
 
-    /// The channel of this frame that deviates most from its baseline, if that
-    /// deviation exceeds the threshold.
-    pub fn hit(&self, frame: Frame) -> Option<usize> {
+    /// Feed the next frame of the stream. Returns `Some` when a channel has
+    /// now been beyond the threshold, on one side of its baseline, for the
+    /// required number of consecutive samples.
+    ///
+    /// [`Fired::lag`] tells how many frames ago that run began; the trigger
+    /// time is the run's first sample. While a run goes on, every further
+    /// frame reports again with the same lag, so only the first report of a
+    /// run points at its first sample; callers act on the first report.
+    pub fn push(&mut self, frame: Frame) -> Option<Fired> {
+        let limit = i32::from(self.threshold) << 8;
         let mut best: Option<(usize, u32)> = None;
-        for (ch, (&sample, &baseline)) in frame.iter().zip(&self.baseline_q8).enumerate() {
+        for (ch, ((&sample, &baseline), run)) in frame
+            .iter()
+            .zip(&self.baseline_q8)
+            .zip(&mut self.runs)
+            .enumerate()
+        {
             // Compare in Q8 so the hot path needs no rounding of the baseline.
-            let dev = ((i32::from(sample) << 8) - baseline).unsigned_abs();
-            if dev > u32::from(self.threshold) << 8 && best.is_none_or(|(_, d)| dev > d) {
+            let dev = (i32::from(sample) << 8) - baseline;
+            *run = if dev > limit {
+                (*run).max(0).saturating_add(1)
+            } else if dev < -limit {
+                (*run).min(0).saturating_sub(1)
+            } else {
+                0
+            };
+            let dev = dev.unsigned_abs();
+            if run.unsigned_abs() >= u16::from(self.run) && best.is_none_or(|(_, d)| dev > d) {
                 best = Some((ch, dev));
             }
         }
-        best.map(|(ch, _)| ch)
+        best.map(|(channel, _)| Fired {
+            channel,
+            lag: usize::from(self.run) - 1,
+        })
     }
 
-    /// First frame of an interleaved buffer that fires the trigger:
-    /// `(frame index, channel)`.
-    pub fn find(&self, interleaved: &[u16]) -> Option<(usize, usize)> {
+    /// Feed an interleaved buffer frame by frame until the trigger fires:
+    /// `(index of the frame that completed the run, what fired)`. The run
+    /// began [`Fired::lag`] frames earlier, which can be in the buffer fed
+    /// before this one. The frames after the firing one are not looked at.
+    pub fn find(&mut self, interleaved: &[u16]) -> Option<(usize, Fired)> {
         frames(interleaved)
             .enumerate()
-            .find_map(|(i, f)| self.hit(f).map(|ch| (i, ch)))
+            .find_map(|(i, f)| self.push(f).map(|fired| (i, fired)))
     }
 }
 
@@ -285,9 +491,18 @@ impl Trigger {
 ///
 /// With `decim > 1` each ring entry stands for `decim` consecutive frames and
 /// holds, per channel, the sample of that group that deviates most from the
-/// baseline given to [`Recorder::arm`] (*peak hold*). The entry therefore
-/// still is a raw count, and the envelope of an oscillation survives the
-/// decimation, which plain "every n-th sample" would alias away.
+/// baseline given to [`Recorder::arm`] (*peak hold*). The envelope of an
+/// oscillation survives the decimation, which plain "every n-th sample" would
+/// alias away.
+///
+/// Peak hold alone would also keep every one-sample spike (see
+/// [`TRIGGER_RUN`]): at 500 spikes per second and 25 frames per entry, one
+/// entry in eight would hold one. So with `decim > 1` each channel first
+/// passes a 3-point median (the middle value of a sample, the one before and
+/// the one after), which removes anything one sample wide and delays the
+/// stream by one frame (10 µs). An entry is then still a count that was
+/// sampled, but not always the largest of its group. With `decim == 1` the
+/// ring holds the raw samples, spikes included.
 #[derive(Debug)]
 pub struct Recorder<'a> {
     ring: &'a mut [u16],
@@ -303,6 +518,14 @@ pub struct Recorder<'a> {
     remaining: Option<usize>,
     bin: Frame,
     bin_len: usize,
+    /// The two frames before the present one, older first, for the median
+    /// (`decim > 1` only); `None` before the first frame.
+    last: Option<[Frame; 2]>,
+}
+
+/// Middle value of three.
+fn median3(a: u16, b: u16, c: u16) -> u16 {
+    a.min(b).max(a.max(b).min(c))
 }
 
 impl<'a> Recorder<'a> {
@@ -327,6 +550,7 @@ impl<'a> Recorder<'a> {
             remaining: None,
             bin: [0; CHANNELS],
             bin_len: 0,
+            last: None,
         })
     }
 
@@ -353,6 +577,7 @@ impl<'a> Recorder<'a> {
         self.stored = 0;
         self.remaining = None;
         self.bin_len = 0;
+        self.last = None;
     }
 
     /// True once the trigger has been accepted (recording the post part, or
@@ -367,26 +592,56 @@ impl<'a> Recorder<'a> {
         matches!(self.remaining, Some(0))
     }
 
-    /// Feed one frame; `hit` tells whether this frame fired the trigger.
+    /// Feed one frame; `hit` tells whether this frame is the trigger frame.
     ///
-    /// A trigger is only accepted once `pre` entries of history exist, so a
-    /// completed window is always full. Returns [`Recorder::is_done`].
+    /// Same as [`Recorder::push_lagged`] with a lag of 0.
     pub fn push(&mut self, frame: Frame, hit: bool) -> bool {
+        self.push_lagged(frame, hit.then_some(0))
+    }
+
+    /// Feed one frame; `fired` is `Some(lag)` if the trigger fired on this
+    /// frame for a run that began `lag` frames earlier ([`Fired::lag`]). The
+    /// trigger entry of the window is the one that holds that earlier frame.
+    ///
+    /// A trigger is only accepted once `pre` entries of history exist before
+    /// the trigger entry, so a completed window is always full. Returns
+    /// [`Recorder::is_done`].
+    ///
+    /// The lag is honoured up to `post − 1` entries; beyond that the trigger
+    /// entry is placed as early as the window allows.
+    pub fn push_lagged(&mut self, frame: Frame, fired: Option<usize>) -> bool {
         if self.is_done() {
             return true;
         }
-        if self.bin_len == 0 {
-            self.bin = frame;
+        let sample = if self.decim == 1 {
+            frame
         } else {
-            for ((held, &sample), &base) in self.bin.iter_mut().zip(&frame).zip(&self.baseline) {
+            // 3-point median per channel. The very first frame stands in for
+            // the two that would precede it.
+            let [a, b] = self.last.unwrap_or([frame; 2]);
+            self.last = Some([b, frame]);
+            core::array::from_fn(|ch| median3(a[ch], b[ch], frame[ch]))
+        };
+        if self.bin_len == 0 {
+            self.bin = sample;
+        } else {
+            for ((held, &sample), &base) in self.bin.iter_mut().zip(&sample).zip(&self.baseline) {
                 if sample.abs_diff(base) > held.abs_diff(base) {
                     *held = sample;
                 }
             }
         }
         self.bin_len += 1;
-        if hit && self.remaining.is_none() && self.stored >= self.pre {
-            self.remaining = Some(self.post);
+        if let Some(lag) = fired
+            && self.remaining.is_none()
+        {
+            // Entries completed since the one that holds the trigger frame:
+            // `bin_len - 1` frames of the present entry precede this frame.
+            let earlier = lag.saturating_sub(self.bin_len - 1);
+            let back = earlier.div_ceil(self.decim).min(self.post - 1);
+            if self.stored >= self.pre + back {
+                self.remaining = Some(self.post - back);
+            }
         }
         if self.bin_len == self.decim {
             self.bin_len = 0;
@@ -472,10 +727,75 @@ impl Window<'_> {
     }
 }
 
+/// Index of the first sample of the first run of `run` consecutive samples, at
+/// or after `start`, that all deviate from `baseline` by more than `threshold`
+/// on the same side: the rule of [`Trigger`] for a slice of one channel.
+///
+/// A run cut short by the end of the slice does not count. `run = 0` is taken
+/// as 1. `None` if there is no such run.
+pub fn first_run(
+    samples: &[i16],
+    baseline: f32,
+    threshold: f32,
+    run: usize,
+    start: usize,
+) -> Option<usize> {
+    let run = run.max(1);
+    let (mut len, mut side) = (0usize, 0i8);
+    for (i, &s) in samples.iter().enumerate().skip(start) {
+        let dev = f32::from(s) - baseline;
+        let now = if dev > threshold {
+            1
+        } else if dev < -threshold {
+            -1
+        } else {
+            0
+        };
+        len = if now != 0 && now == side { len + 1 } else { 1 };
+        side = now;
+        if now != 0 && len >= run {
+            return Some(i + 1 - len);
+        }
+    }
+    None
+}
+
+/// Mean and standard deviation of a baseline, leaving out one-sample spikes:
+/// samples more than [`SPIKE_COUNTS`] from the plain mean whose neighbours
+/// within the baseline are not. `None` for an empty slice.
+///
+/// One spike of 64 counts among 100 samples of 1 count RMS would raise σ to
+/// 6.5 counts and with it an 8 σ threshold from 8 to 52 counts.
+fn baseline_stats(baseline: &[i16]) -> Option<(f32, f32)> {
+    let rough = stats::mean(baseline)?;
+    let beyond = |i: usize| {
+        baseline
+            .get(i)
+            .is_some_and(|&s| libm::fabsf(f32::from(s) - rough) > f32::from(SPIKE_COUNTS))
+    };
+    // Sums of deviations from the rough mean: small numbers, exact in f32.
+    let (mut n, mut sum, mut sum_sq) = (0u32, 0f32, 0f32);
+    for (i, &s) in baseline.iter().enumerate() {
+        let spike = beyond(i) && !(i > 0 && beyond(i - 1)) && !beyond(i + 1);
+        if !spike {
+            let d = f32::from(s) - rough;
+            n += 1;
+            sum += d;
+            sum_sq += d * d;
+        }
+    }
+    if n == 0 {
+        return Some((rough, 0.0));
+    }
+    let shift = sum / n as f32;
+    let var = (sum_sq / n as f32 - shift * shift).max(0.0);
+    Some((rough + shift, libm::sqrtf(var)))
+}
+
 /// Result of [`onset`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Onset {
-    /// Index of the first sample beyond the threshold.
+    /// Index of the first sample of the run beyond the threshold.
     pub index: usize,
     /// Sub-sample position of the threshold crossing, linearly interpolated
     /// between `index - 1` and `index`; in `(index - 1, index]`.
@@ -484,16 +804,27 @@ pub struct Onset {
     pub threshold: f32,
 }
 
-/// Onset of a knock on one channel: the first sample after the baseline whose
-/// deviation from the baseline mean exceeds `max(k_sigma · σ, min_threshold)`.
+/// Onset of a knock on one channel: the first sample after the baseline that
+/// begins [`TRIGGER_RUN`] consecutive samples whose deviation from the
+/// baseline mean exceeds `max(k_sigma · σ, min_threshold)` on the same side.
 ///
 /// The baseline is `samples[..baseline_len]` (the pre-trigger part of a
-/// window). This is [`stats::onset_index`] with a floor on the threshold (a
-/// quiet 12-bit channel can have σ well below one count, and k·σ alone would
-/// then fire on a single LSB of noise) and with sub-sample interpolation.
+/// window); the search starts at `baseline_len`, so an onset is never placed
+/// before the trigger entry. Compared with [`stats::onset_index`] this has a
+/// floor on the threshold (a quiet 12-bit channel can have σ well below one
+/// count, and k·σ alone would then fire on a single LSB of noise),
+/// sub-sample interpolation, and two guards against one-sample spikes (see
+/// [`TRIGGER_RUN`]):
+///
+/// - a single sample beyond the threshold is not an onset (a spike between
+///   the trigger and a later channel's arrival would otherwise be taken for
+///   that arrival);
+/// - spikes in the baseline are left out of its mean and σ (see
+///   [`SPIKE_COUNTS`]), so they do not raise the threshold.
 ///
 /// Returns `None` if `baseline_len` is 0 or not smaller than the slice
-/// length, or if nothing crosses the threshold.
+/// length, or if no such run exists (a run cut short by the end of the slice
+/// does not count).
 pub fn onset(
     samples: &[i16],
     baseline_len: usize,
@@ -503,11 +834,16 @@ pub fn onset(
     if baseline_len == 0 || baseline_len >= samples.len() {
         return None;
     }
-    let baseline = &samples[..baseline_len];
-    let mean = stats::mean(baseline)?;
-    let threshold = (k_sigma * stats::std_dev(baseline)?).max(min_threshold);
+    let (mean, sigma) = baseline_stats(&samples[..baseline_len])?;
+    let threshold = (k_sigma * sigma).max(min_threshold);
     let dev = |i: usize| libm::fabsf(f32::from(samples[i]) - mean);
-    let index = (baseline_len..samples.len()).find(|&i| dev(i) > threshold)?;
+    let index = first_run(
+        samples,
+        mean,
+        threshold,
+        usize::from(TRIGGER_RUN),
+        baseline_len,
+    )?;
     let (before, after) = (dev(index - 1), dev(index));
     // `after > threshold`; if the previous sample is below the threshold the
     // crossing lies between the two.
@@ -784,24 +1120,180 @@ mod tests {
         assert_eq!(IdleStats::new().means(), [MID_SCALE; CHANNELS]);
     }
 
+    /// The channel a single-sample trigger reports for one frame.
+    fn single(t: &mut Trigger, frame: Frame) -> Option<usize> {
+        assert_eq!(t.run(), 1);
+        t.push(frame).map(|f| {
+            assert_eq!(f.lag, 0);
+            f.channel
+        })
+    }
+
     #[test]
     fn trigger_uses_each_channels_own_baseline() {
-        let mut t = Trigger::new(50);
+        let mut t = Trigger::with_run(50, 1);
         t.set_baseline([2000, 2100, 2048, 1900]);
         assert_eq!(t.baseline(), [2000, 2100, 2048, 1900]);
         // Exactly at the threshold does not fire; one more does.
-        assert_eq!(t.hit([2050, 2100, 2048, 1900]), None);
-        assert_eq!(t.hit([2051, 2100, 2048, 1900]), Some(0));
+        assert_eq!(single(&mut t, [2050, 2100, 2048, 1900]), None);
+        assert_eq!(single(&mut t, [2051, 2100, 2048, 1900]), Some(0));
         // Negative excursions count, and 2100 is idle for ch1 only.
-        assert_eq!(t.hit([2000, 2100, 2048, 1849]), Some(3));
-        assert_eq!(t.hit([2100, 2100, 2048, 1900]), Some(0));
+        assert_eq!(single(&mut t, [2000, 2100, 2048, 1849]), Some(3));
+        assert_eq!(single(&mut t, [2100, 2100, 2048, 1900]), Some(0));
         // The largest deviation wins.
-        assert_eq!(t.hit([2060, 2300, 2048, 1900]), Some(1));
+        assert_eq!(single(&mut t, [2060, 2300, 2048, 1900]), Some(1));
+        // A run of 0 is taken as 1; the default is TRIGGER_RUN.
+        assert_eq!(Trigger::with_run(50, 0).run(), 1);
+        assert_eq!(Trigger::new(50).run(), TRIGGER_RUN);
+        assert_eq!(Trigger::new(50).threshold(), 50);
+    }
+
+    /// One channel's samples on ch1 of an otherwise idle stream at 1900.
+    fn on_ch1(samples: &[u16]) -> Vec<u16> {
+        samples
+            .iter()
+            .flat_map(|&s| [1900, s, 1900, 1900])
+            .collect()
+    }
+
+    /// A trigger at 60 counts around 1900, as on the bench.
+    fn bench_trigger() -> Trigger {
+        let mut t = Trigger::new(60);
+        t.set_baseline([1900; 4]);
+        t
+    }
+
+    #[test]
+    fn trigger_ignores_one_sample_spikes_of_both_polarities() {
+        // ±64 counts, as recorded; also far larger ones, on every channel, and
+        // two of opposite polarity side by side.
+        let mut frames_in = vec![[1900u16; 4]; 64];
+        frames_in[3] = [1964, 1900, 1900, 1900];
+        frames_in[7] = [1900, 1836, 1900, 1900];
+        frames_in[9] = [1900, 1964, 1900, 1836];
+        frames_in[20] = [4095, 1900, 0, 1900];
+        frames_in[30] = [1964, 1900, 1900, 1900];
+        frames_in[31] = [1836, 1900, 1900, 1900];
+        frames_in[32] = [1964, 1900, 1900, 1900];
+        frames_in[63] = [1900, 1900, 1900, 1964];
+        let mut t = bench_trigger();
+        for f in &frames_in {
+            assert_eq!(t.push(*f), None);
+        }
+        // The single-sample rule fires on the first of them.
+        let mut old = Trigger::with_run(60, 1);
+        old.set_baseline([1900; 4]);
+        let flat: Vec<u16> = frames_in.iter().flatten().copied().collect();
+        assert_eq!(old.find(&flat).map(|(i, f)| (i, f.channel)), Some((3, 0)));
+    }
+
+    #[test]
+    fn trigger_ignores_two_sample_spikes() {
+        let mut t = bench_trigger();
+        let buf = on_ch1(&[
+            1900, 1964, 1964, 1900, 1900, 1836, 1836, 1900, 1964, 1964, 1836, 1836, 1900,
+        ]);
+        assert_eq!(t.find(&buf), None);
+        // With a run of 2 the same stream fires at its first pair.
+        let mut two = Trigger::with_run(60, 2);
+        two.set_baseline([1900; 4]);
+        assert_eq!(two.find(&buf), Some((2, Fired { channel: 1, lag: 1 })));
+    }
+
+    #[test]
+    fn trigger_fires_on_a_burst_and_points_at_its_first_sample() {
+        // Quiet up to frame 9, beyond the threshold from frame 10 on.
+        let mut samples = vec![1900u16; 10];
+        samples.extend([1961, 1990, 2100, 2300, 2200]);
+        let buf = on_ch1(&samples);
+        let mut t = bench_trigger();
+        let (at, fired) = t.find(&buf).unwrap();
+        // Fired by the third sample of the run; the lag leads back to the first.
+        assert_eq!((at, fired), (12, Fired { channel: 1, lag: 2 }));
+        assert_eq!(at - fired.lag, 10);
+
+        // Exactly at the threshold is not beyond it: the run starts later.
+        let mut t = bench_trigger();
+        let buf = on_ch1(&[1900, 1960, 1961, 1962, 1963, 1964]);
+        assert_eq!(t.find(&buf).map(|(i, f)| i - f.lag), Some(2));
+
+        // A negative burst counts the same way.
+        let mut t = bench_trigger();
+        let buf = on_ch1(&[1900, 1900, 1839, 1700, 1600, 1500]);
+        assert_eq!(t.find(&buf).map(|(i, f)| i - f.lag), Some(2));
+
+        // Three samples beyond the threshold but not on the same side are an
+        // oscillation faster than the rule can see, not a run.
+        let mut t = bench_trigger();
+        assert_eq!(t.find(&on_ch1(&[1900, 1964, 1964, 1836, 1836, 1964])), None);
+    }
+
+    #[test]
+    fn a_spike_before_the_onset_does_not_move_the_trigger() {
+        let burst = [1970u16, 2000, 2050, 2100];
+        for spike in [
+            // Two samples before the burst, one of each polarity.
+            [1964u16, 1900],
+            [1836, 1900],
+            // Right before the burst, on the other side of the baseline.
+            [1900, 1836],
+        ] {
+            let mut samples = vec![1900u16; 8];
+            samples.extend(spike);
+            samples.extend(burst);
+            let mut t = bench_trigger();
+            let (at, fired) = t.find(&on_ch1(&samples)).unwrap();
+            assert_eq!((at - fired.lag, fired.channel), (10, 1), "{spike:?}");
+        }
+    }
+
+    #[test]
+    fn a_run_split_across_two_buffers_still_fires() {
+        // Two samples of the run end the first buffer, the third starts the
+        // next one.
+        let first = on_ch1(&[1900, 1900, 1900, 1970, 1980]);
+        let second = on_ch1(&[1990, 2000, 1900]);
+        let mut t = bench_trigger();
+        assert_eq!(t.find(&first), None);
+        // Fired by frame 0 of the second buffer; the run began 2 frames
+        // earlier, in the first.
+        assert_eq!(t.find(&second), Some((0, Fired { channel: 1, lag: 2 })));
+
+        // After a gap in the stream the earlier samples must not count.
+        let mut t = bench_trigger();
+        assert_eq!(t.find(&first), None);
+        t.reset();
+        assert_eq!(t.find(&second), None);
+        // A new baseline forgets them as well.
+        let mut t = bench_trigger();
+        assert_eq!(t.find(&first), None);
+        t.set_baseline([1900; 4]);
+        assert_eq!(t.find(&second), None);
+    }
+
+    #[test]
+    fn trigger_reports_the_largest_channel_and_repeats_while_the_run_lasts() {
+        let mut t = bench_trigger();
+        let quiet = [1900u16; 4];
+        assert_eq!(t.push(quiet), None);
+        assert_eq!(t.push([1970, 1900, 1900, 1700]), None);
+        assert_eq!(t.push([1970, 1900, 1900, 1700]), None);
+        // Both runs complete in this frame; ch3 deviates more.
+        assert_eq!(
+            t.push([1970, 1900, 1900, 1700]),
+            Some(Fired { channel: 3, lag: 2 })
+        );
+        // ch3 has ended; ch0's run goes on and reports again.
+        assert_eq!(
+            t.push([1970, 1900, 1900, 1900]),
+            Some(Fired { channel: 0, lag: 2 })
+        );
+        assert_eq!(t.push(quiet), None);
     }
 
     #[test]
     fn trigger_finds_the_first_frame() {
-        let mut t = Trigger::new(20);
+        let mut t = Trigger::with_run(20, 1);
         t.set_baseline([2048; 4]);
         let buf = interleave([
             &[2048, 2050, 2048, 2048],
@@ -809,8 +1301,219 @@ mod tests {
             &[2048, 2048, 2000, 1000],
             &[2048, 2048, 2048, 2048],
         ]);
-        assert_eq!(t.find(&buf), Some((2, 2)));
+        assert_eq!(t.find(&buf), Some((2, Fired { channel: 2, lag: 0 })));
         assert_eq!(t.find(&buf[..8]), None);
+    }
+
+    #[test]
+    fn tracking_leaves_out_samples_beyond_the_threshold() {
+        // 16 frames at 2004 with one spike of 100 counts on ch0: the spike
+        // would pull the mean by 6 counts, the baseline step by 1.5.
+        let mut quiet = [2004u16; 64];
+        quiet[20] = 2100;
+        let mut t = Trigger::new(60);
+        t.set_baseline([2000; 4]);
+        t.track(&quiet);
+        assert_eq!(t.baseline(), [2001; 4]);
+        // A channel with nothing inside the threshold keeps its baseline.
+        let mut t = Trigger::new(60);
+        t.set_baseline([2000, 2000, 2000, 1000]);
+        t.track(&quiet);
+        assert_eq!(t.baseline(), [2001, 2001, 2001, 1000]);
+    }
+
+    /// The frames of a fixture file: comment lines, then `ch0,ch1,ch2,ch3`.
+    fn fixture(text: &str) -> Vec<Frame> {
+        text.lines()
+            .filter(|l| !l.is_empty() && !l.starts_with('#'))
+            .map(|l| {
+                let mut v = l.split(',').map(|v| v.parse::<u16>().unwrap());
+                core::array::from_fn(|_| v.next().unwrap())
+            })
+            .collect()
+    }
+
+    /// Rounded mean of the first 50 frames.
+    fn fixture_baseline(frames_in: &[Frame]) -> Frame {
+        let mut s = IdleStats::new();
+        for f in &frames_in[..50] {
+            s.push_frame(*f);
+        }
+        s.means()
+    }
+
+    /// Feed frames to a trigger; the first report as (first frame of the run,
+    /// channel).
+    fn first_trigger(t: &mut Trigger, frames_in: &[Frame]) -> Option<(usize, usize)> {
+        frames_in
+            .iter()
+            .enumerate()
+            .find_map(|(i, f)| t.push(*f).map(|fired| (i - fired.lag, fired.channel)))
+    }
+
+    #[test]
+    fn recorded_spikes_do_not_fire_the_trigger() {
+        // 3 ms of a window that the single-sample trigger captured although
+        // nobody knocked.
+        let rec = fixture(include_str!("../testdata/t09_spikes.csv"));
+        assert_eq!(rec.len(), 300);
+        let baseline = fixture_baseline(&rec);
+        assert_eq!(baseline, [1909, 1908, 1894, 1894]);
+
+        let mut old = Trigger::with_run(60, 1);
+        old.set_baseline(baseline);
+        assert_eq!(first_trigger(&mut old, &rec), Some((100, 0)));
+
+        let mut new = Trigger::new(60);
+        new.set_baseline(baseline);
+        assert_eq!(first_trigger(&mut new, &rec), None);
+        // Not even at a quarter of the threshold: every excursion is one
+        // sample wide.
+        let mut low = Trigger::new(15);
+        low.set_baseline(baseline);
+        assert_eq!(first_trigger(&mut low, &rec), None);
+
+        let mut spikes = SpikeCounter::new(SPIKE_COUNTS);
+        for f in &rec {
+            spikes.push_frame(*f, baseline);
+        }
+        assert_eq!(spikes.ch.map(|c| c.isolated), [4, 4, 0, 1]);
+        assert_eq!(spikes.ch.map(|c| c.largest), [61, 62, 0, 56]);
+        assert_eq!(spikes.ch.map(|c| c.other), [0; 4]);
+    }
+
+    #[test]
+    fn a_recorded_signal_fires_the_trigger_where_it_crosses() {
+        // A weak, slow, real signal on ch3 (peak about 85 counts), with
+        // one-sample spikes on ch0.
+        let rec = fixture(include_str!("../testdata/t09_knock.csv"));
+        assert_eq!(rec.len(), 204);
+        let baseline = fixture_baseline(&rec);
+        assert_eq!(baseline, [1907, 1909, 1891, 1889]);
+
+        let mut new = Trigger::new(60);
+        new.set_baseline(baseline);
+        // The same frame the single-sample rule picks: the signal stays up.
+        assert_eq!(first_trigger(&mut new, &rec), Some((100, 3)));
+        let mut old = Trigger::with_run(60, 1);
+        old.set_baseline(baseline);
+        assert_eq!(first_trigger(&mut old, &rec), Some((100, 3)));
+
+        // ch3 "responded" by the same rule; ch0 with its spikes did not.
+        let ch = |c: usize| rec.iter().map(|f| f[c] as i16).collect::<Vec<_>>();
+        let run = usize::from(TRIGGER_RUN);
+        assert_eq!(first_run(&ch(3), 1889.0, 60.0, run, 0), Some(100));
+        assert_eq!(first_run(&ch(0), 1907.0, 15.0, run, 0), None);
+        assert_eq!(first_run(&ch(0), 1907.0, 15.0, 1, 0), Some(89));
+    }
+
+    /// Replay a whole t09/t10 recording (the CSV `host/bench/capture.py`
+    /// saves) through the trigger, window by window, and print how many
+    /// windows fire with the single-sample rule and with the present one.
+    ///
+    /// Not part of the normal run, because recordings are not in the
+    /// repository:
+    ///
+    /// ```text
+    /// PIEZO_REPLAY_CSV=<file> cargo test -p knock-drivers \
+    ///     --target x86_64-unknown-linux-gnu replay_a_recording -- --ignored --nocapture
+    /// ```
+    ///
+    /// Each window starts with a fresh trigger whose baseline is the rounded
+    /// mean of the window's first 50 rows. Rows that do not parse are skipped;
+    /// where rows are missing the runs are reset, so a run never spans a gap.
+    #[test]
+    #[ignore = "needs PIEZO_REPLAY_CSV=<recording>"]
+    fn replay_a_recording() {
+        let path = std::env::var("PIEZO_REPLAY_CSV").expect("set PIEZO_REPLAY_CSV");
+        let text = String::from_utf8_lossy(&std::fs::read(path).unwrap()).into_owned();
+        // knock -> (sample index, frame), in file order.
+        let mut windows: std::collections::BTreeMap<u32, Vec<(u32, Frame)>> = Default::default();
+        let mut skipped = 0;
+        for line in text.lines() {
+            let line = line.trim();
+            if line.is_empty() || line.starts_with('#') {
+                continue;
+            }
+            let fields: Vec<&str> = line.split(',').collect();
+            let row = (fields.len() == 7)
+                .then(|| {
+                    let knock = fields[0].parse::<u32>().ok()?;
+                    let sample = fields[1].parse::<u32>().ok()?;
+                    let mut frame = [0u16; CHANNELS];
+                    for (dst, src) in frame.iter_mut().zip(&fields[3..]) {
+                        *dst = src.parse::<u16>().ok().filter(|v| *v <= ADC_MAX)?;
+                    }
+                    Some((knock, sample, frame))
+                })
+                .flatten();
+            match row {
+                Some((knock, sample, frame)) => {
+                    windows.entry(knock).or_default().push((sample, frame))
+                }
+                None => skipped += 1,
+            }
+        }
+        let (mut old_fired, mut new_fired) = (0, 0);
+        for (knock, rows) in &mut windows {
+            rows.sort_by_key(|r| r.0);
+            let frames_in: Vec<Frame> = rows.iter().map(|r| r.1).collect();
+            if frames_in.len() < 50 {
+                println!("window {knock}: only {} rows, left out", frames_in.len());
+                continue;
+            }
+            let baseline = fixture_baseline(&frames_in);
+            let replay = |run: u8| {
+                let mut t = Trigger::with_run(60, run);
+                t.set_baseline(baseline);
+                let mut previous = None;
+                rows.iter().find_map(|&(sample, frame)| {
+                    if previous.is_some_and(|p| p + 1 != sample) {
+                        t.reset();
+                    }
+                    previous = Some(sample);
+                    t.push(frame).map(|f| (sample - f.lag as u32, f.channel))
+                })
+            };
+            let (old, new) = (replay(1), replay(TRIGGER_RUN));
+            old_fired += usize::from(old.is_some());
+            new_fired += usize::from(new.is_some());
+            if let Some((sample, ch)) = new {
+                println!(
+                    "window {knock}: fires at row {sample} on ch{ch} ({} rows; single-sample rule: {old:?})",
+                    rows.len()
+                );
+            }
+        }
+        println!(
+            "{} windows, {skipped} unreadable rows skipped; fired with the single-sample rule: {old_fired}, with {TRIGGER_RUN} in a row: {new_fired}",
+            windows.len()
+        );
+    }
+
+    #[test]
+    fn spike_counter_tells_spikes_from_wider_excursions() {
+        let mut c = SpikeCounter::new(15);
+        assert_eq!(c.limit(), 15);
+        let reference = [1900; 4];
+        // ch0: two one-sample spikes (+40, −64); ch1: a three-sample bump;
+        // ch2: exactly at the limit (not beyond); ch3: a spike as the very
+        // first sample and one as the very last (not judged yet).
+        let ch0 = [1900u16, 1940, 1900, 1900, 1836, 1900, 1900, 1900];
+        let ch1 = [1900u16, 1900, 1950, 1960, 1950, 1900, 1900, 1900];
+        let ch2 = [1900u16, 1915, 1885, 1900, 1900, 1900, 1900, 1900];
+        let ch3 = [1930u16, 1900, 1900, 1900, 1900, 1900, 1900, 1990];
+        let buf = interleave([&ch0, &ch1, &ch2, &ch3]);
+        // In two parts: the neighbours carry over.
+        c.push_interleaved(&buf[..20], reference);
+        c.push_interleaved(&buf[20..], reference);
+        assert_eq!(c.ch.map(|s| s.isolated), [2, 0, 0, 1]);
+        assert_eq!(c.ch.map(|s| s.largest), [64, 0, 0, 30]);
+        assert_eq!(c.ch.map(|s| s.other), [0, 3, 0, 0]);
+        // The next frame settles the last sample of ch3.
+        c.push_frame([1900; 4], reference);
+        assert_eq!(c.ch[3].isolated, 2);
+        assert_eq!(c.ch[3].largest, 90);
     }
 
     #[test]
@@ -920,52 +1623,135 @@ mod tests {
         let mut storage = [0u16; 32];
         let mut rec = Recorder::new(&mut storage, 1, 2, 4).unwrap();
         rec.arm([2000; 4]);
-        // Three groups of four frames; the trigger falls in the second.
-        let quiet = [2000u16; 4];
-        let groups: [[Frame; 4]; 3] = [
-            [
-                [2000, 2001, 1999, 2000],
-                [2003, 2000, 2000, 2000],
-                quiet,
-                [1998, 2000, 2000, 2000],
-            ],
-            [
-                quiet,
-                [2500, 1500, 2000, 2010],
-                [2400, 1400, 2000, 1980],
-                quiet,
-            ],
-            [
-                [2100, 1900, 2000, 2000],
-                [1850, 2090, 2001, 2000],
-                quiet,
-                quiet,
-            ],
-        ];
+        // Twelve frames = three entries; the trigger falls in the second.
+        let mut input = [[2000u16; 4]; 12];
+        // ch0: 2400 then 2500 in frames 4 and 5, and a one-sample spike in 9.
+        (input[4][0], input[5][0], input[9][0]) = (2400, 2500, 2900);
+        // ch1: three frames low, deepest in the middle.
+        (input[4][1], input[5][1], input[6][1]) = (1700, 1400, 1600);
+        // ch2: nothing but a one-sample spike.
+        input[2][2] = 3000;
+        // ch3: a small excursion in frames 7 and 8, the last frame of the
+        // second entry and the first of the third.
+        (input[7][3], input[8][3]) = (1980, 1975);
         let mut done = false;
-        for (g, group) in groups.iter().enumerate() {
-            for (i, frame) in group.iter().enumerate() {
-                done = rec.push(*frame, g == 1 && i == 1);
-            }
+        for (i, frame) in input.iter().enumerate() {
+            done = rec.push(*frame, i == 5);
         }
         assert!(done);
         let got: Vec<Frame> = rec.window().unwrap().frames().collect();
         assert_eq!(
             got,
             [
-                // Largest deviation from 2000 per channel; first one wins ties.
-                [2003, 2001, 1999, 2000],
-                [2500, 1400, 2000, 1980],
-                [1850, 1900, 2001, 2000],
+                // The spike on ch2 is gone.
+                [2000, 2000, 2000, 2000],
+                // Largest deviation from 2000 per channel after the 3-point
+                // median: of 2400, 2500 the median keeps 2400 (2500 has no
+                // equal or larger neighbour), of 1700, 1400, 1600 it keeps
+                // 1600 and 1700 and the hold takes 1600.
+                [2400, 1600, 2000, 2000],
+                // The median comes one frame late, so ch3's two frames both
+                // land in the third entry; the spike on ch0 is gone.
+                [2000, 2000, 2000, 1980],
             ]
         );
+    }
+
+    #[test]
+    fn recorder_without_decimation_keeps_spikes() {
+        let mut storage = [0u16; 16];
+        let mut rec = Recorder::new(&mut storage, 1, 2, 1).unwrap();
+        rec.arm([2000; 4]);
+        rec.push([2000; 4], false);
+        rec.push([2064, 2000, 2000, 2000], true);
+        assert!(rec.push([2000; 4], false));
+        assert_eq!(
+            rec.window().unwrap().frame(1),
+            Some([2064, 2000, 2000, 2000])
+        );
+    }
+
+    #[test]
+    fn recorder_puts_the_trigger_entry_at_the_start_of_the_run() {
+        // The trigger reports at frame 12 for a run that began at frame 10.
+        let mut storage = [0u16; 64];
+        let mut rec = Recorder::new(&mut storage, 3, 5, 1).unwrap();
+        rec.arm([2048; 4]);
+        let mut done_at = None;
+        for i in 0..40u16 {
+            if rec.push_lagged(numbered(i), (i == 12).then_some(2)) && done_at.is_none() {
+                done_at = Some(i);
+            }
+        }
+        // The same window as a trigger at frame 10 without lag.
+        assert_eq!(done_at, Some(14));
+        let w = rec.window().unwrap();
+        assert_eq!(w.frame(w.pre()), Some(numbered(10)));
+        let got: Vec<Frame> = w.frames().collect();
+        let want: Vec<Frame> = (7..15).map(numbered).collect();
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn recorder_needs_history_before_the_start_of_the_run() {
+        let mut storage = [0u16; 64];
+        let mut rec = Recorder::new(&mut storage, 4, 3, 1).unwrap();
+        rec.arm([2048; 4]);
+        // Reported at frame 5 for a run from frame 3: only 3 entries precede
+        // it, so it is refused. The run goes on and is reported again at
+        // frame 6 (same lag): now 4 entries precede frame 4.
+        for i in 0..5u16 {
+            assert!(!rec.push_lagged(numbered(i), None));
+        }
+        assert!(!rec.push_lagged(numbered(5), Some(2)));
+        assert!(!rec.triggered());
+        assert!(rec.push_lagged(numbered(6), Some(2)));
+        let w = rec.window().unwrap();
+        assert_eq!(w.frame(w.pre()), Some(numbered(4)));
+        assert_eq!(w.frame(0), Some(numbered(0)));
+    }
+
+    /// Record frames that carry their own index (`2000 + i`) with 4 frames
+    /// per entry, 1 entry before the trigger and 2 from it on. Returns the
+    /// index of the first frame of the trigger entry and the frame at which
+    /// the window was complete.
+    fn decimated_trigger_entry(fire_at: u16, lag: usize) -> (u16, u16) {
+        let mut storage = [0u16; 64];
+        let mut rec = Recorder::new(&mut storage, 1, 2, 4).unwrap();
+        rec.arm([0; 4]);
+        let mut done_at = 0;
+        for i in 0..40u16 {
+            if rec.push_lagged([2000 + i; 4], (i == fire_at).then_some(lag)) {
+                done_at = i;
+                break;
+            }
+        }
+        let w = rec.window().unwrap();
+        // With a baseline of 0 the hold keeps the largest value of an entry.
+        // On rising input the median is the frame before, so that value is
+        // the entry's third frame.
+        let held = w.frame(w.pre()).unwrap()[0] - 2000;
+        (held - 2, done_at)
+    }
+
+    #[test]
+    fn recorder_applies_the_lag_across_decimated_entries() {
+        // Entries cover frames 0..=3, 4..=7, 8..=11, 12..=15.
+        // No lag, trigger frame 9: entry 8..=11, done after entry 12..=15.
+        assert_eq!(decimated_trigger_entry(9, 0), (8, 15));
+        // Run began at frame 8, reported at 10: the same entry.
+        assert_eq!(decimated_trigger_entry(10, 2), (8, 15));
+        // Run began at frame 7, reported at 9: the entry before.
+        assert_eq!(decimated_trigger_entry(9, 2), (4, 11));
+        // Run began at frame 6, reported at 8: the entry before, too.
+        assert_eq!(decimated_trigger_entry(8, 2), (4, 11));
     }
 
     #[test]
     fn onset_interpolates_the_crossing() {
         // Baseline 2048 ± 1 (σ = 1); threshold = 8σ = 8.
         let mut s = vec![2047i16, 2049, 2047, 2049, 2047, 2049, 2047, 2049];
-        s.extend([2048, 2052, 2064, 2200]);
+        s.extend([2048, 2052, 2064, 2200, 2300]);
         let o = onset(&s, 8, 8.0, 2.0).unwrap();
         assert_eq!(o.index, 10);
         assert!(close(o.threshold, 8.0));
@@ -978,7 +1764,9 @@ mod tests {
     #[test]
     fn onset_floor_stops_single_lsb_noise() {
         // Flat baseline (σ = 0): without the floor the 1-count blip would fire.
-        let s = [2048i16, 2048, 2048, 2048, 2049, 2048, 2047, 2060, 2100];
+        let s = [
+            2048i16, 2048, 2048, 2048, 2049, 2048, 2047, 2060, 2100, 2150,
+        ];
         assert_eq!(stats::onset_index(&s, 4, 8.0), Some(4));
         let o = onset(&s, 4, 8.0, 5.0).unwrap();
         assert_eq!(o.index, 7);
@@ -989,13 +1777,76 @@ mod tests {
 
     #[test]
     fn onset_handles_negative_steps_and_edges() {
-        let s = [2048i16, 2048, 2048, 1900, 1800];
+        let s = [2048i16, 2048, 2048, 1900, 1800, 1700];
         let o = onset(&s, 3, 8.0, 4.0).unwrap();
         assert_eq!(o.index, 3);
         assert!(o.position > 2.0 && o.position <= 3.0);
         assert_eq!(onset(&s, 0, 8.0, 4.0), None);
-        assert_eq!(onset(&s, 5, 8.0, 4.0), None);
+        assert_eq!(onset(&s, 6, 8.0, 4.0), None);
         assert_eq!(onset(&[2048i16; 16], 4, 8.0, 4.0), None);
+        // A run cut short by the end of the window is not an onset.
+        assert_eq!(onset(&s[..5], 3, 8.0, 4.0), None);
+    }
+
+    #[test]
+    fn first_run_wants_consecutive_samples_on_one_side() {
+        let s = [
+            2000i16, 2064, 2000, 1936, 2064, 2000, 2030, 2040, 2050, 2000,
+        ];
+        // Single samples beyond 20 at 1, 3, 4 (3 and 4 on opposite sides); the
+        // first three in a row start at 6.
+        assert_eq!(first_run(&s, 2000.0, 20.0, 3, 0), Some(6));
+        assert_eq!(first_run(&s, 2000.0, 20.0, 1, 0), Some(1));
+        assert_eq!(first_run(&s, 2000.0, 20.0, 0, 2), Some(3));
+        assert_eq!(first_run(&s, 2000.0, 20.0, 2, 0), Some(6));
+        assert_eq!(first_run(&s, 2000.0, 20.0, 4, 0), None);
+        // A search that starts inside a run sees only the rest of it.
+        assert_eq!(first_run(&s, 2000.0, 20.0, 2, 7), Some(7));
+        assert_eq!(first_run(&s, 2000.0, 20.0, 3, 7), None);
+        assert_eq!(first_run(&s, 2000.0, 20.0, 3, 99), None);
+        assert_eq!(first_run(&[], 2000.0, 20.0, 3, 0), None);
+    }
+
+    #[test]
+    fn onset_skips_a_spike_before_the_arrival() {
+        // Baseline 1900 ± 1, then quiet with a 40-count spike at index 12,
+        // then the real arrival from index 16 on.
+        let mut s = vec![1899i16, 1901, 1899, 1901, 1899, 1901, 1899, 1901];
+        s.extend([1900, 1900, 1900, 1900, 1940, 1900, 1900, 1902]);
+        s.extend([1912, 1930, 1960, 2000]);
+        let o = onset(&s, 8, 8.0, 6.0).unwrap();
+        assert_eq!(o.index, 16);
+        assert!(close(o.threshold, 8.0));
+        // Deviations 2 → 12 cross 8 at 6/10 of the step.
+        assert!(close(o.position, 15.6));
+        // A spike of the other polarity right before the arrival: the onset
+        // is the arrival's first sample, without interpolation into the spike.
+        s[15] = 1860;
+        let o = onset(&s, 8, 8.0, 6.0).unwrap();
+        assert_eq!((o.index, o.position), (16, 16.0));
+    }
+
+    #[test]
+    fn onset_threshold_ignores_spikes_in_the_baseline() {
+        // 100 samples of 1900 ± 1 with one spike of +64: σ over all of them
+        // would be 6.5 counts and 8 σ = 52; without the spike σ = 1.
+        let mut s: Vec<i16> = (0..100).map(|i| 1899 + 2 * (i % 2)).collect();
+        s[40] = 1964;
+        s.extend([1900, 1905, 1915, 1930, 1950, 1980, 2100, 2200, 2300]);
+        assert!(stats::std_dev(&s[..100]).unwrap() > 6.0);
+        let o = onset(&s, 100, 8.0, 6.0).unwrap();
+        assert!((o.threshold - 8.0).abs() < 0.05);
+        assert_eq!(o.index, 102);
+        // Two samples wide is not a spike: it stays in the statistics.
+        s[41] = 1964;
+        let o = onset(&s, 100, 8.0, 6.0).unwrap();
+        assert!(o.threshold > 60.0);
+        // A spike at either end of the baseline is left out too.
+        let mut s: Vec<i16> = (0..100).map(|i| 1899 + 2 * (i % 2)).collect();
+        (s[0], s[99]) = (1840, 1960);
+        s.extend([1900, 1905, 1915, 1930, 1950, 1980]);
+        let o = onset(&s, 100, 8.0, 6.0).unwrap();
+        assert!((o.threshold - 8.0).abs() < 0.05);
     }
 
     #[test]
