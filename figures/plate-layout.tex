@@ -11,9 +11,10 @@
 \usepackage{knockfig}
 
 % ---- the piezo positions: change them HERE and nowhere else -----------------
-% The discs sit at (±\pzx, ±\pzy) cm: P0 top left, P1 top right, P2 bottom
-% right, P3 bottom left. The drawing and its labels follow these two numbers,
-% and slides/progress-1/tools/build_numbers.py reads them for the slides.
+% The discs sit at (±\pzx, ±\pzy) cm: P0 bottom right, P1 top right, P2 top
+% left, P3 bottom left (numbering of 10 December 2026). The drawing and its
+% labels follow these two numbers, and
+% slides/progress-1/tools/build_numbers.py reads them for the slides.
 \newcommand\pzx{13}
 \newcommand\pzy{5}
 
@@ -45,6 +46,8 @@
     \draw[kn thin] (-15,\y) -- (-15.6,\y) node[left, inner sep=1.5pt] {\t};
   \node[kn note, anchor=west] at (16.2,11.3) {x (cm)};
   \node[kn note, anchor=east] at (-16.6,11.6) {y (cm)};
+  % which edge the wires leave under
+  \node[kn note, anchor=north east] at (15,-10.05) {this edge: wires to the breadboard ↓};
 
   % legend, right of the plate
   \node[kn note, anchor=north west] at (16.0,9.6)
@@ -53,10 +56,12 @@
   \node[kn note, anchor=west] at (19.0,3.6) {foam foot\\\footsize{} cm square};
 
   % ---- step 2: accelerometers at the cell centres ------------------------
+  % I0 is the middle of the bottom row, the row nearest the breadboard (which
+  % sits beside the long edge at y = -10); I1..I7 follow counter-clockwise.
   \fromstep{2}{
-    \foreach \k/\x/\y in {0/-10/6.667, 1/0/6.667, 2/10/6.667,
-                          7/-10/0,     8/0/0,     3/10/0,
-                          6/-10/-6.667, 5/0/-6.667, 4/10/-6.667}
+    \foreach \k/\x/\y in {5/-10/6.667, 4/0/6.667, 3/10/6.667,
+                          6/-10/0,     8/0/0,     2/10/0,
+                          7/-10/-6.667, 0/0/-6.667, 1/10/-6.667}
       \node[kn accel, minimum width=0.66cm, minimum height=0.5cm, inner sep=0pt]
         (I\k) at (\x,\y) {I\k};
     \node[kn accel, minimum width=0.66cm, minimum height=0.5cm, inner sep=0pt]
@@ -66,7 +71,7 @@
 
   % ---- step 3: piezo discs ------------------------------------------------
   \fromstep{3}{
-    \foreach \j/\sx/\sy in {0/-1/1, 1/1/1, 2/1/-1, 3/-1/-1}
+    \foreach \j/\sx/\sy in {0/1/-1, 1/1/1, 2/-1/1, 3/-1/-1}
       \node[kn piezo, circle, minimum size=0.81cm, inner sep=0pt] (P\j)
         at (\sx*\pzx, \sy*\pzy) {P\j};
     \node[kn piezo, circle, minimum size=0.81cm, inner sep=0pt] at (17.3,-4.6) {P\textit{j}};
@@ -105,7 +110,7 @@
 
     % the knock comes from above; the feet are about 30 mm tall
     \draw[kn arrow, knAccent, kn strong] (-9.6,-10.7) -- (-9.6,-12.8);
-    \node[kn note, anchor=west, text=knAccentInk] at (-8.9,-11.7)
+    \node[kn note, anchor=west, text=knAccentInk] at (-8.9,-12.05)
       {knock anywhere: the top face is free};
     \draw[kn thin, knInkTwo, {Stealth[length=4pt, width=3pt]}-{Stealth[length=4pt, width=3pt]}]
       (15.7,-18.5) -- (15.7,-13.7);
