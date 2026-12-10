@@ -7,7 +7,7 @@
 //! All FIFOs are drained every 20 ms into one ring buffer per sensor. A knock
 //! is triggered when any sensor's dynamic acceleration |a − gravity| exceeds
 //! `TRIGGER_MG` = **300 mg**. For every sensor the window from −10 ms to
-//! +40 ms around the trigger is kept: 4 samples before and 16 from the trigger
+//! +37.5 ms around the trigger is kept: 4 samples before and 16 from the trigger
 //! on (sample numbers −4…+15 at 400 Hz). A new knock is accepted 300 ms after
 //! the previous trigger at the earliest.
 //!

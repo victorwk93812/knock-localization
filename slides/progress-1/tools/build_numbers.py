@@ -4,8 +4,9 @@
 Sources, in this order of preference:
 
 1. the bench logs in docs/bench/results/*.log (measured values);
-2. sentences in docs/bench/STATUS.md, the proposal, docs/app/benchmark1.md
-   and host/live/README.md (values no log holds);
+2. sentences in docs/bench/STATUS.md, docs/bench/tests/t09_piezo_dc.md, the
+   proposal, docs/app/benchmark1.md and host/live/README.md (values no log
+   holds);
 3. arithmetic on 1 and 2, done here and nowhere else.
 
 A value from 2 is read with a regular expression. If the sentence it comes
@@ -31,6 +32,7 @@ DECK = Path(__file__).resolve().parents[1]
 REPO = DECK.parents[1]
 LOGS = REPO / "docs" / "bench" / "results"
 STATUS = REPO / "docs" / "bench" / "STATUS.md"
+T09_PAGE = REPO / "docs" / "bench" / "tests" / "t09_piezo_dc.md"
 PROPOSAL = REPO / "Final_Proposal_v2_EN.md"
 BOARD_RS = REPO / "firmware" / "knock-bench" / "src" / "board.rs"
 
@@ -291,8 +293,12 @@ def parse_status() -> dict:
     before = find(r"With 1 MΩ the inputs idled at ([\d, ]+) mV", text, "STATUS: idle level with 1 MΩ")
     t00 = find(r"read (\d+)–(\d+) mV on the same wiring", text, "STATUS: t00 reading")
     after = find(r"idle mean ([\d., ]+) counts \(([\d, ]+) mV\), RMS (\d\.\d)–(\d\.\d) counts", text, "STATUS: idle level with 100 kΩ")
-    cap = find(r"about (\d\.\d) pF, fitted to the measurement", text, "STATUS: fitted capacitance")
-    radc = find(r"like a resistor of about (\d\.\d+) MΩ to ground", text, "STATUS: equivalent resistance")
+    radc = find(r"like a resistor of (\d(?:\.\d+)?)–(\d(?:\.\d+)?) MΩ to ground", text, "STATUS: equivalent resistance")
+    cap = find(
+        r"C = (\d)–(\d) pF, fitted to the measurements: (\d\.\d) pF fits the first network, (\d\.\d) pF the present one",
+        text,
+        "STATUS: fitted capacitance",
+    )
     limit = find(r"The idle limit is now \*\*(\d+) ± (\d+) counts\*\*", text, "STATUS: idle limit")
     hp = find(r"high-pass corner with a (\d+)–(\d+) nF disc about (\d+)–(\d+) Hz \(was (\d+)–(\d+) Hz\)", text, "STATUS: high-pass corner")
     divider = find(r"the divider draws (\d+) µA \(was ([\d.]+) µA\)", text, "STATUS: divider current")
@@ -326,8 +332,11 @@ def parse_status() -> dict:
             "after_counts": floats(after.group(1)),
             "after_mv": [int(x) for x in floats(after.group(2))],
             "after_rms_counts": [float(after.group(3)), float(after.group(4))],
-            "fitted_c_pf": float(cap.group(1)),
-            "r_adc_mohm_quoted": float(radc.group(1)),
+            # as written in STATUS.md, so "2" stays "2" and "1.7" stays "1.7"
+            "c_pf_range": [cap.group(1), cap.group(2)],
+            "r_adc_mohm_range": [radc.group(1), radc.group(2)],
+            "c_first_network_pf": float(cap.group(3)),
+            "c_present_network_pf": float(cap.group(4)),
             "idle_limit_counts": [int(limit.group(1)), int(limit.group(2))],
             "highpass_hz_quoted": [int(hp.group(3)), int(hp.group(4))],
             "highpass_hz_before_quoted": [int(hp.group(5)), int(hp.group(6))],
@@ -355,6 +364,65 @@ def parse_status() -> dict:
 
 
 # --------------------------------------------------------------------------
+# The t09 page: the model of the ADC loading ("Why the bias is 100 kΩ")
+# --------------------------------------------------------------------------
+
+
+def parse_t09_page() -> dict:
+    """What the t09 page says about the idle level, and how it labels each value.
+
+    Three kinds of value, which the slide and the figure keep apart:
+    measured (bench), a first estimate (bias resistor alone, from which the
+    capacitance of the estimate was taken) and the full model (series
+    resistor and the shared divider included).
+    """
+    text = re.sub(r"\s+", " ", T09_PAGE.read_text(encoding="utf-8"))
+    c_range = find(r"C is the ADC's sampling capacitance, (\d)–(\d) pF, so R_adc is (\d(?:\.\d+)?)–(\d(?:\.\d+)?) MΩ", text, "t09 page: capacitance range")
+    find(r"C is fitted to our measurements, not taken from the datasheet", text, "t09 page: the capacitance is fitted")
+    measured = find(r"\*\*Measured with 1 MΩ\*\* in t09: ([\d, ]+) mV, about (\d\.\d+) V on average", text, "t09 page: measured, first network")
+    estimate = find(
+        r"\*\*First estimate\.\*\* The bias resistor alone against R_adc = (\d\.\d+) MΩ \((\d\.\d) pF\): [^=]*= (\d\.\d+) V\. "
+        r"This is the estimate from which the (\d\.\d) pF was taken",
+        text,
+        "t09 page: first estimate",
+    )
+    full_first = find(
+        r"\*\*Full model\.\*\* Idle level = [^=]*\. For the first network that is [^=]*= (\d\.\d+) V with the same (\d\.\d+) MΩ: "
+        r"(\d+) % below the measured (\d\.\d+) V",
+        text,
+        "t09 page: full model, first network",
+    )
+    full_now = find(r"divider\*\* the full model gives [^=]*= (\d\.\d+) V \((\d+) counts\)", text, "t09 page: full model, present network")
+    fits = find(
+        r"Fitting the full model to each measured mean gives R_adc = (\d\.\d+) MΩ \((\d\.\d) pF\) for the first network "
+        r"and (\d\.\d+) MΩ \((\d\.\d) pF\) for the present one; (\d\.\d) pF is neither",
+        text,
+        "t09 page: separate fits",
+    )
+    find(r'Read the figures as "5 to 6 pF"', text, "t09 page: how to read the capacitance")
+    if not estimate.group(2) == estimate.group(4) == fits.group(5) or estimate.group(1) != full_first.group(2):
+        raise SourceError("t09 page: the first estimate and the full model no longer use one capacitance")
+    return {
+        "source": "docs/bench/tests/t09_piezo_dc.md, section 'Why the bias is 100 kΩ'",
+        "c_pf_range": [c_range.group(1), c_range.group(2)],
+        "r_adc_mohm_range": [c_range.group(3), c_range.group(4)],
+        "measured_first_mv": [int(x) for x in floats(measured.group(1))],
+        "measured_first_mean_v": float(measured.group(2)),
+        # the capacitance and resistance used by the estimate and by the full model
+        "c_pf": float(estimate.group(2)),
+        "r_adc_mohm": float(estimate.group(1)),
+        "first_estimate_v": float(estimate.group(3)),
+        "full_model_first_v": float(full_first.group(1)),
+        "full_model_first_below_pct": int(full_first.group(3)),
+        "full_model_present_v": float(full_now.group(1)),
+        "full_model_present_counts": int(full_now.group(2)),
+        # the full model fitted to each network separately
+        "fit_first": {"r_adc_mohm": float(fits.group(1)), "c_pf": float(fits.group(2))},
+        "fit_present": {"r_adc_mohm": float(fits.group(3)), "c_pf": float(fits.group(4))},
+    }
+
+
+# --------------------------------------------------------------------------
 # Design values, each tied to the sentence of the proposal that states it
 # --------------------------------------------------------------------------
 
@@ -367,7 +435,10 @@ def parse_design() -> dict:
     find(r"I0 \(−10, 6\.67\) I1 \(0, 6\.67\) I2 \(10, 6\.67\)", text, "proposal: top row")
     find(r"I7 \(−10, 0\) I8 \(0, 0\) I3 \(10, 0\)", text, "proposal: middle row")
     find(r"I6 \(−10,−6\.67\) I5 \(0,−6\.67\) I4 \(10,−6\.67\)", text, "proposal: bottom row")
-    piezo = find(r"P0\.\.P3 at \(±(\d+(?:\.\d+)?), ±(\d+(?:\.\d+)?)\)", text, "proposal: piezo positions")
+    piezo = find(r"\*\*P0–P3:\*\* Φ27 piezo discs at \*\*\(±(\d+(?:\.\d+)?), ±(\d+(?:\.\d+)?)\) cm\*\*", text, "proposal: piezo positions")
+    piezo_first = find(
+        r"first planned at the four inner grid intersections, \(±(\d+(?:\.\d+)?), ±(\d+(?:\.\d+)?)\) cm", text, "proposal: first piezo positions"
+    )
     odr = find(r"\*\*ODR (\d+) Hz\*\*", text, "proposal: output data rate")
     frame = find(r"headerless \((\d) bytes/frame\)", text, "proposal: frame size")
     load = find(r"it is ≈ (\d+)–(\d+) % bus load", text, "proposal: bus load estimate")
@@ -381,7 +452,12 @@ def parse_design() -> dict:
     filt = find(r"(\d+) nF from ADCj to GND \(anti-alias, corner ≈ (\d+) kHz\)", text, "proposal: filter")
     clamp = find(r"clamped to about −(\d\.\d+) V … (\d\.\d+) V", text, "proposal: clamp range")
     old = find(r"The bias was first (\d) MΩ with a (\d+) kΩ \+ (\d+) kΩ divider", text, "proposal: first bias")
-    win = find(r"accelerometers −(\d+) … \+(\d+) ms around the trigger; piezos −(\d+) … \+(\d+) ms", text, "proposal: windows")
+    win = find(
+        r"accelerometers −(\d+) … \+(\d+(?:\.\d+)?) ms around the trigger "
+        r"\(at 400 Hz: (\d+) samples before the trigger and (\d+) from it on\); piezos −(\d+) … \+(\d+) ms",
+        text,
+        "proposal: windows",
+    )
     guard = find(r"\(r ≈ (\d\.\d)–(\d\.\d), tuned on data\)", text, "proposal: ratio guard")
     floor = find(r"has a mean error of ≈ \*\*(\d\.\d) cm\*\*", text, "proposal: quantization floor")
     acc = find(r"\*\*Benchmark 1:\*\* ≥ (\d+) % zone accuracy", text, "proposal: accuracy criterion")
@@ -399,6 +475,7 @@ def parse_design() -> dict:
         "plate_mass_g": int(mass.group(1)),
         # as written in the proposal, so "5" stays "5" and "3.33" stays "3.33"
         "piezo_xy_cm": [piezo.group(1), piezo.group(2)],
+        "piezo_xy_first_cm": [piezo_first.group(1), piezo_first.group(2)],
         "sensors": 9,
         "odr_hz": int(odr.group(1)),
         "frame_bytes": int(frame.group(1)),
@@ -418,8 +495,9 @@ def parse_design() -> dict:
         "clamp_v": [-float(clamp.group(1)), float(clamp.group(2))],
         "first_bias_mohm": int(old.group(1)),
         "first_divider_kohm": [int(old.group(2)), int(old.group(3))],
-        "accel_window_ms": [-int(win.group(1)), int(win.group(2))],
-        "piezo_window_ms": [-int(win.group(3)), int(win.group(4))],
+        "accel_window_ms": [-int(win.group(1)), float(win.group(2))],
+        "accel_window_samples": [int(win.group(3)), int(win.group(4))],
+        "piezo_window_ms": [-int(win.group(5)), int(win.group(6))],
         "guard_r": [float(guard.group(1)), float(guard.group(2))],
         "floor_cm_quoted": float(floor.group(1)),
         "accuracy_criterion_pct": int(acc.group(1)),
@@ -441,10 +519,10 @@ def parse_design() -> dict:
 def parse_layout(design: dict) -> dict:
     """Where the piezo discs and the feet are: figures/plate-layout.tex.
 
-    The positions were decided on 10 December 2026, after the proposal was
-    written, and the figure source is the one place that defines them. The
-    proposal's own sentence is kept beside them so the slides can say when
-    the two differ.
+    The positions were decided on 10 December 2026, and the figure source is
+    the one place that defines them for the slides. The proposal states the
+    same positions; its sentence is kept beside them and a test compares the
+    two, so a move made in only one place is caught.
     """
     text = PLATE_FIGURE.read_text(encoding="utf-8")
 
@@ -597,7 +675,7 @@ def dilution_median(xy: tuple[float, float], grid_x: list[float], grid_y: list[f
     return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
 
 
-def calc(design: dict, logs: dict, status: dict, b1: dict, layout: dict) -> dict:
+def calc(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout: dict) -> dict:
     t04, t09 = logs["t04"], status["t09"]
     # Arrival-time geometry: the first disc positions (the inner grid
     # crossings) against the present ones, over the 35 test points.
@@ -617,15 +695,29 @@ def calc(design: dict, logs: dict, status: dict, b1: dict, layout: dict) -> dict
     lowpass = 1 / (2 * math.pi * r_series * design["filter_nf"] * 1e-9)
     clamp_lo, clamp_hi = design["clamp_v"]
     spike_v = 30.0
-    # ADC loading: R = 1 / (f C) with the capacitance fitted in STATUS.md.
+    # ADC loading: R = 1 / (f C). The t09 page works with one capacitance
+    # (that of its first estimate) and says it is a compromise.
     f_adc = design["adc_ks_per_channel"] * 1e3
-    r_adc = 1 / (f_adc * t09["fitted_c_pf"] * 1e-12)
+    r_adc = 1 / (f_adc * page["c_pf"] * 1e-12)
     r_bias_old = design["first_bias_mohm"] * 1e6
-    before = vmid * r_adc / (r_adc + r_bias_old)
-    after_simple = vmid * r_adc / (r_adc + r_bias)
-    # Four channels share the divider, whose source resistance is R/2.
+    # First estimate: the bias resistor alone against R_adc.
+    first_estimate = vmid * r_adc / (r_adc + r_bias_old)
+    # Full model: series resistor, bias resistor, and the divider's source
+    # resistance (R/2), which the four channels share, so it counts 4 times.
     r_src = r_div[0] * r_div[1] / (r_div[0] + r_div[1])
-    after = vmid * r_adc / (r_adc + r_bias + r_series + 4 * r_src)
+    r_div_old = [r * 1e3 for r in design["first_divider_kohm"]]
+    r_src_old = r_div_old[0] * r_div_old[1] / (r_div_old[0] + r_div_old[1])
+    path_old = r_series + r_bias_old + 4 * r_src_old
+    path = r_series + r_bias + 4 * r_src
+    before = vmid * r_adc / (r_adc + path_old)
+    after = vmid * r_adc / (r_adc + path)
+    # The full model solved for R_adc at each measured mean (in volts, as the
+    # sources give them). The present network fixes it poorly: its level is
+    # close to VMID, so 1 mV moves the result by about 0.01 MΩ.
+    mean_old = sum(t09["before_mv"]) / len(t09["before_mv"]) / 1e3
+    mean_now = sum(t09["after_mv"]) / len(t09["after_mv"]) / 1e3
+    r_fit_old = mean_old * path_old / (vmid - mean_old)
+    r_fit_now = mean_now * path / (vmid - mean_now)
     full_scale = 2 ** design["adc_bits"] - 1
     # Benchmark 1.
     floor = mean_distance_to_centre(*design["cell_cm"])
@@ -667,10 +759,17 @@ def calc(design: dict, logs: dict, status: dict, b1: dict, layout: dict) -> dict
         "spike_v": spike_v,
         "spike_ma": 1e3 * (spike_v - clamp_hi) / r_series,
         "r_adc_mohm": r_adc / 1e6,
+        "r_adc_mohm_range": sorted(1 / (f_adc * int(c) * 1e-12) / 1e6 for c in t09["c_pf_range"]),
+        "idle_first_estimate_v": first_estimate,
         "idle_before_v": before,
-        "idle_after_simple_v": after_simple,
         "idle_after_v": after,
         "idle_after_counts": after / vdd * full_scale,
+        "idle_before_mean_v": mean_old,
+        "idle_after_mean_v": mean_now,
+        "r_adc_fit_first_mohm": r_fit_old / 1e6,
+        "r_adc_fit_present_mohm": r_fit_now / 1e6,
+        "c_fit_first_pf": 1e12 / (f_adc * r_fit_old),
+        "c_fit_present_pf": 1e12 / (f_adc * r_fit_now),
         "mv_per_count": 1e3 * vdd / full_scale,
         "floor_cm": floor,
         "latency": {
@@ -710,7 +809,7 @@ def thousands(n: int) -> str:
     return f"{n:,}".replace(",", "\u00a0")
 
 
-def display(design: dict, logs: dict, status: dict, b1: dict, layout: dict, c: dict) -> dict:
+def display(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout: dict, c: dict) -> dict:
     t02, t03, t04, t05, t06 = (logs[k] for k in ("t02", "t03", "t04", "t05", "t06"))
     t09, t00 = status["t09"], status["t00"]
     t9 = logs["t09"]
@@ -728,7 +827,6 @@ def display(design: dict, logs: dict, status: dict, b1: dict, layout: dict, c: d
         "plate.cell": f"{design['cell_cm'][0]} × {design['cell_cm'][1]:.2f} cm",
         "plate.mass_g": str(design["plate_mass_g"]),
         "plate.piezo_xy": f"(±{layout['piezo_xy_cm'][0]}, ±{layout['piezo_xy_cm'][1]})",
-        "plate.piezo_xy_proposal": f"(±{design['piezo_xy_cm'][0]}, ±{design['piezo_xy_cm'][1]})",
         "plate.piezo_xy_first": f"(±{c['dilution']['first_xy_cm'][0]:g}, ±{c['dilution']['first_xy_cm'][1]:.2f})",
         "plate.foot_cm": layout["foot_cm"],
         "dop.first": f"{c['dilution']['median_first']:.1f}",
@@ -830,10 +928,18 @@ def display(design: dict, logs: dict, status: dict, b1: dict, layout: dict, c: d
         "fe.clamp_hi": f"{c['clamp_v'][1]:.2f}",
         "fe.spike_v": f"{c['spike_v']:.0f}",
         "fe.spike_ma": f"{c['spike_ma']:.1f}",
-        # ADC loading
-        "adc.c_pf": f"{t09['fitted_c_pf']:.1f}",
+        # ADC loading. Three kinds of value: measured (the *_mv and *_counts
+        # keys), the first estimate, and the full model.
+        "adc.c_range": f"{t09['c_pf_range'][0]}–{t09['c_pf_range'][1]}",
+        "adc.r_range": f"{t09['r_adc_mohm_range'][0]}–{t09['r_adc_mohm_range'][1]}",
+        "adc.c_first_pf": f"{t09['c_first_network_pf']:.1f}",
+        "adc.c_now_pf": f"{t09['c_present_network_pf']:.1f}",
+        "adc.c_pf": f"{page['c_pf']:.1f}",
         "adc.r_mohm": f"{c['r_adc_mohm']:.2f}",
+        "adc.first_estimate_v": f"{c['idle_first_estimate_v']:.2f}",
         "adc.before_model_v": f"{c['idle_before_v']:.2f}",
+        "adc.before_mean_v": f"{page['measured_first_mean_v']:.3f}",
+        "adc.model_below_pct": str(page["full_model_first_below_pct"]),
         "adc.before_mv_min": str(min(t09["before_mv"])),
         "adc.before_mv_max": str(max(t09["before_mv"])),
         "adc.t00_mv": f"{t00['piezo_mv'][0]}–{t00['piezo_mv'][1]}",
@@ -888,8 +994,10 @@ def numbers_tex(d: dict) -> str:
     """Macros for the TikZ figures: the same strings the slides show."""
     use = {
         "numRadc": d["adc.r_mohm"],
+        "numRadcRange": d["adc.r_range"],
         "numCadc": d["adc.c_pf"],
         "numVmid": d["fe.vmid"],
+        "numFirstEstimate": d["adc.first_estimate_v"],
         "numBeforeModel": d["adc.before_model_v"],
         "numBeforeMin": d["adc.before_mv_min"],
         "numBeforeMax": d["adc.before_mv_max"],
@@ -919,16 +1027,18 @@ def build() -> dict:
         "t05_last": parse_t05(LAST_T05),
     }
     status = parse_status()
+    page = parse_t09_page()
     design = parse_design()
     b1 = parse_benchmark1()
     layout = parse_layout(design)
-    c = calc(design, logs, status, b1, layout)
+    c = calc(design, logs, status, page, b1, layout)
     return {
         "meta": {
             "generated_by": "slides/progress-1/tools/build_numbers.py",
             "sources": [
                 "docs/bench/results/*.log",
                 "docs/bench/STATUS.md",
+                "docs/bench/tests/t09_piezo_dc.md",
                 "Final_Proposal_v2_EN.md",
                 "firmware/knock-bench/src/board.rs (pin map)",
                 "docs/app/benchmark1.md",
@@ -937,13 +1047,14 @@ def build() -> dict:
         },
         "logs": logs,
         "status": status,
+        "t09_page": page,
         "design": design,
         "benchmark1": b1,
         "layout": layout,
         "calc": c,
         "tables": parse_tables(),
         "tests": test_status(logs, status),
-        "display": display(design, logs, status, b1, layout, c),
+        "display": display(design, logs, status, page, b1, layout, c),
     }
 
 

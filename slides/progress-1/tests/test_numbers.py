@@ -119,17 +119,40 @@ def test_status_values(results):
     assert t09["before_mv"] == [1048, 1050, 1010, 1032]
     assert t09["after_mv"] == [1538, 1538, 1526, 1525]
     assert t09["after_counts"] == [1908.1, 1908.4, 1894.3, 1893.2]
-    assert t09["fitted_c_pf"] == 5.7
+    # a range, and one value per network: STATUS.md no longer gives one capacitance
+    assert (t09["c_pf_range"], t09["r_adc_mohm_range"]) == (["5", "6"], ["1.7", "2"])
+    assert (t09["c_first_network_pf"], t09["c_present_network_pf"]) == (4.9, 5.9)
     assert results["status"]["t00"]["piezo_mv"] == [1594, 1601]
     assert t09["charger"]["false_triggers"] == 22
 
 
+def test_t09_page_values(results):
+    page, t09 = results["t09_page"], results["status"]["t09"]
+    # the page and STATUS.md state the same ranges, measurements and fits
+    assert (page["c_pf_range"], page["r_adc_mohm_range"]) == (t09["c_pf_range"], t09["r_adc_mohm_range"])
+    assert page["measured_first_mv"] == t09["before_mv"]
+    assert (page["fit_first"]["c_pf"], page["fit_present"]["c_pf"]) == (t09["c_first_network_pf"], t09["c_present_network_pf"])
+    assert (page["c_pf"], page["r_adc_mohm"]) == (5.7, 1.75)
+    assert (page["first_estimate_v"], page["full_model_first_v"], page["full_model_present_v"]) == (1.05, 0.98, 1.54)
+    assert (page["fit_first"]["r_adc_mohm"], page["fit_present"]["r_adc_mohm"]) == (2.04, 1.68)
+
+
 def test_a_changed_source_sentence_is_an_error(monkeypatch, tmp_path):
     changed = tmp_path / "STATUS.md"
-    changed.write_text(bn.STATUS.read_text(encoding="utf-8").replace("fitted to the measurement", "estimated"), encoding="utf-8")
+    changed.write_text(bn.STATUS.read_text(encoding="utf-8").replace("fitted to the measurements", "estimated"), encoding="utf-8")
     monkeypatch.setattr(bn, "STATUS", changed)
     with pytest.raises(bn.SourceError, match="fitted capacitance"):
         bn.parse_status()
+
+
+def test_a_changed_label_on_the_t09_page_is_an_error(monkeypatch, tmp_path):
+    # the slide calls 1.05 V an estimate because the page does; if the page
+    # stops doing so, the slide must be looked at again
+    changed = tmp_path / "t09_piezo_dc.md"
+    changed.write_text(bn.T09_PAGE.read_text(encoding="utf-8").replace("**First estimate.**", "**Model.**"), encoding="utf-8")
+    monkeypatch.setattr(bn, "T09_PAGE", changed)
+    with pytest.raises(bn.SourceError, match="first estimate"):
+        bn.parse_t09_page()
 
 
 # ---- arithmetic against the values the docs quote --------------------------
@@ -159,20 +182,59 @@ def test_front_end(results):
 
 
 def test_adc_loading(results):
-    c, t09 = results["calc"], results["status"]["t09"]
+    c, t09, page = results["calc"], results["status"]["t09"], results["t09_page"]
+    d = results["display"]
     # the log of the later run shows the same levels as the notes in STATUS.md
     assert results["logs"]["t09"]["idle_mv"] == t09["after_mv"]
-    assert round(c["r_adc_mohm"], 2) == t09["r_adc_mohm_quoted"] == 1.75
-    # the capacitance was fitted to the first measurement ...
-    assert min(t09["before_mv"]) <= 1e3 * c["idle_before_v"] <= max(t09["before_mv"]) + 1
-    # ... and predicts the second one, which is the test of the model
+    # R = 1 / (f C): the page's working value, and the range of both documents
+    assert round(c["r_adc_mohm"], 2) == page["r_adc_mohm"] == 1.75
+    assert [f"{r:.1f}".removesuffix(".0") for r in c["r_adc_mohm_range"]] == t09["r_adc_mohm_range"]
+    assert float(t09["c_pf_range"][0]) <= page["c_pf"] <= float(t09["c_pf_range"][1])
+    # first estimate: the bias resistor alone. It lands on the measurement
+    # because the capacitance was taken from it; it is not a prediction.
+    assert round(c["idle_first_estimate_v"], 2) == page["first_estimate_v"] == 1.05
+    assert min(t09["before_mv"]) <= 1e3 * c["idle_first_estimate_v"] <= max(t09["before_mv"]) + 1
+    # full model, same capacitance: below every reading of the first network ...
+    assert round(c["idle_before_v"], 2) == page["full_model_first_v"] == 0.98
+    assert 1e3 * c["idle_before_v"] < min(t09["before_mv"])
+    assert round(c["idle_before_mean_v"], 3) == page["measured_first_mean_v"] == 1.035
+    below = 100 * (1 - c["idle_before_v"] / c["idle_before_mean_v"])
+    assert round(below) == page["full_model_first_below_pct"] == 6
+    # ... and inside the readings of the present one
+    assert round(c["idle_after_v"], 2) == page["full_model_present_v"] == 1.54
     assert min(t09["after_mv"]) <= 1e3 * c["idle_after_v"] <= max(t09["after_mv"])
-    assert round(c["idle_after_v"], 2) == 1.54
+    # the page converts with 4096 counts for 3.3 V, the script with 4095
+    assert c["idle_after_counts"] == pytest.approx(page["full_model_present_counts"], abs=1.0)
     centre, tolerance = t09["idle_limit_counts"]
     assert abs(c["idle_after_counts"] - centre) < tolerance
     for counts, mv in zip(t09["after_counts"], t09["after_mv"]):
         assert counts * c["mv_per_count"] == pytest.approx(mv, abs=1.0)
         assert abs(counts - centre) < tolerance
+    # the full model fitted to each network separately: one capacitance does
+    # not fit both, and the working value lies between the two fits
+    assert round(c["r_adc_fit_first_mohm"], 2) == page["fit_first"]["r_adc_mohm"]
+    assert round(c["r_adc_fit_present_mohm"], 2) == page["fit_present"]["r_adc_mohm"]
+    assert round(c["c_fit_first_pf"], 1) == t09["c_first_network_pf"]
+    assert round(c["c_fit_present_pf"], 1) == t09["c_present_network_pf"]
+    assert c["c_fit_first_pf"] < page["c_pf"] < c["c_fit_present_pf"]
+    # what the slide and the figure print
+    assert (d["adc.first_estimate_v"], d["adc.before_model_v"], d["adc.after_model_v"]) == ("1.05", "0.98", "1.54")
+    assert (d["adc.c_range"], d["adc.r_range"], d["adc.c_first_pf"], d["adc.c_now_pf"]) == ("5–6", "1.7–2", "4.9", "5.9")
+
+
+def test_slide_and_figure_label_the_adc_values(results):
+    # 1.05 V is an estimate, 0.98 V and 1.54 V come from the full model: the
+    # slide and the figure must not call the estimate a model value
+    html = (DECK / "index.html").read_text(encoding="utf-8")
+    slide = html.split('<section id="loading">')[1].split("</section>")[0]
+    assert "{{adc.first_estimate_v}}" in slide and "{{adc.before_model_v}}" in slide and "{{adc.after_model_v}}" in slide
+    assert "is fitted to the first measurement" not in slide
+    fig = (bn.REPO / "figures" / "adc-loading.tex").read_text(encoding="utf-8")
+    assert r"first estimate \numFirstEstimate" in fig
+    assert r"full model \numBeforeModel" in fig and r"full model \numAfterModel" in fig
+    assert not re.search(r"(?<!full )model \\num", fig)
+    # and the note that called the model inconsistent is gone with the cause
+    assert "VERIFY" not in slide
 
 
 def test_quantization_floor(results):
@@ -191,6 +253,12 @@ def test_latency_budget_of_the_firmware(results):
     assert lat["wait_for_round_max_ms"] == quoted["wait_for_round_max"] == 20
     assert round(lat["hit_line_ms"], 2) == quoted["hit_line"] == 0.07
     assert fw["window_after_ms"] == quoted["rest_of_window"]
+    # the proposal gives the same window: 4 samples before, 16 from the trigger on
+    design = results["design"]
+    assert design["accel_window_ms"] == [-10, fw["window_after_ms"]]
+    before, after = design["accel_window_samples"]
+    assert (before, after) == (4, 16)
+    assert design["accel_window_ms"] == [-before * 2.5, (after - 1) * 2.5]
     # ... and their sums are its totals, to the millisecond it rounds to
     assert lat["firmware_best_ms"] == pytest.approx(quoted["best"], abs=0.5)
     assert lat["firmware_worst_ms"] == pytest.approx(quoted["worst"], abs=1.0)
@@ -218,6 +286,8 @@ def test_arrival_time_geometry(results):
     assert dil["points"] == results["design"]["test_points"] == 35
     assert round(dil["median_first"], 1) == 8.2   # the report's value for the first layout
     assert dil["first_xy_cm"] == pytest.approx([5, 10 / 3])
+    # the first positions as the proposal words them
+    assert [float(v) for v in results["design"]["piezo_xy_first_cm"]] == pytest.approx(dil["first_xy_cm"], abs=0.005)
     # the decided positions; a later move changes this value, and this line with it
     if dil["now_xy_cm"] == [13.0, 5.0]:
         assert round(dil["median_now"], 2) == 1.55
@@ -232,6 +302,8 @@ def test_piezo_positions_are_defined_once(results):
     assert results["layout"]["piezo_xy_cm"] == [x, y]
     assert results["display"]["plate.piezo_xy"] == f"(±{x}, ±{y})"
     assert results["calc"]["dilution"]["now_xy_cm"] == [float(x), float(y)]
+    # the proposal states the same positions as the figure
+    assert results["design"]["piezo_xy_cm"] == [x, y] == results["layout"]["piezo_xy_cm_proposal"]
     # the figure draws the discs from the two macros and from nothing else
     body = tex.split(r"\begin{document}")[1]
     assert r"\sx*\pzx, \sy*\pzy" in body

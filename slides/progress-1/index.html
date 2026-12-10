@@ -78,9 +78,9 @@
     </div>
     <aside class="notes">
       Source: proposal §2 for the grid and the sensors, docs/bench/assembly.md for the mounting. Origin at the plate centre, coordinates in cm. The drawing is a top view through the transparent plate; the side view is schematic.
-      Piezo positions: decided on 10 December 2026, defined in figures/plate-layout.tex. VERIFY: the proposal and assembly.md still give {{plate.piezo_xy_proposal}} cm. The channel mapping is unchanged: Pk on pin Ak.
+      Piezo positions: decided on 10 December 2026, defined in figures/plate-layout.tex; proposal §2 and assembly.md give the same positions. The channel mapping is unchanged: Pk on pin Ak.
       Geometry factor: position error = D × wave speed × timing error, for independent timing errors on the four discs; D depends only on where the knock is relative to the discs (the dilution of precision of satellite navigation; formula in the report, section on Benchmark 2). Seen from far outside the disc rectangle the four discs lie in nearly the same direction, so the time differences fix the direction of the knock but not its distance. build_numbers.py computes both medians over the test grid of proposal §7.1.
-      Feet: {{plate.foot_cm}} cm squares of stacked foam, about 30 mm tall: tall enough for the downward connectors and the wire bend. VERIFY: assembly.md says 3 × 3 cm squares.
+      Feet: {{plate.foot_cm}} cm squares of stacked foam, about 30 mm tall: tall enough for the downward connectors and the wire bend. assembly.md gives the same size, and why a larger foot would come too close to a disc.
       Wires: no wire touches the plate and no arc is taut. A wire slapping the plate is a fake knock; a taut one carries table vibration to the sensor.
       Breadboards and Discovery board stay on the base: the plate weighs only about {{plate.mass_g}} g, and they would add a comparable mass. The Discovery board sits there without foam: its own accelerometer is the table reference.
       Status: nothing is glued yet. The figure is the plan, not a photo.
@@ -206,24 +206,28 @@
       <div class="steps" data-figure="adc-loading" data-steps="2" data-alt="ADC loading"></div>
       <div>
         <ol class="step-notes">
-          <li>1&nbsp;MΩ bias: the inputs idle at {{adc.before_mv_min}}–{{adc.before_mv_max}}&nbsp;mV while sampling. The same wiring reads {{adc.t00_mv}}&nbsp;mV when the ADC converts only a few times.</li>
-          <li class="fragment" data-fragment-index="0">100&nbsp;kΩ bias and a 10&nbsp;kΩ + 10&nbsp;kΩ divider: <span style="white-space: nowrap">{{adc.after_mv_min}}–{{adc.after_mv_max}}&nbsp;mV</span>, noise {{adc.after_rms}} counts RMS.</li>
+          <li>Measured with the 1&nbsp;MΩ bias: the inputs idle at {{adc.before_mv_min}}–{{adc.before_mv_max}}&nbsp;mV while sampling. The same wiring reads {{adc.t00_mv}}&nbsp;mV when the ADC converts only a few times.</li>
+          <li class="fragment" data-fragment-index="0">Measured with the 100&nbsp;kΩ bias and a 10&nbsp;kΩ + 10&nbsp;kΩ divider: <span style="white-space: nowrap">{{adc.after_mv_min}}–{{adc.after_mv_max}}&nbsp;mV</span>, noise {{adc.after_rms}} counts RMS.</li>
         </ol>
       </div>
     </div>
     <div class="math-anchor fragment" data-fragment-index="1">
       <span class="name">Model.</span>
-      \( R_\text{ADC} \approx \dfrac{1}{f\,C} = \dfrac{1}{ {{design.adc_ks}}\ \text{kS/s} \times {{adc.c_pf}}\ \text{pF} } \approx {{adc.r_mohm}}\ \text{M}\Omega \)
+      \( R_\text{ADC} \approx \dfrac{1}{f\,C} \approx {{adc.r_range}}\ \text{M}\Omega \)
+      &nbsp;for \( C = {{adc.c_range}}\ \text{pF} \) at {{design.adc_ks}}&nbsp;kS/s.
       &emsp;
-      <span class="dim">\(C\) is fitted to the first measurement. The same \(C\) gives {{adc.after_model_v}}&nbsp;V for the new values.</span>
+      <span class="dim">\(C\) is fitted to our measurements, not a datasheet value. With {{adc.c_pf}}&nbsp;pF: first estimate (1&nbsp;MΩ alone) {{adc.first_estimate_v}}&nbsp;V; full model {{adc.before_model_v}}&nbsp;V, then {{adc.after_model_v}}&nbsp;V.</span>
     </div>
     <aside class="notes">
       Source: the 1 MΩ values and the t00 reading are quoted from docs/bench/STATUS.md, notes on t09 (no log was kept of those runs). The 100 kΩ values are read from the log 2026-12-09_163206_t09.log, on battery.
       Each conversion takes a little charge from the pin; at {{design.adc_ks}} kS/s that averages to a current, like a resistor to ground.
-      Honest reading of the model: {{adc.c_pf}} pF is not a datasheet value, it is fitted so that the 1 MΩ case gives {{adc.before_model_v}} V. The test of the model is the second case: predicted {{adc.after_model_v}} V, measured {{adc.after_mv_min}}–{{adc.after_mv_max}} mV.
+      Source of the model: docs/bench/tests/t09_piezo_dc.md, "Why the bias is 100 kΩ". Three kinds of value, on the slide and in the figure.
+      Measured: {{adc.before_mv_min}}–{{adc.before_mv_max}} mV (mean {{adc.before_mean_v}} V) with 1 MΩ, {{adc.after_mv_min}}–{{adc.after_mv_max}} mV with 100 kΩ.
+      First estimate ({{adc.first_estimate_v}} V in the figure): the 1 MΩ bias resistor alone against {{adc.r_mohm}} MΩ, which is {{adc.c_pf}} pF. The {{adc.c_pf}} pF was taken from this estimate, so its agreement with the measurement is not a test of anything.
+      Full model: it adds the 10 kΩ series resistor and the source resistance of the VMID divider, which the four channels share, so it counts four times (the figure does not draw the divider). With the same {{adc.r_mohm}} MΩ it gives {{adc.before_model_v}} V for the first network, {{adc.model_below_pct}} % below the measured mean, and {{adc.after_model_v}} V for the present one, inside the measured range.
+      One capacitance does not fit both networks exactly: fitted to each, the full model gives {{adc.c_first_pf}} pF for the first and {{adc.c_now_pf}} pF for the present one, which fixes the value poorly because its level is close to VMID. Read it as {{adc.c_range}} pF, {{adc.r_range}} MΩ. It is not a datasheet value.
       Cost of the fix: the high-pass corner moves up to {{fe.hp_lo}}–{{fe.hp_hi}} Hz and the divider draws {{fe.divider_ua}} µA.
       The test limit is now {{adc.limit}} counts; with it, all idle checks pass (sample rate {{t09.rate}} S/s, noise at most {{t09.rms_max}} of {{t09.rms_limit}} counts RMS).
-      VERIFY: the model is not self-consistent. The fit of the 1 MΩ case ignores the 10 kΩ series resistor and the divider's source resistance; the 100 kΩ prediction includes them. With one model for both, C comes out near 4.9 pF and the prediction near 1.55 V. The conclusion does not change.
     </aside>
   </section>
 
@@ -289,7 +293,6 @@
       Row 2: the BMI160 datasheet gives the output rate ±1 %; our modules measure {{t04.dev_min}} % to {{t04.dev_max}} % in the latest run, against the board's own oscillator (another ±1 %).
       Row 3: {{busfix.old_round_s}} s per round was longer than the {{busfix.watchdog_s}} s watchdog of the recovery test. Also: the bus clock moved to the 16 MHz oscillator, which raises the data set-up time from {{busfix.setup_before_ns}} ns to {{busfix.setup_after_ns}} ns.
       Row 3, "happened once": log 2026-12-09_164726_t05_verbose.log, modules loose on the table and knocked hard. {{last.t05_errors}} I2C errors, {{last.t05_recoveries}} bus recovery, {{last.t05_reinit}} sensors set up again ({{last.t05_sensors}}, back after {{last.t05_back_s}} s), result {{last.t05_result}}. The results page reads both as a supply or ground contact that opens under shock, around channels 3 and 4: still to be found and fixed.
-      VERIFY: STATUS.md still says of the bus recovery "Not yet tried on the board" and of t05 "Not run on hardware yet in this form"; the results page and the log of 9 December say otherwise.
       Row 4: with the charger, idle noise is {{hum.rms_min}}–{{hum.rms_max}} counts RMS (limit {{hum.rms_limit}}) and the {{hum.trigger_counts}}-count trigger fires by itself. Ideas, not decided: threshold scaled from the idle noise, or trigger on the deviation from a short running mean.
       Not on the slide: a hard knock next to a loose module shook its connector ({{first.t05_errors}} I2C errors, no data from knock {{first.t05_knock}} on) and that test also still passed; it now reports a silent sensor.
     </aside>

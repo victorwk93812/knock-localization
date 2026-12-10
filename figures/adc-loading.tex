@@ -1,6 +1,11 @@
 %! steps = 2
-% The running ADC loads the bias (docs/bench/STATUS.md, notes on t09).
+% The running ADC loads the bias (docs/bench/STATUS.md, notes on t09;
+% docs/bench/tests/t09_piezo_dc.md, "Why the bias is 100 kΩ").
 % Steps: 1 the first front end (1 MΩ bias), 2 the present one (100 kΩ).
+% Three kinds of value, labelled as the t09 page labels them: the first
+% estimate (bias resistor alone), the full model (series resistor and the
+% shared divider's source resistance included; the divider is not drawn) and
+% the measurement.
 % Every value with a \num... macro comes from numbers.tex, which
 % slides/progress-1/tools/build_numbers.py writes.
 \documentclass{standalone}
@@ -10,9 +15,9 @@
 \begin{circuitikz}
   \kncanvas{(0,0)}{(14,8.9)}
 
-  % One row: #1 baseline y, #2 heading, #3 bias resistor, #4 model value,
-  % #5 measured range.
-  \newcommand\loadrow[5]{
+  % One row: #1 baseline y, #2 heading, #3 bias resistor, #4 the values
+  % under the pin, one per line.
+  \newcommand\loadrow[4]{
     \node[kn title, anchor=west] at (0.1,#1+1.25) {#2};
     \draw (0.6,#1) node[ocirc] {} node[kn note, anchor=north, yshift=-3pt] {VMID\\\numVmid\ V}
       to[R, l=#3] (3.9,#1) node[circ] {}
@@ -20,18 +25,20 @@
     \node[kn note, anchor=south] at (3.9,#1+0.1) {P\textit{j}};
     \node[kn note, anchor=south] at (6.9,#1+0.1) {pin A\textit{j}};
     \node[kn note, anchor=north, align=center] at (6.9,#1-0.3)
-      {model #4 V\\measured #5 mV};
+      {#4};
     % the running ADC, seen from the pin
     \draw[knMuted, kn thin, dashed, rounded corners=3pt] (9.0,#1-2.75) rectangle (13.9,#1+0.75);
     \draw[color=knAccent] (9.9,#1) to[R] (9.9,#1-2.1) node[ground] {};
     \node[kn note, text=knAccentInk, anchor=west] at (10.5,#1-1.05)
-      {running ADC ≈\\\numRadc\ MΩ to ground\\R = 1 / (f · C)};
+      {running ADC ≈\\\numRadcRange\ MΩ to ground\\R = 1 / (f · C)};
   }
 
-  \loadrow{7.0}{First version: 1 MΩ bias}{1 MΩ}{\numBeforeModel}{\numBeforeMin–\numBeforeMax}
+  \loadrow{7.0}{First version: 1 MΩ bias}{1 MΩ}
+    {first estimate \numFirstEstimate\ V\\full model \numBeforeModel\ V\\measured \numBeforeMin–\numBeforeMax\ mV}
 
   \fromstep{2}{
-    \loadrow{2.85}{Now: 100 kΩ bias}{100 kΩ}{\numAfterModel}{\numAfterMin–\numAfterMax}
+    \loadrow{2.85}{Now: 100 kΩ bias}{100 kΩ}
+      {full model \numAfterModel\ V\\measured \numAfterMin–\numAfterMax\ mV}
   }
 \end{circuitikz}
 \end{document}
