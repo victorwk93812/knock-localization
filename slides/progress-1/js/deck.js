@@ -15,6 +15,10 @@
 //                           data-optional a missing photo is left out
 //   <div class="demo-slot" data-video="media/demo.mp4">
 //                           a video player if the file exists, nothing otherwise
+//   <span data-authors>, <p data-course>
+//                           filled from data/authors.local.json if that file
+//                           exists (tools/authors.py writes it; git ignores
+//                           it); the placeholders stay otherwise
 //
 // URL switches (used by tools/check_deck.py):
 //   ?audit      after start-up, write a JSON report into <pre id="audit">
@@ -76,6 +80,26 @@
     });
   }
   if (missing.size) fail(`numbers missing from results.json: ${[...missing].join(", ")}`);
+
+  // ---- authors and course --------------------------------------------------------
+  // Optional and local: without the file the placeholders stay, and that is
+  // the public build, not a fault.
+  let named = null;
+  try {
+    const answer = await fetch("data/authors.local.json", { cache: "no-store" });
+    if (answer.ok) named = await answer.json();
+  } catch {
+    named = null;
+  }
+  if (named) {
+    const names = (named.authors || []).filter(Boolean);
+    if (names.length) {
+      for (const node of slides.querySelectorAll("[data-authors]")) node.textContent = names.join(" · ");
+    }
+    if (named.course) {
+      for (const node of slides.querySelectorAll("[data-course]")) node.textContent = named.course;
+    }
+  }
 
   // ---- tables ----------------------------------------------------------------
   function fillTable(table, head, rows) {
