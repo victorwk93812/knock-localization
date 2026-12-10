@@ -3,7 +3,10 @@
 \documentclass[11pt,a4paper]{article}
 
 % ---------------------------------------------------------------------------
-% Placeholders: fill these in before the report is handed in.
+% Placeholders. The authors and the course are not typed here (the repository
+% is public): tools/authors.py writes them to authors.local.tex, which git
+% ignores and which is read just below. Fill in the others before the report
+% is handed in.
 % ---------------------------------------------------------------------------
 \newcommand{\reporttitle}{Knock Localization on an Acrylic Plate}
 \newcommand{\reportsubtitle}{Final report (first draft)}
@@ -12,6 +15,8 @@
 \newcommand{\reportinstitution}{[Institution]}
 \newcommand{\reportdate}{[Date of submission]}
 \newcommand{\reportrepo}{[Repository URL]}
+% Authors and course of a local, named build; latexmk then writes main-named.pdf.
+\InputIfFileExists{authors.local.tex}{}{}
 % State of the project that this draft describes.
 \newcommand{\draftstate}{10 December 2026}
 
@@ -201,6 +206,8 @@
   {\large \reportsubtitle\par}
   \vspace{2cm}
   {\large \reportauthors\par}
+  \vspace{0.2cm}
+  {\large Claude (Anthropic)\par}
   \vspace{0.5cm}
   {\reportcourse\par}
   {\reportinstitution\par}
