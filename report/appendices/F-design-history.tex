@@ -63,8 +63,8 @@ low high-pass corner and a small divider current.
   \item \textbf{Explanation.} The difference between the two readings is the sampling
         itself. Each conversion charges the ADC's sampling capacitor from the pin; at
         $\fs = \qty{100}{\kilo\hertz}$ per channel this is an average current, equivalent
-        to a resistor $\Radc = 1/(\fs\Cadc)$ from the pin to ground, about
-        \qty{1.75}{\mega\ohm}. Against a \qty{1}{\mega\ohm} bias resistor this is a
+        to a resistor $\Radc = 1/(\fs\Cadc)$ from the pin to ground, of
+        \qtyrange{1.7}{2}{\mega\ohm}. Against a \qty{1}{\mega\ohm} bias resistor this is a
         divider (\cref{sec:adc-load}).
   \item \textbf{Change.} Bias resistor \qty{100}{\kilo\ohm}; divider two
         \qty{10}{\kilo\ohm} resistors. The source resistance seen by the ADC falls by a
