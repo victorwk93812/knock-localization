@@ -10,8 +10,10 @@ knock is *expected* to hit the ADC limits.
 
 ## You need
 
-- 4 piezo discs with leads ([../materials.md](../materials.md) §5). They can lie
-  loose on the table or be taped to the offcut; they need not be glued yet.
+- 4 piezo discs with leads ([../materials.md](../materials.md) §5). For the
+  first run they can lie loose on the table or be taped to the offcut; they need
+  not be glued yet. The test is run again after assembly, with the discs glued
+  under the plate (see [On the assembled plate](#on-the-assembled-plate)).
 - Breadboard parts: 2 × 10 kΩ, 1 × 10 µF, 1 × 100 nF, and per channel 1 × 100 kΩ,
   1 × 10 kΩ, 2 × 1N4148, 1 × 1 nF (so 4 of each, 8 diodes; 6 × 10 kΩ in all).
 - 4 wires to A0–A3, multimeter.
@@ -166,6 +168,27 @@ Do these with the four wires to A0–A3 **not yet plugged in**.
    that time are ignored), then disc 1, 2, 3.
 5. Give the **hardest knock you intend to use** next to one disc.
 6. Hold the blue button for about half a second to finish.
+
+### On the assembled plate
+
+After gluing, the discs are on the underside and cannot be tapped directly.
+Steps 1 to 3 and 6 are the same. For steps 4 and 5:
+
+- **Step 4:** knock lightly with a fingertip on the **top face, right above
+  each disc's mark**, in the order P0, P1, P2, P3, waiting for LED2 after each.
+  Seen from above with the breadboard edge toward you: P0 is near right
+  (+13, −5), P1 far right (+13, +5), P2 far left (−13, +5), P3 near left
+  (−13, −5).
+- **Step 5:** give the hardest knock you intend to use at the plate center, not
+  above a disc. A knock right above a disc is the largest signal that disc will
+  ever see and is expected to reach the ADC limits; the center knock shows what
+  an ordinary hard knock does.
+- **What differs in the result:** every knock now reaches all four discs through
+  the plate, so the other three channels show a signal too. The channel above
+  which you knocked must have the largest peak; that is the check that each
+  disc is on its own channel.
+- Phase 1 also tells you whether a disc or lead was damaged in gluing: an idle
+  mean far from 1900 counts or a high RMS on one channel only.
 
 ## What the log shows
 

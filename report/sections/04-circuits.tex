@@ -379,8 +379,12 @@ $1/(10^5 \times 5.7\times10^{-12}) = \qty{1.75}{\mega\ohm}$. The filter capacito
 supplies the charge of each individual conversion, but it cannot supply the average: in
 the steady state the mean current has to come through the resistors from $\vmid$.
 
-The value of \qty{5.7}{\pico\farad} is not a datasheet figure. It was fitted to the first
-measurement below. \verify{It is close to the sampling capacitance of about
+The capacitance is not a datasheet figure. It is fitted to our own measurements, and the two
+networks give slightly different values: \qty{4.9}{\pico\farad} fits the first network and
+\qty{5.9}{\pico\farad} the present one (\cref{tab:idle} and the list after it). $\Cadc$ is
+therefore \qtyrange{5}{6}{\pico\farad} and $\Radc$ is \qtyrange{1.7}{2}{\mega\ohm}. The
+calculations of this section use \qty{5.7}{\pico\farad}, the value of the project's first
+estimate. \verify{It is close to the sampling capacitance of about
 \qty{5}{\pico\farad} remembered from the STM32L475 datasheet, which is not in the
 reference folder.} The mechanism inside the ADC by which the capacitor loses its charge
 between conversions has not been established either; the model is justified by its
@@ -390,7 +394,8 @@ agreement with the measurements.
 first and the present network: the bias resistor, the series resistor and the equivalent
 resistance of the sampling input. The source resistance of the divider behind
 $\vmid$, which \cref{eq:idle} also counts, is not drawn; the figure's \qty{1.05}{\volt}
-for the first network is the estimate without it (\cref{tab:idle}).}{fig:adc-loading}
+for the first network is the estimate without it, and its \qty{0.98}{\volt} is the full
+model of \cref{eq:idle} (\cref{tab:idle}).}{fig:adc-loading}
 
 \paragraph{Idle level.} In the steady state no current flows through the disc, and the DC
 path of a channel is the chain of \cref{fig:adc-loading} with one more element, which the
