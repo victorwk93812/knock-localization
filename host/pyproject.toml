@@ -8,6 +8,8 @@ dependencies = [
     "numpy>=2.0",
     "matplotlib>=3.9",
     "pygame-ce>=2.5.8",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.17.1",
 ]
 
 [dependency-groups]
@@ -18,4 +20,4 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["bench", "live"]
+pythonpath = ["bench", "live", "locate"]
