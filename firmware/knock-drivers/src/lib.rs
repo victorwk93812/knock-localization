@@ -34,11 +34,14 @@
 //! - [`piezo`]: piezo channel de-interleaving, trigger, window capture, onset and ring-down.
 //! - [`zone`]: Benchmark 1 zone decision (gains, argmax, crosstalk guard) and
 //!   the `HIT` / `FEAT` lines of the live protocol.
+//! - [`collect`]: collection mode: the `K` / `I` / `P` / `E` lines of the
+//!   raw-window protocol, piezo stream timing, accelerometer window cutting.
 
 #![cfg_attr(not(test), no_std)]
 #![warn(missing_docs)]
 
 pub mod bmi160;
+pub mod collect;
 pub mod fifo;
 pub mod lsm6dsl;
 pub mod piezo;
