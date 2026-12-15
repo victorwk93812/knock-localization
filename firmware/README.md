@@ -7,14 +7,15 @@ kit (STM32L475VG), built on [Embassy](https://embassy.dev).
 |---|---|
 | `knock-drivers` | `#![no_std]` sensor drivers and signal helpers. No HAL dependency; unit-tested on the host. |
 | `knock-bench` | Board support, test-report helpers and the bench-test binaries (`src/bin/tNN_*.rs`). |
-| `knock-app` | The application firmware. One binary, `knock_live`: Benchmark 1 live (zone of each knock as `HIT` / `FEAT` lines on the virtual COM port). Uses the `knock-bench` library. See [`docs/app/benchmark1.md`](../docs/app/benchmark1.md). |
+| `knock-app` | The application firmware, two binaries. `knock_live`: Benchmark 1 live (zone of each knock as `HIT` / `FEAT` lines on the virtual COM port), see [`docs/app/benchmark1.md`](../docs/app/benchmark1.md). `knock_collect`: collection mode (per knock the raw accelerometer windows of all nine sensors and the raw piezo window of all four discs, as `K` / `I` / `P` / `E` lines), see [`docs/app/collect.md`](../docs/app/collect.md). Both use the `knock-bench` library. |
 
 Status: everything here compiles and the `knock-drivers` tests pass on the host.
 **On hardware,** `t00` to `t06` and `t09` have run, on the breadboard before
 the plate was assembled; the saved logs and what each is worth are listed in
 [`docs/bench/results/README.md`](../docs/bench/results/README.md), the notes
 in [`docs/bench/STATUS.md`](../docs/bench/STATUS.md). **Not run on hardware
-yet:** `t07`, `t10`, `t13` and the application `knock_live`.
+yet:** `t07`, `t10`, `t13` and the applications `knock_live` and
+`knock_collect`.
 
 ## Build and test
 
@@ -72,6 +73,23 @@ check on the first run are in
 them, but only `i2c-100k` changes it, and at 100 kHz the bus is too slow for
 it.
 
+## Application: `knock_collect`
+
+```sh
+cargo run --release -p knock-app --bin knock_collect
+```
+
+Collection mode for the Benchmark 2 dataset: per knock, `K:<n>,<src>,<t_ms>`,
+the raw accelerometer rows `I:…` (20 per sensor), the raw piezo rows `P:…`
+(1100) and `E:<n>,<imu_rows>,<piezo_rows>,<flags>` on the virtual COM port
+(921600 8N1); `# ready` when it is armed (LED2 on). Run it on battery. The
+piezo trigger is the master and the accelerometer FIFOs are read one sensor
+at a time between reads of the piezo stream; the settings are in
+`knock-app/src/collect/config.rs`, the line format, the timing budget and
+what to check on the first run in
+[`docs/app/collect.md`](../docs/app/collect.md). Code shared with
+`knock_live` is in `knock-app/src/common.rs`.
+
 ## Bench tests
 
 | Binary | Test | Wiring | Checks |
@@ -125,7 +143,8 @@ mutex.
 | `running` | Streaming statistics: `Accum`, `AccelAccum` (mean, RMS, dynamic RMS without storing samples), `MinMaxMean`, `median`. |
 | `knock` | Knock capture: `SampleRing` (ring buffer with sample numbers and time anchor), `Baseline`, `Earliest`, `Refractory`, `extract_window`, `peak_dynamic`, `argmax`. |
 | `zone` | Benchmark 1 decision: `apply_gains`, `classify(scaled, ratio)` → `Decision` (`Zone(k)` / `Uncertain { first, second }` / `NoSignal`), `saturated(window)` (an axis ≥ 15.5 g); the lines of the live protocol as `Display` types `Banner`, `Hit`, `Feat`, `SaturatedNote`, with their maximum lengths. |
-| `piezo` | Four interleaved 12-bit channels: `frames`, `channel`, `deinterleave`, `IdleStats`, `SpikeCounter` (one-sample spikes), `Trigger` (per-channel baseline + threshold; fires on `TRIGGER_RUN` = 3 consecutive samples beyond it and reports the first, so one-sample spikes do not fire it), `Recorder` / `Window` (pre/post-trigger capture, optional peak-hold decimation after a 3-point median), `first_run`, `onset` + `onset_time_us` (k·σ for 3 samples in a row, interpolated, scan-skew corrected), `arrival_order`, `extremes` (flat-top / rail), `envelope`, `ring_down`. |
+| `collect` | Collection mode: the lines of the raw-window protocol as `Display` types (`Banner`, `Ready`, `Knock`, `ImuRow`, `PiezoRow`, `End` with `Flags`, the status lines `Status`, `Acquisition`, `Timing`) with their maximum lengths; `StreamClock` (MCU time of a piezo frame, lateness of a read); `imu_window` (cut a window around a trigger time out of a `SampleRing`); `newest_read_us`; `raw_to_mg`. |
+| `piezo` | Four interleaved 12-bit channels: `frames`, `channel`, `deinterleave`, `IdleStats`, `SpikeCounter` (one-sample spikes), `Trigger` (per-channel baseline + threshold; fires on `TRIGGER_RUN` = 3 consecutive samples beyond it and reports the first, so one-sample spikes do not fire it; `scan` = `find` + `track` in one cheap pass), `Recorder` / `Window` (pre/post-trigger capture, optional peak-hold decimation after a 3-point median; `extend_waiting` takes a whole quiet buffer), `first_run`, `onset` + `onset_time_us` (k·σ for 3 samples in a row, interpolated, scan-skew corrected), `arrival_order`, `extremes` (flat-top / rail), `envelope`, `ring_down`. |
 
 `init_accel_fifo` sets the project configuration: soft reset, accelerometer
 normal mode (gyroscope stays suspended), 400 Hz normal filter, ±16 g,
@@ -161,7 +180,7 @@ for sample in fifo::frames(&buf[..n]) {
 | `recovery` | `recover_pins(scl, sda)`; normally reached through `I2c1Port::recover()`. |
 | `report` | `Report` (`begin`, `check`, `pass`, `fail`, `finish`), macros `check!` `pass!` `fail!` `note!` `row!`, `Verdict`, `idle_blink`, `CsvWriter`. |
 | `scan`, `drivers` | Re-exports of `knock_drivers::scan` and `knock_drivers`. |
-| `imu` | The nine-sensor array: `bring_up(&mut port)` → `ImuArray`; `drain_round`, `drain`, `init_sensor` (configure, read back, check the FIFO fills; about 42 ms), `log_diagnostics`, `probe`, `flush_all`, `park`; `Fault` (`answered()` = present but not usable); `probe_pin(board.probe)` (Arduino D2 = PD14), `start_watchdog(board.iwdg, timeout)`, `take_watchdog_reset_flag`. The mux policy is documented at the top of `imu.rs`. |
+| `imu` | The nine-sensor array: `bring_up(&mut port)` → `ImuArray`; `drain_round`, `drain`, `drain_up_to` (bounded), `flush`, `init_sensor` (configure, read back, check the FIFO fills; about 42 ms), `log_diagnostics`, `probe`, `flush_all`, `park`; `Fault` (`answered()` = present but not usable); `probe_pin(board.probe)` (Arduino D2 = PD14), `start_watchdog(board.iwdg, timeout)`, `take_watchdog_reset_flag`. The mux policy is documented at the top of `imu.rs`. |
 | `piezo` | `Piezo::new(board.piezo)`: ADC1 scanning A0..A3 into a circular DMA buffer at exactly 100 kS/s per channel (2.5 µs scan skew); `read_chunk`, `idle`, `settle`, `capture`, `write_window`; `read_levels` for a one-off blocking readout; `PiezoIrqs`. Rate, sampling-time and idle-level derivation at the top of `piezo.rs`. |
 
 ### Sensor diagnostics
