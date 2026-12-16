@@ -478,6 +478,99 @@ impl Trigger {
             .enumerate()
             .find_map(|(i, f)| self.push(f).map(|fired| (i, fired)))
     }
+
+    /// True if no channel has a run in progress: the last frame pushed had
+    /// every channel within the threshold (or nothing was pushed since
+    /// [`Trigger::reset`]).
+    pub fn at_rest(&self) -> bool {
+        self.runs == [0; CHANNELS]
+    }
+
+    /// [`Trigger::find`] and, if nothing fired, [`Trigger::track`] in one
+    /// pass over the buffer: the same return value, and the same baselines
+    /// and runs afterwards, as
+    ///
+    /// ```ignore
+    /// let fired = trigger.find(buf);
+    /// if fired.is_none() { trigger.track(buf); }
+    /// ```
+    ///
+    /// It is cheaper on quiet data, which is what a program that waits for a
+    /// knock sees nearly all the time: a frame with every sample within the
+    /// threshold, arriving while no run is in progress, cannot change the
+    /// trigger's state, so it costs one comparison and one addition per
+    /// sample and [`Trigger::push`] is not called for it. A frame with a
+    /// sample beyond the threshold (a spike, or a knock) goes through
+    /// [`Trigger::push`], and so do the frames after it until every run has
+    /// ended.
+    pub fn scan(&mut self, interleaved: &[u16]) -> Option<(usize, Fired)> {
+        let limit = i32::from(self.threshold) << 8;
+        // The samples `push` leaves alone and `track` averages: `lo..=hi` in
+        // whole counts. `s·256 − b > limit` is `s > floor((b + limit) / 256)`,
+        // and `s·256 − b < −limit` is `s < ceil((b − limit) / 256)`. Kept as
+        // `lo` and `hi − lo`, so one unsigned comparison tests a sample; an
+        // empty band (threshold 0, baseline between two counts) becomes one
+        // that no 16-bit sample is in.
+        let mut lo = [0u32; CHANNELS];
+        let mut span = [0u32; CHANNELS];
+        for ch in 0..CHANNELS {
+            let hi = ((self.baseline_q8[ch] + limit) >> 8).min(i32::from(u16::MAX));
+            let low = ((self.baseline_q8[ch] - limit + 255) >> 8).max(0);
+            if low <= hi {
+                lo[ch] = low as u32;
+                span[ch] = (hi - low) as u32;
+            } else {
+                lo[ch] = 1 << 16;
+            }
+        }
+        let within = |sample: u16, ch: usize| u32::from(sample).wrapping_sub(lo[ch]) <= span[ch];
+
+        let mut sum = [0u64; CHANNELS];
+        let mut n = [0u32; CHANNELS];
+        let mut at_rest = self.at_rest();
+        let mut index = 0;
+        // In blocks short enough for 32-bit sums of 12-bit (or any 16-bit)
+        // samples.
+        for block in interleaved.chunks(CHANNELS << 15) {
+            let mut block_sum = [0u32; CHANNELS];
+            let mut block_n = [0u32; CHANNELS];
+            for frame in frames(block) {
+                let [a, b, c, d] = frame;
+                if at_rest && within(a, 0) && within(b, 1) && within(c, 2) && within(d, 3) {
+                    block_sum[0] = block_sum[0].wrapping_add(u32::from(a));
+                    block_sum[1] = block_sum[1].wrapping_add(u32::from(b));
+                    block_sum[2] = block_sum[2].wrapping_add(u32::from(c));
+                    block_sum[3] = block_sum[3].wrapping_add(u32::from(d));
+                } else {
+                    for ch in 0..CHANNELS {
+                        if within(frame[ch], ch) {
+                            block_sum[ch] = block_sum[ch].wrapping_add(u32::from(frame[ch]));
+                        } else {
+                            // Left out of the mean.
+                            block_n[ch] = block_n[ch].wrapping_sub(1);
+                        }
+                    }
+                    if let Some(fired) = self.push(frame) {
+                        return Some((index, fired));
+                    }
+                    at_rest = self.at_rest();
+                }
+                index += 1;
+            }
+            let frames_in_block = (block.len() / CHANNELS) as u32;
+            for ch in 0..CHANNELS {
+                sum[ch] += u64::from(block_sum[ch]);
+                n[ch] += frames_in_block.wrapping_add(block_n[ch]);
+            }
+        }
+        for (b, (sum, n)) in self.baseline_q8.iter_mut().zip(sum.into_iter().zip(n)) {
+            if n != 0 {
+                let mean_q8 = ((sum << 8) / u64::from(n)) as i32;
+                *b += (mean_q8 - *b) / 4;
+            }
+        }
+        None
+    }
 }
 
 /// Pre/post-trigger window capture.
@@ -654,6 +747,44 @@ impl<'a> Recorder<'a> {
             }
         }
         self.is_done()
+    }
+
+    /// Feed every frame of an interleaved buffer in which the trigger did
+    /// not fire: the same as [`Recorder::push_lagged`] with `None` for each
+    /// frame, and the same state afterwards. Returns [`Recorder::is_done`].
+    ///
+    /// While the recorder waits for a trigger at full rate (`decim == 1`)
+    /// the frames are copied in at most two pieces, and only the newest
+    /// [`Recorder::capacity`] of them: a program that waits for a knock can
+    /// hand over each quiet buffer whole. Otherwise (decimating, or after
+    /// the trigger) the frames are pushed one by one.
+    pub fn extend_waiting(&mut self, interleaved: &[u16]) -> bool {
+        if self.decim != 1 || self.remaining.is_some() {
+            for frame in frames(interleaved) {
+                if self.push_lagged(frame, None) {
+                    break;
+                }
+            }
+            return self.is_done();
+        }
+        let capacity = self.capacity();
+        let count = interleaved.len() / CHANNELS;
+        let Some(newest) = frames(interleaved).last() else {
+            return false;
+        };
+        // Frames before `skip` would be overwritten by later ones.
+        let skip = count.saturating_sub(capacity);
+        let kept = &interleaved[skip * CHANNELS..count * CHANNELS];
+        let at = (self.write + skip) % capacity;
+        let first = (capacity - at).min(count - skip) * CHANNELS;
+        self.ring[at * CHANNELS..at * CHANNELS + first].copy_from_slice(&kept[..first]);
+        self.ring[..kept.len() - first].copy_from_slice(&kept[first..]);
+        self.write = (self.write + count) % capacity;
+        self.stored = self.stored.saturating_add(count).min(capacity);
+        // What `push_lagged` leaves behind after the last frame.
+        self.bin = newest;
+        self.bin_len = 0;
+        false
     }
 
     /// The captured window, oldest entry first. `None` until
@@ -1951,5 +2082,185 @@ mod tests {
         assert_eq!(ring_down(&s, 2048.0, 20.0, 2, 1), RingDown::Quiet);
         assert_eq!(ring_down(&s, 2048.0, 20.0, 9, 1), RingDown::Quiet);
         assert_eq!(ring_down(&[], 2048.0, 20.0, 0, 1), RingDown::Quiet);
+    }
+
+    /// Small deterministic generator for the equivalence tests below.
+    struct Lcg(u64);
+
+    impl Lcg {
+        fn next(&mut self) -> u32 {
+            self.0 = self
+                .0
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (self.0 >> 33) as u32
+        }
+
+        /// A value in `0..n`.
+        fn below(&mut self, n: u32) -> u32 {
+            self.next() % n
+        }
+    }
+
+    /// Frames of noise around 1900 counts with one-sample spikes, pairs of
+    /// them, and now and then a longer excursion, on either side.
+    fn noisy_stream(rng: &mut Lcg, frames: usize) -> Vec<u16> {
+        let mut out = Vec::with_capacity(frames * CHANNELS);
+        let mut burst = [0u32; CHANNELS];
+        let mut side = [1i32; CHANNELS];
+        for _ in 0..frames {
+            for ch in 0..CHANNELS {
+                if burst[ch] == 0 && rng.below(40) == 0 {
+                    burst[ch] = match rng.below(12) {
+                        0 => 3 + rng.below(4),
+                        1 | 2 => 2,
+                        _ => 1,
+                    };
+                    side[ch] = if rng.below(2) == 0 { 1 } else { -1 };
+                }
+                let noise = rng.below(7) as i32 - 3;
+                let mut value = 1900 + 4 * ch as i32 + noise;
+                if burst[ch] > 0 {
+                    burst[ch] -= 1;
+                    // Around the threshold of 60, so some samples of a
+                    // burst fall just inside it.
+                    value += side[ch] * (55 + rng.below(12) as i32);
+                }
+                out.push(value as u16);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn scan_is_find_then_track() {
+        let mut rng = Lcg(7);
+        let mut fired_buffers = 0;
+        let mut quiet_buffers = 0;
+        for round in 0..400 {
+            let mut reference = Trigger::new(60);
+            let mut fast = Trigger::new(60);
+            // A baseline with a fraction, so the band limits are not whole
+            // counts after the first quiet buffer.
+            reference.set_baseline([1900, 1904, 1908, 1912]);
+            fast.set_baseline([1900, 1904, 1908, 1912]);
+            for _ in 0..6 {
+                let len = 1 + rng.below(if round % 2 == 0 { 30 } else { 300 }) as usize;
+                let buf = noisy_stream(&mut rng, len);
+                let expected = reference.find(&buf);
+                if expected.is_none() {
+                    reference.track(&buf);
+                    quiet_buffers += 1;
+                } else {
+                    fired_buffers += 1;
+                }
+                assert_eq!(fast.scan(&buf), expected);
+                assert_eq!(fast, reference, "state differs after a buffer");
+            }
+        }
+        // Both outcomes were exercised.
+        assert!(fired_buffers > 50, "{fired_buffers}");
+        assert!(quiet_buffers > 50, "{quiet_buffers}");
+    }
+
+    #[test]
+    fn scan_handles_edge_buffers() {
+        let mut reference = Trigger::new(0);
+        let mut fast = Trigger::new(0);
+        // Threshold 0 and a fractional baseline: no sample is "within".
+        for t in [&mut reference, &mut fast] {
+            t.set_baseline([2048; CHANNELS]);
+            t.track(&[2049, 2049, 2049, 2049]);
+            t.reset();
+        }
+        let buf = interleave([&[2048, 2048, 2048], &[2048; 3], &[2048; 3], &[2048; 3]]);
+        let expected = reference.find(&buf);
+        assert_eq!(fast.scan(&buf), expected);
+        assert_eq!(fast, reference);
+
+        // Empty buffers and a partial frame change nothing.
+        let mut t = Trigger::new(60);
+        let before = t;
+        assert_eq!(t.scan(&[]), None);
+        assert_eq!(t.scan(&[4000, 4000, 4000]), None);
+        assert_eq!(t, before);
+
+        // A run that began in the previous buffer fires in this one.
+        let mut t = Trigger::new(60);
+        t.set_baseline([1900; CHANNELS]);
+        let rise = interleave([&[1900, 2000, 2000], &[1900; 3], &[1900; 3], &[1900; 3]]);
+        assert_eq!(t.scan(&rise), None);
+        assert!(!t.at_rest());
+        let more = interleave([&[2000, 2000], &[1900; 2], &[1900; 2], &[1900; 2]]);
+        assert_eq!(t.scan(&more), Some((0, Fired { channel: 0, lag: 2 })));
+    }
+
+    #[test]
+    fn at_rest_follows_the_runs() {
+        let mut t = Trigger::new(60);
+        t.set_baseline([1900; CHANNELS]);
+        assert!(t.at_rest());
+        assert_eq!(t.push([1900, 1900, 1800, 1900]), None);
+        assert!(!t.at_rest());
+        assert_eq!(t.push([1900; CHANNELS]), None);
+        assert!(t.at_rest());
+        t.push([2000, 1900, 1900, 1900]);
+        t.reset();
+        assert!(t.at_rest());
+    }
+
+    #[test]
+    fn extend_waiting_is_push_per_frame() {
+        let mut rng = Lcg(99);
+        for round in 0..200 {
+            let pre = rng.below(12) as usize;
+            let post = 1 + rng.below(12) as usize;
+            let decim = if round % 5 == 4 { 3 } else { 1 };
+            let mut storage_a = vec![0u16; (pre + post) * CHANNELS];
+            let mut storage_b = vec![0u16; (pre + post) * CHANNELS];
+            let mut a = Recorder::new(&mut storage_a, pre, post, decim).unwrap();
+            let mut b = Recorder::new(&mut storage_b, pre, post, decim).unwrap();
+            a.arm([1900; CHANNELS]);
+            b.arm([1900; CHANNELS]);
+            // Quiet buffers of every length, shorter and longer than the ring.
+            for _ in 0..4 {
+                let len = rng.below(3 * (pre + post) as u32 + 2) as usize;
+                let buf = noisy_stream(&mut rng, len);
+                for frame in frames(&buf) {
+                    a.push_lagged(frame, None);
+                }
+                assert!(!b.extend_waiting(&buf));
+            }
+            // The trigger, with a lag, then the post part in one buffer.
+            let lag = rng.below(3) as usize;
+            let trigger_frame = [2000, 1900, 1900, 1900];
+            let accepted = a.push_lagged(trigger_frame, Some(lag)) || a.triggered();
+            b.push_lagged(trigger_frame, Some(lag));
+            assert_eq!(b.triggered(), a.triggered());
+            let tail = noisy_stream(&mut rng, (post + 2) * decim);
+            for frame in frames(&tail) {
+                a.push_lagged(frame, None);
+            }
+            b.extend_waiting(&tail);
+            assert_eq!(a.is_done(), b.is_done());
+            if accepted {
+                let wa: Vec<Frame> = a.window().unwrap().frames().collect();
+                let wb: Vec<Frame> = b.window().unwrap().frames().collect();
+                assert_eq!(wa, wb, "pre {pre} post {post} decim {decim} lag {lag}");
+            }
+        }
+    }
+
+    #[test]
+    fn extend_waiting_keeps_the_newest_frames() {
+        let mut storage = [0u16; 4 * CHANNELS];
+        let mut r = Recorder::new(&mut storage, 3, 1, 1).unwrap();
+        r.arm([0; CHANNELS]);
+        let buf: Vec<u16> = (0..10u16).flat_map(|i| [i, i, i, i]).collect();
+        assert!(!r.extend_waiting(&buf));
+        assert!(!r.extend_waiting(&[]));
+        assert!(r.push_lagged([10; CHANNELS], Some(0)));
+        let w: Vec<Frame> = r.window().unwrap().frames().collect();
+        assert_eq!(w, [[7; 4], [8; 4], [9; 4], [10; 4]]);
     }
 }

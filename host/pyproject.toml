@@ -20,4 +20,4 @@ package = false
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["bench", "live", "locate"]
+pythonpath = ["bench", "live", "collect", "locate"]
