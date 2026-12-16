@@ -502,6 +502,13 @@ def test_piezo_clipping_and_onsets():
     hard = kc_checks.check_knock(imu, piezo, s.imu_pre, s.piezo_pre, (12.0, -4.0))
     assert 0 in hard.clipped and piezo.min() == 0 and piezo.max() == 4095 and "clipped (P0" in hard.piezo_text()
 
+    # The check uses the guard of capture.py: an onset 40 samples before the
+    # trigger (inside the guard) is found where it is, on the channel that triggered.
+    assert kc_checks.capture.onset_baseline_len(s.piezo_pre) == s.piezo_pre - kc_checks.capture.ONSET_GUARD_SAMPLES
+    early = piezo.copy()
+    early[s.piezo_pre - 40 : s.piezo_pre, 0] = early[: s.piezo_pre - 50, 0].mean() + 30
+    assert -41.0 < kc_checks.piezo_onsets(early, s.piezo_pre)[0] <= -40.0
+
     quiet = piezo.copy()
     quiet[:, 2] = 2040  # a dead channel
     quiet[500, 2] = 2100  # with a one-sample spike, which is not an onset

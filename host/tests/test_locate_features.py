@@ -199,6 +199,12 @@ def test_an_onset_shortly_before_the_trigger_is_found():
     # missed (or, with a smaller step, put at the trigger).
     unguarded = features.onset_us(x, PRE, RATE, 0, FeatureConfig(onset_guard=0))
     assert not -130.0 <= unguarded <= -120.0
+    # The guard is the one of capture.py (t10 and the collection check use it
+    # too): an onset 0.4 ms before the trigger is still found at its place.
+    assert FeatureConfig().onset_guard == capture.ONSET_GUARD_SAMPLES
+    assert features.baseline_length(PRE, FeatureConfig()) == capture.onset_baseline_len(PRE)
+    x = helpers.with_step(helpers.quiet_channel(), 60, 40.0)
+    assert -410.0 <= features.onset_us(x, PRE, RATE, 0) <= -400.0
 
 
 def burst(start: int, amplitude: float = 200.0, freq: float = 4000.0, length: int = 1100, seed: int = 0) -> np.ndarray:

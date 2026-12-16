@@ -47,8 +47,11 @@ class FeatureConfig:
     #: Samples at the end of the pre-trigger part that are not used as
     #: baseline and where an onset may already lie. The firmware triggers at
     #: 60 counts, the onset threshold is lower, so the onset of the first
-    #: channel is a little before the trigger. GUESS: 30 samples = 0.3 ms.
-    onset_guard: int = 30
+    #: channel is a little before the trigger. Default: the guard of t10 and
+    #: of the collection check (`capture.ONSET_GUARD_SAMPLES`, 50 samples =
+    #: 0.5 ms; measured on bench taps, not yet on plate knocks). Kept as a
+    #: setting only so that its effect on a data set can be tried.
+    onset_guard: int = capture.ONSET_GUARD_SAMPLES
     #: Band-pass applied before the onset search, (low, high) in Hz, or None
     #: for the raw samples. Proposal section 6 suggests 2-8 kHz. GUESS: both
     #: whether to filter and the band. The filter is causal (no zero-phase
@@ -187,10 +190,9 @@ def _bandpassed(samples: np.ndarray, baseline: float, sos: np.ndarray) -> np.nda
 
 def baseline_length(piezo_pre: int, cfg: FeatureConfig) -> int:
     """Samples at the start of a piezo window used as its baseline: the
-    pre-trigger part without the guard, or all of it if that leaves fewer
-    than 8 samples."""
-    n = int(piezo_pre) - int(cfg.onset_guard)
-    return n if n >= 8 else int(piezo_pre)
+    pre-trigger part without the guard, at least half of it
+    (`capture.onset_baseline_len`)."""
+    return capture.onset_baseline_len(piezo_pre, cfg.onset_guard)
 
 
 def onset_us(

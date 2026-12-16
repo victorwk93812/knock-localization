@@ -71,6 +71,18 @@ ONSET_RUN = 3
 #: neighbours are not, is a one-sample spike and is left out of the baseline
 #: statistics (`SPIKE_COUNTS` in the firmware).
 SPIKE_COUNTS = 15.0
+#: Samples at the end of the pre-trigger part of a full-rate piezo window that
+#: are neither baseline nor skipped by the onset search (50 samples = 0.5 ms
+#: at 100 kS/s): `ONSET_GUARD` in `knock_drivers::piezo`, where the reasoning
+#: and the measurement are written down. In short: the trigger fires at 60
+#: counts, the onset rule at max(8 sigma, 6 counts), so on the channel that
+#: triggered the onset lies before the trigger and the last pre-trigger
+#: samples already hold the knock. In the t09 recordings of 10 December 2026
+#: that lead was 0.8 to 27.7 samples in the 35 quiet windows that fire at the
+#: trigger row (median 3.0), 38.9 at most in any quiet window. Every user of
+#: the onset rule on the host takes the guard from here (`onset_baseline_len`):
+#: this file, `collect/kc_checks.py` and `locate/features.py`.
+ONSET_GUARD_SAMPLES = 50
 
 #: Accelerometer layout: corners, and the pairs that must match for a centre knock.
 #: Sensors 0..8 are the BMI160s I0..I8; in t06 sensor 9 is the table reference
@@ -871,6 +883,17 @@ def baseline_stats(baseline: np.ndarray) -> tuple[float, float]:
     return float(base[keep].mean()), float(base[keep].std())
 
 
+def onset_baseline_len(pre: int, guard: int = ONSET_GUARD_SAMPLES) -> int:
+    """Samples at the start of a window with `pre` pre-trigger samples that
+    are the baseline of the onset rule: the pre-trigger part without its last
+    `guard` samples, but never less than half of it (100 -> 50, 30 -> 15,
+    1 -> 1). The onset search starts where the baseline ends, so an onset can
+    lie up to `guard` samples before the trigger. Same rule as the firmware
+    (`knock_drivers::piezo::onset_baseline_len`)."""
+    pre = max(int(pre), 0)
+    return pre - min(max(int(guard), 0), pre // 2)
+
+
 def onset_position(
     samples: np.ndarray, baseline_len: int, k_sigma: float, min_threshold: float
 ) -> float:
@@ -879,7 +902,16 @@ def onset_position(
     max(k*sigma, min) from the baseline mean, on the same side; linearly
     interpolated; NaN if none. One-sample spikes are neither an onset nor
     part of the baseline's sigma. Same rule as the firmware
-    (`knock_drivers::piezo::onset`)."""
+    (`knock_drivers::piezo::onset`).
+
+    The baseline is `samples[:baseline_len]` and the search starts at
+    `baseline_len`. For a window with `pre` pre-trigger samples pass
+    `onset_baseline_len(pre)`, not `pre`: on the channel that triggered, the
+    onset lies before the trigger, and with `baseline_len = pre` its first
+    samples would raise sigma and the onset could not be earlier than the
+    trigger. A signal that needs longer than the guard from the onset level
+    to the trigger level is not covered: its first samples are in the
+    baseline again, raise sigma, and the onset is found late or not at all."""
     if baseline_len <= 0 or baseline_len >= len(samples):
         return float("nan")
     mean, sigma = baseline_stats(samples[:baseline_len])
@@ -892,14 +924,21 @@ def onset_position(
     return i - 1 + fraction
 
 
+def _step_us(knock: PiezoKnock) -> float:
+    return float(np.median(np.diff(knock.t_us))) if len(knock.t_us) > 1 else 10.0
+
+
 def host_onsets_us(knock: PiezoKnock, skew_us: float = PIEZO_SKEW_US) -> np.ndarray:
     """Onset time per channel in microseconds relative to the trigger, with
-    the scan skew applied (channel k is sampled k*skew after channel 0)."""
-    pre = knock.pre
-    step = float(np.median(np.diff(knock.t_us))) if len(knock.t_us) > 1 else 10.0
+    the scan skew applied (channel k is sampled k*skew after channel 0).
+    Baseline and search start leave out the guard before the trigger
+    (`onset_baseline_len`), so the time of the channel that triggered is
+    normally negative."""
+    baseline_len = onset_baseline_len(knock.pre)
+    step = _step_us(knock)
     out = np.full(4, np.nan)
     for ch in range(4):
-        pos = onset_position(knock.counts[:, ch], pre, ONSET_K_SIGMA, ONSET_MIN_COUNTS)
+        pos = onset_position(knock.counts[:, ch], baseline_len, ONSET_K_SIGMA, ONSET_MIN_COUNTS)
         if not math.isnan(pos):
             out[ch] = float(knock.t_us[0]) + pos * step + ch * skew_us
     return out
@@ -981,6 +1020,10 @@ def analyze_piezo(run: Run, opts: Options) -> Analysis:
             text += table(
                 ["knock", "src"] + [f"t{c}" for c in range(4)] + [f"dt{c}" for c in range(4)] + ["order"],
                 orows,
+            )
+            text += (
+                "\n(negative = before the trigger: normal for the first channel, which passes the onset level"
+                " before the trigger level)"
             )
             data["onsets_us"] = onsets
         if ring:

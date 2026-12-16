@@ -92,6 +92,40 @@ and the tests without a binary (T8, T11, T12, T14).
     first stays beyond it for three samples. The 60 Hz interference with the
     charger (below) is a slow signal and is **not** removed by this.
 
+- **2026-12-16: the onset search of t10 starts 0.5 ms before the trigger.**
+  Changed in the firmware and in `capture.py`, tested on the host; **not yet
+  run on hardware.**
+  - The flaw: the trigger fires at 60 counts, the onset rule at max(8 σ, 6
+    counts). On the disc that triggers, the onset is therefore before the
+    trigger. The search began at the trigger entry, so that onset could not
+    be earlier than 0, and the knock's first samples were part of σ. Both
+    errors fall on the nearest disc only: every arrival-time difference
+    (T10, method 2c of Benchmark 2) was too small.
+  - The fix: the last 50 samples (0.5 ms) before the trigger are a guard
+    (`ONSET_GUARD` in `knock_drivers::piezo`, `ONSET_GUARD_SAMPLES` in
+    `capture.py`). Mean and σ come from the 50 samples before it, the search
+    starts where they end. The first channel's onset is now normally
+    negative. The CSV columns and the `onsets_us` line are unchanged. T11
+    (long window) is not affected: its ring-down is counted from the trigger
+    and uses the trigger's tracked baseline, not the pre-trigger entries.
+  - Where the 50 comes from: the seven t09 recordings of 10 December (taps on
+    the discs on the bench; 216 complete windows, 60 that fire the present
+    trigger). In the 35 quiet windows that fire at the trigger row the onset
+    of the firing channel lies 0.8 to 27.7 samples before the trigger (median
+    3.0, 90 % within 16, the 22 hard taps within 17.4); the longest of all is
+    38.9 samples, a weak signal (peak 107 counts). With the old rule the same
+    35 onsets were later by 2.4 samples in the median, by 10 samples (100 µs)
+    or more in 6, and 3 had no onset at all.
+  - **Not known:** the rise time of knocks on the assembled plate, above all
+    centre knocks (13.9 cm to every disc). A signal that needs more than
+    0.5 ms from 6 to 60 counts is in the baseline again and its onset comes
+    out late or missing; the weak, slow signal in
+    `firmware/knock-drivers/testdata/t09_knock.csv` is one. If the first t10
+    files show that, the guard and the 1 ms before the trigger (`PRE`) have
+    to grow together, for example to 1 ms and 2 ms.
+  - One guard on the host: `collect/kc_checks.py` (had 20 samples) and
+    `locate/features.py` (had 30) now take it from `capture.py`.
+
 - **2026-12-09: bias values changed after the first runs on hardware.** Bias
   resistor per channel 1 MΩ → **100 kΩ**; VMID divider 100 kΩ + 100 kΩ →
   **10 kΩ + 10 kΩ**. The ADC, sampling each channel 100 000 times a second,
@@ -174,8 +208,9 @@ and the tests without a binary (T8, T11, T12, T14).
 - **The window starts 1 ms before the trigger.** The center is now 13.9 cm
   from every disc. If a weak, spread-out wave front needs more than 1 ms to
   grow from the onset level to the trigger level (60 counts), the onset lies
-  before the window. Not seen yet, because not run; the t10 page says what it
-  would look like.
+  before the window; if it needs more than 0.5 ms, it lies before the onset
+  guard (see the note of 2026-12-16 under t09) and comes out late. Not seen
+  yet, because not run; the t10 page says what it would look like.
 
 ## Notes on the sensor bus (I2C1)
 
@@ -318,6 +353,7 @@ Paste the whole line when reporting a fault. The full bit-by-bit table is in
 | t06 | sensor flagged when noisier than 3 × the median | experience |
 | t09, t10 | trigger 60 counts for 3 samples in a row; idle RMS limit 8 counts | first t09 log; the 3 samples from the t09 log of 10 December |
 | t10 | onset = 8 σ of the pre-trigger noise, at least 6 counts, for 3 samples in a row | first t10 log |
+| t10 | onset guard: the last 0.5 ms (50 samples) before the trigger are not noise, and the onset is searched from there | first t10 log: the first channel's onset times, and whether a channel moves before −500 µs |
 | t05, t07, t10 | 300 ms between knocks | t10 long window (T11) |
 
 ## Values not checked against a primary source
