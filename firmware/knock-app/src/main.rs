@@ -77,35 +77,33 @@
 #![no_std]
 #![no_main]
 
+mod common;
 mod config;
 
 use core::fmt;
 
 use embassy_executor::Spawner;
 use embassy_time::{Duration, Instant, Ticker};
-use embedded_io_async::Write;
 use knock_bench::board::{self, Board};
 use knock_bench::bus::TimeoutI2c;
-use knock_bench::imu::{self, Fault, ROUND_PERIOD, SENSORS, Secs, Silence};
+use knock_bench::imu::{self, Fault, ROUND_PERIOD, SENSORS, Secs};
 use knock_bench::note;
-use knock_bench::report::{CSV_LINE_CAP, CsvWriter};
-use knock_drivers::health::OutageTracker;
-use knock_drivers::knock::{self, Baseline, Earliest, Refractory, SampleRing, WindowError};
+use knock_bench::report::CSV_LINE_CAP;
+use knock_drivers::knock::{self, Earliest, Refractory, WindowError};
 use knock_drivers::zone::{self, Banner, Decision, Feat, Hit, Peaks, SaturatedNote};
 use knock_drivers::{Accel, bmi160};
 
+use crate::common::{Link, RING, Sensor, retry_after};
 use crate::config::{
     BANNER_EVERY, COLLECT_TIMEOUT, FAIL_ROUNDS, GAINS, LED_FLASH, POST, PRE, PROBE_BACKOFF,
-    PROBE_INTERVAL, QUIET_ROUNDS, RATIO, RECOVERIES_LOGGED, REFRACTORY, REINIT_RETRY, SETTLE,
-    STATUS_MIN_GAP, TRIGGER_MG, WATCHDOG_TIMEOUT,
+    PROBE_INTERVAL, RATIO, RECOVERIES_LOGGED, REFRACTORY, STATUS_MIN_GAP, TRIGGER_MG,
+    WATCHDOG_TIMEOUT,
 };
 
 /// Version printed in the start-up line.
 const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Window length in samples.
 const WINDOW: usize = PRE + POST;
-/// Ring buffer length per sensor (320 ms at 400 Hz), as in t07.
-const RING: usize = 128;
 
 /// The start-up line: the settings in use.
 const BANNER: Banner<'static> = Banner {
@@ -153,78 +151,6 @@ const WORST_ROUND: Duration = Duration::from_micros(
 );
 // The IWDG runs from the LSI oscillator, which may be several percent fast.
 const _: () = assert!(WORST_ROUND.as_micros() * 100 <= WATCHDOG_TIMEOUT.as_micros() * 85);
-
-/// What is kept per sensor.
-struct Sensor {
-    /// The newest samples.
-    ring: SampleRing<RING>,
-    /// Gravity estimate for the trigger.
-    baseline: Baseline,
-    /// Out of the readout (not answering, or not usable) since when.
-    outage: OutageTracker,
-    /// When frames last arrived, for "answers but delivers nothing".
-    silence: Silence,
-    /// Earliest time of the next probe while the sensor is out.
-    next_probe: Instant,
-    /// Frames stamped before this time are dropped (start-up after a
-    /// re-initialisation).
-    settle_until: Instant,
-    /// Readout rounds in a row that failed.
-    fail_rounds: u8,
-    /// Readout rounds in a row that returned an empty FIFO.
-    quiet_rounds: u8,
-}
-
-impl Sensor {
-    const fn new() -> Self {
-        Self {
-            ring: SampleRing::new(),
-            baseline: Baseline::new(),
-            outage: OutageTracker::new(),
-            silence: Silence::new(),
-            next_probe: Instant::MIN,
-            settle_until: Instant::MIN,
-            fail_rounds: 0,
-            quiet_rounds: 0,
-        }
-    }
-
-    /// True if the last readout worked and the sensor is delivering frames:
-    /// a knock waits for this sensor's window.
-    const fn delivering(&self) -> bool {
-        self.fail_rounds == 0 && self.quiet_rounds < QUIET_ROUNDS
-    }
-
-    /// The sensor was re-initialised at `back`: its old samples do not
-    /// connect to the new ones, the chip starts up again, and the baseline
-    /// is primed by the first frame after the settling time.
-    fn restart(&mut self, back: Instant) {
-        self.ring = SampleRing::new();
-        self.baseline = Baseline::new();
-        self.settle_until = back + SETTLE;
-        self.fail_rounds = 0;
-        self.quiet_rounds = 0;
-    }
-
-    /// The sensor leaves the readout at `now`; the next probe is due after
-    /// `wait`. Returns true if this starts a new outage.
-    fn take_out(&mut self, now: Instant, wait: Duration) -> bool {
-        self.silence.end(now.as_micros());
-        self.next_probe = now + wait;
-        self.outage.fail(now.as_micros())
-    }
-}
-
-/// How long to wait before probing a sensor again after `fault`.
-fn retry_after(fault: Fault) -> Duration {
-    if fault.is_timeout() {
-        PROBE_BACKOFF
-    } else if fault.answered() {
-        REINIT_RETRY
-    } else {
-        PROBE_INTERVAL
-    }
-}
 
 /// A triggered knock whose post-trigger samples are still arriving.
 struct Pending {
@@ -309,30 +235,6 @@ impl fmt::Display for Status {
             " i2c_errors={} bus_recoveries={} reinits={}",
             self.counters.i2c_errors, self.counters.bus_recoveries, self.counters.reinits
         )
-    }
-}
-
-/// The line output to the host. A line that cannot be sent is counted and
-/// the program goes on: the next knock may get through.
-struct Link<W> {
-    csv: CsvWriter<W>,
-    /// Lines that could not be sent.
-    failed: u32,
-}
-
-impl<W: Write> Link<W> {
-    const fn new(out: W) -> Self {
-        Self {
-            csv: CsvWriter::new(out),
-            failed: 0,
-        }
-    }
-
-    /// Send one line (the terminator is added).
-    async fn line(&mut self, line: fmt::Arguments<'_>) {
-        if self.csv.row(line).await.is_err() {
-            self.failed = self.failed.saturating_add(1);
-        }
     }
 }
 

@@ -616,6 +616,56 @@ impl ImuArray {
         })
     }
 
+    /// Read at most `max_frames` frames from sensor `k`'s FIFO, oldest
+    /// first, and leave the rest in the FIFO for the next read.
+    ///
+    /// Like [`ImuArray::drain`], but the burst is bounded, so the time the
+    /// transfer blocks is bounded too (`knock_collect` reads the piezo
+    /// stream between sensors). [`Drain::level_bytes`] is the level before
+    /// the read: `level_bytes / 6 − frames.len()` frames were left behind,
+    /// and the newest frame *read* is that many output periods older than
+    /// [`Drain::at`].
+    pub async fn drain_up_to<I, E>(
+        &mut self,
+        i2c: &mut I,
+        k: usize,
+        max_frames: usize,
+    ) -> Result<Drain<'_>, Fault>
+    where
+        I: I2c<Error = BusError<E>>,
+        E: embedded_hal::i2c::Error,
+    {
+        self.select(i2c, k).await?;
+        let imu = sensor(k);
+        let bus = |e: BusError<E>| Fault::Bus(classify(&e));
+        let level_bytes = imu.fifo_len(i2c).await.map_err(bus)?;
+        let at = Instant::now();
+        let frames = (usize::from(level_bytes) / fifo::FRAME_LEN)
+            .min(max_frames)
+            .min(DRAIN_BUF_LEN / fifo::FRAME_LEN);
+        let n = frames * fifo::FRAME_LEN;
+        imu.read_fifo(i2c, &mut self.buf[..n]).await.map_err(bus)?;
+        Ok(Drain {
+            frames: fifo::frames(&self.buf[..n]),
+            level_bytes,
+            at,
+        })
+    }
+
+    /// Discard the FIFO contents of sensor `k` (one mux write for I0..I7 and
+    /// one command write).
+    pub async fn flush<I, E>(&self, i2c: &mut I, k: usize) -> Result<(), Fault>
+    where
+        I: I2c<Error = BusError<E>>,
+        E: embedded_hal::i2c::Error,
+    {
+        self.select(i2c, k).await?;
+        sensor(k)
+            .flush_fifo(i2c)
+            .await
+            .map_err(|e| Fault::Bus(classify(&e)))
+    }
+
     /// Drain the FIFO of every ready sensor in the order I0..I8 and hand each
     /// result to `sink(k, result)`.
     ///
