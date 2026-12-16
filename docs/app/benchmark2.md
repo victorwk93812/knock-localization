@@ -37,7 +37,7 @@ uv run python -m locate evaluate ../data/collect-synthetic --out ../data/locate/
 | `--band LOW HIGH` | Band-pass (Hz) before the onset search | off (raw samples) |
 | `--times onset\|xcorr` | Arrival times for 2c and 2d: threshold onsets or cross-correlation | `onset` |
 | `--onset-k-sigma`, `--onset-min-counts` | Onset threshold: max(k·σ, minimum) | 8, 6 (as t10) |
-| `--onset-guard` | Pre-trigger samples in which an onset may already lie | 30 |
+| `--onset-guard` | Pre-trigger samples in which an onset may already lie | 50 |
 | `--main-set` | `set` of the sessions to train on | `main` |
 | `--folds`, `--seed` | Folds of the random and leave-points-out splits; seed of folds and models | 5, 0 |
 | `--methods` | Comma-separated subset of `floor,b1,2a,2b,2b+gains,2c,2d-knn,2d-gp,2d-mlp` | all |
@@ -166,7 +166,7 @@ the method:
 | Parameter | Value | Why it is a guess |
 |---|---|---|
 | Onset threshold | max(8σ, 6 counts), 3 samples | The values of t10; never checked on knocks on the plate. A weak, far channel crosses later than a strong, near one |
-| `onset_guard` | 30 samples (0.3 ms) | The trigger fires at 60 counts, the onset threshold is lower, so the first onset is before the trigger. How much earlier is not measured |
+| `onset_guard` | 50 samples (0.5 ms), the value of `capture.ONSET_GUARD_SAMPLES` | The trigger fires at 60 counts, the onset threshold is lower, so the first onset is before the trigger. Measured on taps on the bench on 10 December 2026: at most 39 samples earlier. Not measured on the assembled plate |
 | Band-pass | off; `--band 2000 8000` for the proposal's band | Whether filtering helps, and which band. The filter is causal on purpose: a zero-phase filter spreads the burst backwards and moves the first arrival |
 | v_eff | one number, fitted | Bending waves are dispersive (speed ∝ √f); the front spreads with distance. One speed is the proposal's model, not the plate's |
 | Cross-correlation window, largest lag | 1 ms, 2.8 ms | Bursts at two discs differ in shape; an echo follows 0.1–0.2 ms after the direct wave |
