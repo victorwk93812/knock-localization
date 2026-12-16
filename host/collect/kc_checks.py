@@ -11,7 +11,8 @@ right, and are the piezo channels usable? Pure functions of the arrays.
 - **Piezo.** A channel with a sample at 0 or 4095 is clipped. The onset of
   each channel is looked for with the rule of `bench/capture.py`
   (`onset_position`: three samples in a row beyond max(8 sigma, 6 counts),
-  one-sample spikes ignored).
+  one-sample spikes ignored), with its baseline and its guard before the
+  trigger (`capture.onset_baseline_len`, `capture.ONSET_GUARD_SAMPLES`).
 """
 
 from __future__ import annotations
@@ -35,11 +36,6 @@ PLATE_CM = live_protocol.PLATE_CM
 CELL_CM = (PLATE_CM[0] / 3, PLATE_CM[1] / 3)
 
 DEFAULT_MAX_CELLS = 1.0
-
-#: The trigger fires on the third sample beyond the firmware's threshold, so
-#: the last samples before sample 0 can already hold the knock on the channel
-#: that triggered. They are kept out of the baseline of the onset search.
-ONSET_GUARD_SAMPLES = 20
 
 
 def imu_peaks(imu_mg: np.ndarray, imu_pre: int) -> np.ndarray:
@@ -74,10 +70,13 @@ def piezo_clipped(piezo: np.ndarray) -> list[int]:
 
 def piezo_onsets(piezo: np.ndarray, piezo_pre: int) -> np.ndarray:
     """Onset per channel as a sample number relative to the trigger (not
-    corrected for the scan skew); NaN where none is found."""
+    corrected for the scan skew); NaN where none is found. The last samples
+    before the trigger can already hold the knock on the channel that
+    triggered: the guard of `capture.py` keeps them out of the baseline, and
+    that channel's onset is normally negative."""
     data = np.asarray(piezo, dtype=float)
     out = np.full(data.shape[1], np.nan)
-    baseline_len = piezo_pre - min(ONSET_GUARD_SAMPLES, piezo_pre // 4)
+    baseline_len = capture.onset_baseline_len(piezo_pre)
     for ch in range(data.shape[1]):
         pos = capture.onset_position(data[:, ch], baseline_len, capture.ONSET_K_SIGMA, capture.ONSET_MIN_COUNTS)
         if not math.isnan(pos):
@@ -93,7 +92,7 @@ class KnockCheck:
     label_ok: bool  # False = warn
     missing: tuple[int, ...]  # sensors without a complete window
     clipped: tuple[int, ...]  # piezo channels at 0 or 4095
-    onsets: tuple[float, ...]  # per channel, samples after the trigger; NaN = none
+    onsets: tuple[float, ...]  # per channel, samples relative to the trigger (negative = before); NaN = none
 
     @property
     def onsets_found(self) -> int:

@@ -14,15 +14,25 @@
 //! `TRIGGER_RUN` in `knock_drivers::piezo`). The trigger time, `t_us = 0`, is
 //! the **first** of those 3 samples. Each trigger captures −1 ms … +10 ms at
 //! the full rate and reports, per channel, the onset time (the first sample
-//! from the trigger time on that begins 3 in a row beyond 8 σ of that
-//! channel's pre-trigger noise, at least 6 counts, linearly interpolated and
-//! corrected for the 2.5 µs scan skew per channel; one-sample spikes in the
-//! pre-trigger part are left out of σ), the arrival order, the time
+//! from 0.5 ms before the trigger time on that begins 3 in a row beyond 8 σ
+//! of that channel's noise before that, at least 6 counts, linearly
+//! interpolated and corrected for the 2.5 µs scan skew per channel;
+//! one-sample spikes are left out of σ; see below), the arrival order, the time
 //! differences to the earliest channel in µs, and the peak amplitudes (raw
 //! samples: a peak can be a spike). The window is sent as CSV followed
 //! by `# knock <n> onsets_us,<t0>,<t1>,<t2>,<t3>` (µs relative to the
 //! trigger, `nan` = no onset found). LED2 is off and knocks are ignored during
 //! the dump (about 0.4 s). Hold the blue button about half a second to finish.
+//!
+//! The onset of the channel that triggered is **before** the trigger, so its
+//! time is normally negative: the signal passes the onset level (8 σ, at
+//! least 6 counts) before it reaches the trigger level (60 counts). The last
+//! 0.5 ms before the trigger (`ONSET_GUARD` in `knock_drivers::piezo`, 50
+//! samples) can therefore hold the knock already: σ and the baseline mean of
+//! the onset rule come from the 0.5 ms before that, and the search starts
+//! where they end, 0.5 ms before the trigger. A signal that needs longer than
+//! 0.5 ms from the onset level to the trigger level is not covered: it is in
+//! the baseline again, raises σ, and its onset comes out late or as `nan`.
 //!
 //! Expected (T10): the piezo you knock beside arrives first, the other piezo
 //! on the same short edge (10 cm away) second, and the two on the far short
@@ -104,9 +114,11 @@ const ENTRIES: usize = PRE + POST;
 /// Time per window entry in microseconds.
 const ENTRY_US: u32 = piezo::SAMPLE_PERIOD_US * DECIMATION as u32;
 
-/// Onset threshold: `ONSET_K` standard deviations of the pre-trigger samples
-/// (one-sample spikes left out), but at least `ONSET_MIN_COUNTS`. The onset
-/// is the first of [`sig::TRIGGER_RUN`] consecutive samples beyond it.
+/// Onset threshold: `ONSET_K` standard deviations of the baseline (the
+/// pre-trigger samples without the last [`sig::ONSET_GUARD`], one-sample
+/// spikes left out), but at least `ONSET_MIN_COUNTS`. The onset is the first
+/// of [`sig::TRIGGER_RUN`] consecutive samples beyond it, searched from the
+/// end of the baseline on, so it can lie before the trigger.
 #[cfg(not(feature = "long-window"))]
 const ONSET_K: f32 = 8.0;
 #[cfg(not(feature = "long-window"))]
@@ -163,7 +175,9 @@ fn analyse(
         let pre = window.pre().min(n);
         let baseline = stats::mean(&samples[..pre]).unwrap_or(f32::from(sig::MID_SCALE));
         peaks[ch] = stats::peak_abs_dev(samples, baseline).unwrap_or(0.0);
-        onsets[ch] = sig::onset(samples, pre, ONSET_K, ONSET_MIN_COUNTS).map(|o| {
+        // Baseline and search start leave out the guard before the trigger.
+        let quiet = sig::onset_baseline_len(pre);
+        onsets[ch] = sig::onset(samples, quiet, ONSET_K, ONSET_MIN_COUNTS).map(|o| {
             sig::onset_time_us(
                 o.position,
                 window.pre(),

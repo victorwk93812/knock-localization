@@ -136,14 +136,37 @@ The trigger time, `t_us = 0` in the CSV and the zero of the onset times, is
 the **first** of the three samples, so asking for three does not shift any
 time. The same rule decides when the plate is quiet enough to arm again.
 
-**The onset** of a channel is the first sample, from the trigger time on,
-that begins 3 samples in a row outside that channel's own pre-knock noise band
-(8 σ, at least 6 counts) on the same side. It is interpolated between samples
-and corrected for the 2.5 µs between channels. One-sample spikes in the 1 ms
-before the trigger are left out of σ (one spike of 64 counts would otherwise
-raise the band from about 8 to about 50 counts), and a spike after the trigger
-is not taken for an arrival. `capture.py` uses the same rule when it computes
-onsets itself (`src` = `host`).
+**The onset** of a channel is the first sample, from 0.5 ms before the
+trigger time on, that begins 3 samples in a row outside that channel's own
+noise band (8 σ, at least 6 counts) on the same side. It is interpolated
+between samples and corrected for the 2.5 µs between channels. The noise band
+(mean and σ) comes from the first 0.5 ms of the window, −1 ms to −0.5 ms.
+One-sample spikes there are left out of σ (one spike of 64 counts would
+otherwise raise the band from about 8 to about 50 counts), and a spike later
+on is not taken for an arrival. `capture.py` uses the same rule when it
+computes onsets itself (`src` = `host`).
+
+**The first channel's onset is normally negative.** The trigger asks for 60
+counts, the onset for much less, so on the disc that triggered the signal
+passes the onset level first and the trigger level a little later: its onset
+lies before `t_us = 0`. That is why the last 0.5 ms before the trigger (the
+*guard*, 50 samples; `ONSET_GUARD` in `knock_drivers::piezo`,
+`ONSET_GUARD_SAMPLES` in `capture.py`) are neither part of the noise band nor
+skipped by the search. Until this was changed the search began at the trigger,
+the first channel's onset could not be earlier than 0, and the knock's first
+samples counted as noise: every time difference to the nearest disc came out
+too small, by the time that disc's signal needs from the onset level to the
+trigger level.
+
+The 0.5 ms come from the t09 recordings of 10 December 2026, which are taps
+on the discs on the bench, not knocks on the plate: there the onset lies 0.8
+to 27.7 samples before the trigger in the 35 quiet windows that fire at the
+trigger row (median 3.0; hard taps within 17.4), and 38.9 samples at most.
+Weak signals rise longest. **To check on the plate:** look at the first
+channel's onset times in the first t10 files. If they come near −500 µs, or
+the plots show a channel moving before −500 µs, the guard is too short for
+plate knocks (see "If it fails"); the guard and the 1 ms before the trigger
+are then both too short and have to grow together.
 
 The peaks in the log and in the script's table are raw samples; on a channel
 with a weak signal a peak near 64 counts can be a spike. In long-window mode
@@ -188,6 +211,8 @@ knock position it was measured at and the fit residual; longest ring-down; file 
 | Center knocks are not symmetric | You are not knocking at the center (a knock 1–2 cm off already shifts the arrivals measurably), or one disc is misplaced |
 | Speed estimates scatter widely | Knock position not repeatable, or onsets found on noise: look at the saved plots |
 | Speed is steady but the fit residual is large (a good fraction of the time differences) | The onsets of the far discs are not travelling at the speed of the near ones (dispersion: the far discs see a weaker, more spread-out front), or `--known-pos` is not where you knocked |
+| The first channel's onset is 0 or later on a knock beside a disc | Expected only with firmware from before the guard (it could not report a negative onset). With the present firmware: that channel was already moving in the first 0.5 ms of the window, see the next row |
+| The plots show a channel already moving before −500 µs; its onset is late (often after the trigger) or `nan` | The signal needed more than 0.5 ms from the onset level to the trigger level: a weak or far knock (center knocks are the likely case). Its first samples are in the noise band and widen it. Knock harder or with a knuckle; if it stays, report it: the guard (0.5 ms) and the 1 ms before the trigger are constants in the firmware and have to grow together |
 | Center knocks: onsets at the very start of the window, or the plots show the signal already moving before −1000 µs | The wave reached the discs more than 1 ms before any channel crossed the trigger threshold, so the start of the knock is outside the window. Knock harder or with a knuckle; if it stays, report it (the 1 ms before the trigger is a constant in the firmware) |
 | Ring-down `inf` | Still ringing after 500 ms: check that the plate stands on all four feet and no cable rests on it |
 | `samples lost while armed` | Report it; the firmware could not keep up |

@@ -477,6 +477,92 @@ def test_onset_threshold_ignores_spikes_in_the_baseline():
     assert capture.baseline_stats(ends)[1] == pytest.approx(1.0, abs=0.01)
 
 
+def test_onset_baseline_leaves_out_the_guard():
+    # Same numbers as the Rust test `onset_baseline_leaves_out_the_guard`.
+    assert capture.ONSET_GUARD_SAMPLES == 50
+    assert [capture.onset_baseline_len(p) for p in (100, 200, 30, 31, 1, 0)] == [50, 150, 15, 16, 1, 0]
+    assert capture.onset_baseline_len(100, 0) == 100 and capture.onset_baseline_len(100, 30) == 70
+
+
+def _rising_window(early: int, first: float, slope: float) -> np.ndarray:
+    """100 pre-trigger samples of 1900 +- 1; the signal starts `early` samples
+    before the trigger with `first` counts and grows by `slope` per sample
+    (same as `rising_window` in the Rust tests)."""
+    s = np.array([1899.0, 1901.0] * 80)
+    start = 100 - early
+    s[start:] = 1900 + first + slope * np.arange(160 - start)
+    return s
+
+
+def _knock_of(columns: list[np.ndarray], pre: int = 100) -> capture.PiezoKnock:
+    counts = np.stack(columns, axis=1).astype(float)
+    return capture.PiezoKnock(1, (np.arange(len(counts)) - pre) * 10.0, counts)
+
+
+def test_an_onset_before_the_trigger_is_found_at_its_place():
+    # 12 counts 20 samples before the trigger, 3 more per sample: beyond 60
+    # counts for three samples at the trigger. Same case as the Rust test.
+    s = _rising_window(20, 12, 3)
+    assert capture.first_run(s, 1900.0, 60.0) == 97
+    baseline_len = capture.onset_baseline_len(100)
+    assert capture.onset_position(s, baseline_len, 8.0, 6.0) == pytest.approx(79 + 7 / 11)
+    quiet = np.array([1899.0, 1901.0] * 80)
+    onsets = capture.host_onsets_us(_knock_of([s, quiet, s, quiet]))
+    assert onsets[0] == pytest.approx(-203.64, abs=0.01) and onsets[2] == pytest.approx(-198.64, abs=0.01)
+    # A channel that never rises has no onset, spikes or not.
+    assert math.isnan(onsets[1]) and math.isnan(onsets[3])
+    spiky = quiet.copy()
+    spiky[[20, 70, 99, 130]] += 62.0
+    spiky[100] -= 60.0
+    assert math.isnan(capture.host_onsets_us(_knock_of([spiky] * 4))[0])
+    # The flaw this replaces: with the whole pre-trigger part as baseline the
+    # knock's own samples raise sigma, and no onset can be before the trigger.
+    assert capture.baseline_stats(s[:100])[1] > 12.0
+    assert capture.onset_position(s, 100, 8.0, 6.0) > 99.0
+
+
+def test_knock_samples_inside_the_guard_do_not_raise_sigma():
+    baseline_len = capture.onset_baseline_len(100)
+    for early in (1, 5, 20, 49, 50):
+        s = _rising_window(early, 12, 3)
+        assert capture.baseline_stats(s[:baseline_len])[1] == pytest.approx(1.0)
+        position = capture.onset_position(s, baseline_len, 8.0, 6.0)
+        assert 100 - early - 1 < position <= 100 - early, early
+    # A rise longer than the guard is in the baseline: sigma goes up and the
+    # onset is late. Not covered; see ONSET_GUARD in the firmware.
+    slow = _rising_window(70, 12, 1)
+    assert capture.baseline_stats(slow[:baseline_len])[1] > 5.0
+    assert capture.onset_position(slow, baseline_len, 8.0, 6.0) > 51
+
+
+def test_a_spike_inside_the_guard_is_not_an_onset():
+    s = np.array([1899.0, 1901.0] * 80)
+    s[120:] = 2000
+    s[60], s[90], s[95], s[96] = 1960, 1850, 1950, 1950
+    baseline_len = capture.onset_baseline_len(100)
+    assert 119.0 < capture.onset_position(s, baseline_len, 8.0, 6.0) <= 120.0
+    # Three in a row inside the guard are an onset: that is the rule.
+    s[97] = 1950
+    assert 94.0 < capture.onset_position(s, baseline_len, 8.0, 6.0) <= 95.0
+
+
+def test_onset_window_matches_the_firmware():
+    # The same file and the same expected times as the Rust test
+    # `onset_window_matches_the_host` (knock-drivers, src/piezo.rs), where the
+    # numbers are derived.
+    path = Path(__file__).parents[2] / "firmware" / "knock-drivers" / "testdata" / "onset_window.csv"
+    rows = [line for line in path.read_text().splitlines() if line and not line.startswith("#")]
+    counts = np.array([[int(v) for v in row.split(",")] for row in rows], dtype=float)
+    assert counts.shape == (160, 4)
+    knock = _knock_of(list(counts.T))
+    assert knock.pre == 100
+    # The trigger: ch0 is the first beyond 60 counts for three samples, at row 100.
+    assert capture.first_run(counts[:, 0], 1900.0, 60.0) == 100
+    onsets = capture.host_onsets_us(knock)
+    assert onsets[:3] == pytest.approx([-204.17, 296.19, 150.0], abs=0.02)
+    assert math.isnan(onsets[3])
+
+
 def test_t10_onsets_order_and_v_eff():
     run = capture.parse_file(DATA / "t10_piezo_time.csv")[0]
     analysis = capture.analyze(run, capture.Options(known_pos=make_data.T10_POS_CM))
@@ -491,6 +577,7 @@ def test_t10_onsets_order_and_v_eff():
     assert host - host.min() == pytest.approx(truth, abs=25.0)
     assert analysis.data["v_eff_m_s"] == pytest.approx(make_data.T10_V_M_S, rel=0.10)
     assert "median v_eff" in analysis.text and " fw " in analysis.text and " host " in analysis.text
+    assert "negative = before the trigger" in analysis.text
     exact = capture.estimate_v_eff(truth, make_data.T10_POS_CM)
     assert exact["v_m_s"] == pytest.approx(make_data.T10_V_M_S, rel=1e-6)
 

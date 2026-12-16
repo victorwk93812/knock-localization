@@ -17,8 +17,9 @@
 //! - [`Recorder`]: pre/post-trigger window capture into a ring, optionally
 //!   decimated with peak hold; [`Window`] reads the result in time order.
 //! - [`first_run`]: the same "several samples in a row" rule for a slice.
-//! - [`onset`], [`onset_time_us`], [`arrival_order`]: arrival time per channel
-//!   with scan-skew correction.
+//! - [`onset`], [`onset_baseline_len`], [`onset_time_us`], [`arrival_order`]:
+//!   arrival time per channel with scan-skew correction. The onset of the
+//!   channel that triggered lies before the trigger; see [`ONSET_GUARD`].
 //! - [`extremes`]: min / max and flat-top (clamp) detection.
 //! - [`envelope`], [`ring_down`]: decay time of a knock.
 //!
@@ -76,6 +77,42 @@ pub const TRIGGER_RUN: u8 = 3;
 /// and the baseline statistics of [`onset`]). 15 counts is 5 to 15 times the
 /// idle RMS measured so far (1.0 to 2.9 counts).
 pub const SPIKE_COUNTS: u16 = 15;
+
+/// Entries at the end of the pre-trigger part of a full-rate window that are
+/// neither baseline nor skipped by the onset search (50 samples = 0.5 ms at
+/// 100 kS/s). See [`onset_baseline_len`] and [`onset`].
+///
+/// Reason: the [`Trigger`] fires at its threshold (60 counts in the bench
+/// tests and the application), the onset rule at max(8 σ, 6 counts). On the
+/// channel that triggered, the signal passes the onset level first and the
+/// trigger level later, so its onset lies *before* the trigger entry, and the
+/// last pre-trigger samples already hold the knock. Counted as baseline they
+/// raise σ and with it the onset threshold; and a search that starts at the
+/// trigger entry cannot place that onset before 0. Both errors fall on the
+/// nearest disc only, so they bias every arrival-time difference.
+///
+/// How long the rise from the onset level to the trigger level takes was
+/// measured on the seven t09 recordings of 10 December 2026 (discs tapped on
+/// the bench, not knocks on the assembled plate; 216 complete windows, 60
+/// with a signal that fires the present trigger). With a baseline of the
+/// first 50 rows, in the 35 windows that fire at rows 98..=102 and are quiet
+/// in those 50 rows (8 σ below 30 counts), the onset of the channel that
+/// fires lies 0.8 to 27.7 samples before the trigger: median 3.0, 90 % within
+/// 16; the 22 hard taps (peak above 1400 counts) within 17.4; the longest
+/// rises belong to weak signals (peaks of 85 to 180 counts). The longest of
+/// all is 38.9 samples, in a window that fires 0.2 ms late (peak 107
+/// counts). 50 covers that with a quarter to spare and leaves 50 baseline
+/// samples of the 100 pre-trigger entries, as many as the trigger replays in
+/// this module's tests use.
+///
+/// What it cannot cover: a signal that needs more than 0.5 ms from the onset
+/// level to the trigger level. Its first samples are then in the baseline
+/// again and raise σ, and the onset is found late or not at all.
+/// `testdata/t09_knock.csv` is such a signal: slow, about 85 counts, moving
+/// during the whole 1 ms before the trigger (σ of its first 50 rows is 9.7
+/// counts, so 8 σ is above the trigger level, and the onset comes out 59 µs
+/// *after* the trigger).
+pub const ONSET_GUARD: usize = 50;
 
 /// One scan: one sample per channel, in channel order.
 pub type Frame = [u16; CHANNELS];
@@ -923,6 +960,22 @@ fn baseline_stats(baseline: &[i16]) -> Option<(f32, f32)> {
     Some((rough + shift, libm::sqrtf(var)))
 }
 
+/// Number of entries at the start of a window with `pre` pre-trigger entries
+/// that serve as the baseline of [`onset`]: the pre-trigger part without its
+/// last [`ONSET_GUARD`] entries, but never less than half of it (a window
+/// with a short pre-trigger part keeps `pre - pre / 2`).
+///
+/// 100 → 50, 30 → 15, 1 → 1, 0 → 0. The host uses the same rule
+/// (`onset_baseline_len` in `host/bench/capture.py`).
+pub const fn onset_baseline_len(pre: usize) -> usize {
+    let half = pre / 2;
+    pre - if ONSET_GUARD < half {
+        ONSET_GUARD
+    } else {
+        half
+    }
+}
+
 /// Result of [`onset`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Onset {
@@ -939,9 +992,20 @@ pub struct Onset {
 /// begins [`TRIGGER_RUN`] consecutive samples whose deviation from the
 /// baseline mean exceeds `max(k_sigma · σ, min_threshold)` on the same side.
 ///
-/// The baseline is `samples[..baseline_len]` (the pre-trigger part of a
-/// window); the search starts at `baseline_len`, so an onset is never placed
-/// before the trigger entry. Compared with [`stats::onset_index`] this has a
+/// The baseline is `samples[..baseline_len]` and the search starts at
+/// `baseline_len`. For a window with `pre` pre-trigger entries pass
+/// [`onset_baseline_len`]`(pre)`, not `pre`: the baseline then ends
+/// [`ONSET_GUARD`] entries before the trigger, and the onset of the channel
+/// that triggered is found where it is, before the trigger entry
+/// ([`onset_time_us`] is then negative). With `baseline_len = pre` the knock's
+/// first samples are in σ and no onset can lie before the trigger.
+///
+/// If the samples are already beyond the threshold at `baseline_len`, the
+/// onset is reported there (`position = baseline_len`): the real one is
+/// earlier, inside the baseline. A slow rise inside the baseline more often
+/// raises σ instead and makes the onset late; see [`ONSET_GUARD`].
+///
+/// Compared with [`stats::onset_index`] this has a
 /// floor on the threshold (a quiet 12-bit channel can have σ well below one
 /// count, and k·σ alone would then fire on a single LSB of noise),
 /// sub-sample interpolation, and two guards against one-sample spikes (see
@@ -1978,6 +2042,154 @@ mod tests {
         s.extend([1900, 1905, 1915, 1930, 1950, 1980]);
         let o = onset(&s, 100, 8.0, 6.0).unwrap();
         assert!((o.threshold - 8.0).abs() < 0.05);
+    }
+
+    #[test]
+    fn onset_baseline_leaves_out_the_guard() {
+        assert_eq!(ONSET_GUARD, 50);
+        assert_eq!(onset_baseline_len(100), 50);
+        assert_eq!(onset_baseline_len(200), 150);
+        // A short pre-trigger part keeps at least half of itself.
+        assert_eq!(onset_baseline_len(30), 15);
+        assert_eq!(onset_baseline_len(31), 16);
+        assert_eq!(onset_baseline_len(1), 1);
+        assert_eq!(onset_baseline_len(0), 0);
+    }
+
+    /// A window of 100 pre-trigger entries of 1900 ± 1 whose signal starts
+    /// `early` entries before the trigger with `first` counts and grows by
+    /// `slope` counts per entry.
+    fn rising_window(early: usize, first: i16, slope: i16) -> Vec<i16> {
+        let start = 100 - early;
+        (0..160)
+            .map(|i| {
+                if i < start {
+                    1899 + 2 * (i % 2) as i16
+                } else {
+                    1900 + first + slope * (i - start) as i16
+                }
+            })
+            .collect()
+    }
+
+    #[test]
+    fn an_onset_before_the_trigger_is_found_at_its_place() {
+        // 12 counts at entry 80, 3 more per entry: 72 counts at entry 100,
+        // where a 60-count trigger with its baseline at 1900 fires.
+        let s = rising_window(20, 12, 3);
+        assert_eq!(first_run(&s, 1900.0, 60.0, 3, 0), Some(97));
+        let o = onset(&s, onset_baseline_len(100), 8.0, 6.0).unwrap();
+        assert_eq!(o.index, 80);
+        assert!(close(o.threshold, 8.0));
+        // Deviations 1 → 12 cross 8 at 7/11 of the step from 79 to 80.
+        assert!(close(o.position, 79.0 + 7.0 / 11.0));
+        let t = onset_time_us(o.position, 100, 10.0, 0, 2.5);
+        assert!((t - (-203.64)).abs() < 0.01);
+
+        // The flaw this replaces: with the whole pre-trigger part as the
+        // baseline the knock's own samples raise σ (here to 18 counts) and
+        // the onset cannot lie before the trigger entry.
+        let old = onset(&s, 100, 8.0, 6.0).unwrap();
+        assert!(old.threshold > 100.0);
+        assert!(old.index >= 100 && old.position > 99.0);
+    }
+
+    #[test]
+    fn knock_samples_inside_the_guard_do_not_raise_sigma() {
+        // The knock begins anywhere inside the guard: the threshold stays at
+        // 8 σ of the quiet part, and the onset is at the knock's first entry.
+        for early in [1, 5, 20, 49, 50] {
+            let s = rising_window(early, 12, 3);
+            let o = onset(&s, onset_baseline_len(100), 8.0, 6.0).unwrap();
+            assert!(close(o.threshold, 8.0), "{early}");
+            assert_eq!(o.index, 100 - early, "{early}");
+        }
+        // One entry earlier than the guard and it is part of the baseline;
+        // it is alone there, so it is still left out as a spike.
+        let s = rising_window(51, 20, 3);
+        let o = onset(&s, onset_baseline_len(100), 8.0, 6.0).unwrap();
+        assert!(close(o.threshold, 8.0));
+        assert_eq!((o.index, o.position), (50, 50.0));
+        // A rise longer than the guard is in the baseline and raises σ: the
+        // onset is late. Not covered; see `ONSET_GUARD`.
+        let s = rising_window(70, 12, 1);
+        let o = onset(&s, onset_baseline_len(100), 8.0, 6.0).unwrap();
+        assert!(o.threshold > 40.0 && o.index > 50);
+    }
+
+    #[test]
+    fn a_recorded_slow_signal_is_beyond_the_guard() {
+        // The limit written down at `ONSET_GUARD`: ch3 of this recording moves
+        // during the whole pre-trigger part, so even the first 50 rows are
+        // not a baseline, and the onset comes out after the trigger.
+        let rec = fixture(include_str!("../testdata/t09_knock.csv"));
+        let s: Vec<i16> = rec.iter().map(|f| f[3] as i16).collect();
+        let o = onset(&s, onset_baseline_len(100), 8.0, 6.0).unwrap();
+        assert!(o.threshold > 60.0);
+        assert!((onset_time_us(o.position, 100, 10.0, 0, 2.5) - 59.4).abs() < 0.1);
+    }
+
+    #[test]
+    fn a_spike_inside_the_guard_is_not_an_onset() {
+        // Quiet until the arrival at entry 120; one-sample spikes at 60 and
+        // 90 (inside the guard), two samples wide at 95..=96.
+        let mut s: Vec<i16> = (0..160).map(|i| 1899 + 2 * (i % 2)).collect();
+        for v in &mut s[120..] {
+            *v = 2000;
+        }
+        (s[60], s[90], s[95], s[96]) = (1960, 1850, 1950, 1950);
+        let o = onset(&s, onset_baseline_len(100), 8.0, 6.0).unwrap();
+        assert_eq!(o.index, 120);
+        assert!(close(o.threshold, 8.0));
+        // Three in a row inside the guard are an onset: that is the rule.
+        s[97] = 1950;
+        let o = onset(&s, onset_baseline_len(100), 8.0, 6.0).unwrap();
+        assert_eq!(o.index, 95);
+    }
+
+    #[test]
+    fn a_channel_that_never_rises_has_no_onset() {
+        let mut s: Vec<i16> = (0..1100).map(|i| 1899 + 2 * (i % 2)).collect();
+        assert_eq!(onset(&s, onset_baseline_len(100), 8.0, 6.0), None);
+        // Spikes in the baseline, in the guard and after the trigger.
+        (s[20], s[70], s[99], s[100], s[500]) = (1964, 1840, 1960, 1840, 1962);
+        assert_eq!(onset(&s, onset_baseline_len(100), 8.0, 6.0), None);
+    }
+
+    #[test]
+    fn onset_window_matches_the_host() {
+        // The same file and the same expected times as
+        // `test_onset_window_matches_the_firmware` in host/tests/test_capture.py.
+        let rec = fixture(include_str!("../testdata/onset_window.csv"));
+        assert_eq!(rec.len(), 160);
+        const PRE: usize = 100;
+        let mut t = Trigger::new(60);
+        t.set_baseline([1900, 1909, 1893, 1891]);
+        assert_eq!(first_trigger(&mut t, &rec), Some((PRE, 0)));
+
+        let times: Vec<Option<f32>> = (0..CHANNELS)
+            .map(|c| {
+                let s: Vec<i16> = rec.iter().map(|f| f[c] as i16).collect();
+                onset(&s, onset_baseline_len(PRE), 8.0, 6.0)
+                    .map(|o| onset_time_us(o.position, PRE, 10.0, c, 2.5))
+            })
+            .collect();
+        // ch0: deviations 1 → 13 cross 8 at 7/12 of the step from 79 to 80.
+        // ch1: mean 1909.02, σ 1.00 without the spike at row 20; deviations
+        //      0.98 → 19.98 cross 8.00 at 0.369 of the step from 129 to 130;
+        //      + 2.5 µs scan skew.
+        // ch2: σ = 0, floor 6 counts; deviations 0 → 12 cross it half-way
+        //      from 114 to 115; + 5 µs.
+        let expected = [-204.17, 296.19, 150.0];
+        for (c, want) in expected.iter().enumerate() {
+            let got = times[c].unwrap();
+            assert!((got - want).abs() < 0.02, "ch{c}: {got}");
+        }
+        assert_eq!(times[3], None);
+        assert_eq!(
+            arrival_order(&[times[0], times[1], times[2], times[3]]).0[..3],
+            [0, 2, 1]
+        );
     }
 
     #[test]
