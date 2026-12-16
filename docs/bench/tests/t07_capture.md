@@ -103,6 +103,53 @@ positions and knock points marked on its top face. About 30 minutes.
 
 The full array as in [t02](t02_mux_scan.md).
 
+### Where to knock
+
+Top view, breadboard side at the bottom, cm from the plate centre. `●` is a
+sensor (glued underneath), the digit beside it is the knock point of that
+sensor's run, `C` is the knock point of the centre run. All knocks are on the
+top face.
+
+```text
+ y
++10 ┌─────────────────────────────────────────────────────┐
+    │                                                     │
++6.7│    I5 ●                 I4 ●                 I3 ●   │
+    │         5                  4               3        │
+    │                                                     │
+  0 │    I6 ●   6             I8 ●C  8        2    ● I2   │
+    │                                                     │
+    │         7                  0               1        │
+−6.7│    I7 ●                 I0 ●                 I1 ●   │
+    │                                                     │
+−10 └─────────────────────────────────────────────────────┘
+   −15     −10                   0                 +10    +15  x
+                      breadboard on this side
+```
+
+| Run | Sensor at (x, y) | Knock at (x, y) | From the sensor's mark |
+|---|---|---|---|
+| 0 | I0 (0, −6.67) | (0, −4.7) | 2 cm straight up (away from the breadboard) |
+| 1 | I1 (+10, −6.67) | (+8.3, −5.6) | 1.7 cm left and 1.1 cm up |
+| 2 | I2 (+10, 0) | (+8, 0) | 2 cm left |
+| 3 | I3 (+10, +6.67) | (+8.3, +5.6) | 1.7 cm left and 1.1 cm down |
+| 4 | I4 (0, +6.67) | (0, +4.7) | 2 cm straight down (toward the breadboard) |
+| 5 | I5 (−10, +6.67) | (−8.3, +5.6) | 1.7 cm right and 1.1 cm down |
+| 6 | I6 (−10, 0) | (−8, 0) | 2 cm right |
+| 7 | I7 (−10, −6.67) | (−8.3, −5.6) | 1.7 cm right and 1.1 cm up |
+| 8 | I8 (0, 0) | (+2, 0) | 2 cm right, toward I2 |
+| centre | — | (0, 0) | on the centre mark, above I8 |
+
+The corner points lie on the line from the sensor to the plate centre, 2 cm
+along it (1.66 cm in x and 1.11 cm in y). For I8 any side would do; (+2, 0) is
+the choice here because it keeps the other sensors furthest away.
+
+Mark the nine points and the centre before the first run. **Use the same
+finger and the same force in all ten runs:** a gain is the ratio between the
+runs' mean responses, so knocking harder in one run ends up in that sensor's
+gain. Wait for LED2 to toggle after each knock (at least 0.3 s between
+knocks).
+
 ### Steps
 
 1. **Nine runs, one per sensor.** For sensor K = 0 … 8:
@@ -116,7 +163,7 @@ The full array as in [t02](t02_mux_scan.md).
    ```
 
    Knock **20 times, 2 cm from sensor K, on the side toward the plate center**.
-   For I8 (the center sensor) pick one side and note it. Press the blue button.
+   The ten points are in the drawing and table above. Press the blue button.
    The script prints the mean, the standard deviation and the CV of sensor K's
    peak. It warns if another sensor was louder than K: then the knock position,
    `--sensor`, or two cables are wrong. It also notes if the file doesn't hold
