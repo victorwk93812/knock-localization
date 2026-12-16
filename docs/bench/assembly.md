@@ -183,13 +183,18 @@ From the side:
 Run these in order and record them in the checklist (M2):
 
 1. [t02](tests/t02_mux_scan.md): all sensors still found.
-2. [t06](tests/t06_noise.md) on the plate: the noise numbers the firmware will
+2. [t09](tests/t09_piezo_dc.md), on battery, the part "On the assembled
+   plate": every disc and its leads survived the gluing, and it shows how
+   close ordinary knocks come to the ADC limits.
+3. [t06](tests/t06_noise.md) on the plate: the noise numbers the firmware will
    use. Compare each sensor with its breadboard run.
-3. [t05](tests/t05_odr_sat.md), knock part: hardest knock on the top face
+4. [t05](tests/t05_odr_sat.md), knock part: hardest knock on the top face
    right above each module, no axis at 15.5 g or more. Above a module is the
    worst case, and with the modules underneath it is a place people will hit.
-4. [t07](tests/t07_capture.md) as T7, then [t10](tests/t10_piezo_time.md),
+5. [t07](tests/t07_capture.md) as T7, then [t10](tests/t10_piezo_time.md),
    then [t13](tests/t13_recovery.md).
+
+What follows the tests is in the [roadmap](../ROADMAP.md).
 
 ## Keep fixed from now on
 
