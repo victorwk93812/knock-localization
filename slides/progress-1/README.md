@@ -95,7 +95,7 @@ Benchmark 1 has run; its result is on slides 2, 12 and 14. Still empty:
 |---|---|
 | Slide 10, three grey frames; slide 14, one | the photos named above |
 | Slide 23 (backup), dashed box and the "to be measured" row | T12: the end-to-end latency |
-| Slide 13 | the early-window rule on the board: replace the analysis by a measured evaluation |
+| Slide 13 | the early RMS on the board: replace the analysis by a measured evaluation |
 | Slide 12, last sentence of the box | a full evaluation with the settings of the demo |
 
 Put new measured values into `tools/build_numbers.py` (read them from the
@@ -121,7 +121,7 @@ python3 -m pytest slides/progress-1/tests -q         # extraction, arithmetic, f
 | `docs/bench/STATUS.md` | the piezo values of the first front end, which have no log; the range of the ADC's capacitance; the false knocks from the one-sample spikes |
 | `docs/bench/tests/t09_piezo_dc.md` | the ADC loading: first estimate, full model, the fit to each network |
 | `Final_Proposal_v2_EN.md` | design values, targets, tables, the test grid |
-| `docs/app/benchmark1.md` | first-guess settings and latency budget of the Benchmark 1 firmware (the page predates the first run) |
+| `docs/app/benchmark1.md` | settings of the default build (the demo configuration), the early RMS behind its switch and that it has not run on the board, the latency budget |
 | `host/live/README.md` | the laptop program's reaction time |
 | `firmware/knock-bench/src/board.rs` | pin map |
 | `figures/plate-layout.tex` | piezo positions and foot size (defined there once) |

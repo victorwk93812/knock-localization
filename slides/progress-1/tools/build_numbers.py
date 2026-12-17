@@ -277,16 +277,32 @@ def armed_before_first_knock(name: str) -> float | None:
 
 
 # --------------------------------------------------------------------------
-# Benchmark 1: the firmware's page and the host program's page. Both pages
-# were written before the first run and still say "not run"; what has run
-# since is in parse_eval and data/manual.json.
+# Benchmark 1: the firmware's page (settings of the default build, the early
+# RMS behind its switch, the latency budget) and the host program's page.
+# What ran on the board is in parse_eval and data/manual.json.
 # --------------------------------------------------------------------------
 
 
 def parse_benchmark1() -> dict:
     fw = re.sub(r"^> ?", "", FIRMWARE_DOC.read_text(encoding="utf-8"), flags=re.M)  # block quotes
     fw = re.sub(r"\s+", " ", fw)
-    find(r"\*\*Not run on hardware yet\.\*\* It builds, and the decision and the line formats are unit-tested on a PC", fw, "firmware: status")
+    find(r"\*\*State on 17 December 2026\.\*\* The default build is the \*\*demo configuration\*\*", fw, "firmware: the default build")
+    find(r"the \*\*early RMS\*\*, is in the firmware behind one switch\. It is the candidate to evaluate on the board next and \*\*has not run on the board\*\*", fw, "firmware: status of the early RMS")
+    find(r"\| `EARLY_RMS` \| `false` \|", fw, "firmware: the switch is off by default")
+    ratios = find(r"at least \*\*(\d\.\d+) ×\*\* the second largest \((\d\.\d+) × with the early RMS\)", fw, "firmware: guard ratios")
+    samples = find(r"\| `FEATURE_SAMPLES` \| (\d) samples \((\d+) ms\) \|", fw, "firmware: samples of the early RMS")
+    gains_peak = find(r"\| `GAINS_PEAK` \| ([\d., ]+) \|", fw, "firmware: gains of the default build")
+    find(r"\| `GAINS_EARLY_RMS` \| all 1\.0 \|", fw, "firmware: gains of the early RMS")
+    if (find(r"\| `RATIO_PEAK` \| (\d\.\d+) \|", fw, "firmware: RATIO_PEAK").group(1), find(r"\| `RATIO_EARLY_RMS` \| (\d\.\d+) \|", fw, "firmware: RATIO_EARLY_RMS").group(1)) != ratios.groups():
+        raise SourceError("docs/app/benchmark1.md: the ratios in the text and in the settings table differ")
+    banner = find(r"# knock_live (\d\.\d\.\d) thr_mg=[\d.]+ ratio=[\d.]+ gains=[\d.,]+ feature=peak", fw, "firmware: settings line of the default build")
+    # the study of the T7 windows without the discarded I5 recording, as the page states it
+    study = find(
+        r"\((\d+) knocks\) the peak names the knocked sensor in (\d+) \([\d.]+ %\) and the energy over samples 0…3 in (\d+) \([\d.]+ %\); "
+        r"the guard at (\d\.\d) gives (\d+) correct, (\d+) uncertain and none wrong",
+        fw,
+        "firmware: the study without the discarded recording",
+    )
     window = find(r"4 samples before and 16 from the trigger on \(−10 ms … \+(\d+\.\d) ms at 400 Hz\)", fw, "firmware: window")
     rest = find(r"\| The rest of the window: (\d+) more samples at 400 Hz \| (\d+\.\d) ms \|", fw, "firmware: rest of the window")
     skew = find(r"the last sample of the latest one \| 0 … (\d\.\d) ms \|", fw, "firmware: sensor skew")
@@ -299,10 +315,27 @@ def parse_benchmark1() -> dict:
     return {
         "firmware": {
             "source": "docs/app/benchmark1.md",
-            # what the page says; the first run of 16 December is not in it yet
-            "page_says_run_on_hardware": False,
+            # the default build: the settings that ran on the board on 16 December
+            "version": banner.group(1),
+            "default_feature": "peak",
+            "gains_peak": floats(gains_peak.group(1)),
+            # the second feature, behind the switch EARLY_RMS
+            "early_rms": {
+                "default": False,
+                "run_on_the_board": False,
+                "samples": int(samples.group(1)),
+                "window_ms": int(samples.group(2)),
+                "guard_ratio": float(ratios.group(2)),
+                "gains": "all 1.0",
+                "study_as_the_page_states_it": {
+                    "knocks": int(study.group(1)),
+                    "peak_whole_window": int(study.group(2)),
+                    "energy_first_4_samples": int(study.group(3)),
+                    "guard": {"ratio": float(study.group(4)), "correct": int(study.group(5)), "uncertain": int(study.group(6)), "wrong": 0},
+                },
+            },
             "trigger_mg": float(find(r"more than \*\*(\d+) mg\*\* of dynamic acceleration", fw, "firmware: trigger").group(1)),
-            "guard_ratio": float(find(r"at least \*\*(\d\.\d) ×\*\* the second largest", fw, "firmware: guard ratio").group(1)),
+            "guard_ratio": float(ratios.group(1)),
             "refractory_ms": int(find(r"No new knock is accepted for (\d+) ms after a trigger", fw, "firmware: refractory").group(1)),
             "window_after_ms": float(window.group(1)),
             "latency_quoted_ms": {
@@ -319,7 +352,6 @@ def parse_benchmark1() -> dict:
         },
         "host": {
             "source": "host/live/README.md",
-            "page_says_run_on_hardware": False,
             "latency_median_ms": [int(host_lat.group(1)), int(host_lat.group(2))],
             "latency_max_ms": int(host_lat.group(3)),
             "latency_measured_with_display": False,
@@ -1021,7 +1053,7 @@ def calc_plate(design: dict, bench_t09: dict, plate: dict, ev: dict, manual: dic
             "gains_set_by_hand": [f"I{i}" for i in range(9) if now[i] != solver[i]],
         },
         "t07": {
-            "knocks": manual["t07"]["files"] * manual["t07"]["knocks_per_file"],
+            "knocks": manual["t07"]["files_used"] * manual["t07"]["knocks_per_file"],
             "i0_i4_off_pct": 100 * abs(centre_check["i0_over_i4"] - 1),
             "i2_i6_off_pct": 100 * abs(centre_check["i2_over_i6"] - 1),
         },
@@ -1030,6 +1062,7 @@ def calc_plate(design: dict, bench_t09: dict, plate: dict, ev: dict, manual: dic
             "early_window_ms": study["early_window_samples"] * sample_ms,
             "peak_within_ms": 2 * sample_ms,
             "peak_within_share": study["own_sensor_peak_within_3_samples"] / study["knocks"],
+            "one_sample_late_share": study["correct_one_sample_late"] / study["knocks"],
         },
     }
 
@@ -1206,7 +1239,10 @@ def display(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout
         # Benchmark 1
         "b1.floor_cm": f"{c['floor_cm']:.1f}",
         "b1.trigger_mg": f"{fw['trigger_mg']:.0f}",
-        "b1.ratio": f"{fw['guard_ratio']}",
+        "b1.ratio": f"{fw['guard_ratio']:.2f}",
+        "b1.fw_version": fw["version"],
+        "b1.early_ratio": f"{fw['early_rms']['guard_ratio']:.2f}",
+        "b1.early_samples": str(fw["early_rms"]["samples"]),
         "b1.refractory_ms": str(fw["refractory_ms"]),
         "b1.window_after_ms": f"{fw['window_after_ms']}",
         "lat.rest_ms": f"{lat['rest_of_window_ms']:.1f}",
@@ -1274,6 +1310,7 @@ def display(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout
         "spike.samples": str(spikes["trigger_samples"]),
         # T7
         "t7.runs": str(t07["files"]),
+        "t7.runs_used": str(t07["files_used"]),
         "t7.per_run": str(t07["knocks_per_file"]),
         "t7.knocks": str(t7c["knocks"]),
         "t7.limit_pct": str(design["t7_spread_limit_pct"]),
@@ -1329,6 +1366,10 @@ def display(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout
         "fs.early_samples": str(study["early_window_samples"]),
         "fs.peak_within": str(study["own_sensor_peak_within_3_samples"]),
         "fs.peak_within_ms": f"{st['peak_within_ms']:.0f}",
+        "fs.late": str(study["correct_one_sample_late"]),
+        "fs.late_pct": f"{100 * st['one_sample_late_share']:.1f}",
+        "fs.guard_ratio": f"{study['energy_guard']['ratio']}",
+        "fs.guard": "{correct} right, {uncertain} not sure, {wrong} wrong".format(**study["energy_guard"]),
     })
     for i in range(9):
         d[f"gain.solver.{i}"] = gain(t07["gains_solver"][i])

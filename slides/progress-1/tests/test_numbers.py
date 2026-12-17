@@ -268,17 +268,35 @@ def test_latency_budget_of_the_firmware(results):
     assert (d["lat.fw_best"], d["lat.fw_worst"], d["lat.host_median"]) == ("51", "80", "4–5")
 
 
-def test_firmware_page_still_holds_the_first_guesses(results):
-    # docs/app/benchmark1.md was written before the first run: its settings
-    # are the defaults in the repository, not what is on the board
-    b1 = results["benchmark1"]
-    assert b1["firmware"]["page_says_run_on_hardware"] is False
-    assert b1["host"]["latency_measured_with_display"] is False
-    assert (b1["firmware"]["trigger_mg"], b1["firmware"]["guard_ratio"]) == (300.0, 1.3)
-    lo, hi = results["design"]["guard_r"]
-    assert lo <= b1["firmware"]["guard_ratio"] <= hi
+def test_firmware_page_and_the_board_agree(results):
+    # docs/app/benchmark1.md: the default build is the demo configuration,
+    # and the early RMS is behind a switch that is off and has not run
+    fw, now = results["benchmark1"]["firmware"], results["manual"]["board_now"]
+    assert fw["default_feature"] == "peak"
+    assert (fw["trigger_mg"], fw["guard_ratio"]) == (now["thr_mg"], now["ratio"]) == (300.0, 1.05)
+    assert fw["gains_peak"] == now["gains"]
+    early = fw["early_rms"]
+    assert early["default"] is False and early["run_on_the_board"] is False
+    assert (early["samples"], early["window_ms"], early["guard_ratio"], early["gains"]) == (4, 10, 1.1, "all 1.0")
+    assert early["samples"] == results["manual"]["feature_study"]["early_window_samples"]
+    assert results["benchmark1"]["host"]["latency_measured_with_display"] is False
     # the ratio on the board is below the range the proposal expected
-    assert results["manual"]["board_now"]["ratio"] < lo
+    assert now["ratio"] < results["design"]["guard_r"][0]
+    # the page and data/manual.json state the same counts for the ten recordings
+    page, study = early["study_as_the_page_states_it"], results["manual"]["feature_study"]
+    assert page["knocks"] == study["knocks"] == 200
+    assert (page["peak_whole_window"], page["energy_first_4_samples"]) == (study["correct"]["peak_whole_window"], study["correct"]["energy_first_4_samples"])
+    assert page["guard"] == {k: study["energy_guard"][k] for k in ("ratio", "correct", "uncertain", "wrong")}
+
+
+def test_a_changed_status_of_the_early_rms_is_an_error(monkeypatch, tmp_path):
+    # the slides say the early RMS has not run on the board because the page
+    # does; when the page stops saying so, slides 13 to 15 must be looked at
+    changed = tmp_path / "benchmark1.md"
+    changed.write_text(bn.FIRMWARE_DOC.read_text(encoding="utf-8").replace("**has not run on the board**", "ran on the board"), encoding="utf-8")
+    monkeypatch.setattr(bn, "FIRMWARE_DOC", changed)
+    with pytest.raises(bn.SourceError, match="status of the early RMS"):
+        bn.parse_benchmark1()
 
 
 def test_arrival_time_geometry(results):
@@ -458,22 +476,28 @@ def test_values_typed_by_hand(results):
     rows = results["tables"]["gains"]["rows"]
     assert [sum(row["changed"]) for row in rows] == [0, 1, 1]
     # the study of the T7 windows
-    assert study["knocks"] == study["files"] * t07["knocks_per_file"] == c["t07"]["knocks"] == 220
-    assert study["correct"] == {"peak_whole_window": 167, "energy_whole_window": 197, "energy_first_4_samples": 216}
+    # ten recordings in use: the earlier of the two I5 recordings is discarded
+    assert (t07["files"], t07["files_used"], study["files"]) == (11, 10, 10)
+    assert study["knocks"] == study["files"] * t07["knocks_per_file"] == c["t07"]["knocks"] == 200
+    assert study["correct"] == {"peak_whole_window": 158, "energy_whole_window": 179, "energy_first_4_samples": 196}
+    assert study["own_sensor_peak_within_3_samples"] == 188 and study["correct_one_sample_late"] == 126
+    guard = study["energy_guard"]
+    assert guard["correct"] + guard["uncertain"] + guard["wrong"] == study["knocks"]
     d = results["display"]
-    assert (d["fs.peak_pct"], d["fs.energy_pct"], d["fs.early_pct"]) == ("75.9", "89.5", "98.2")
+    assert (d["fs.peak_pct"], d["fs.energy_pct"], d["fs.early_pct"], d["fs.late_pct"]) == ("79.0", "89.5", "98.0", "63.0")
     assert (c["study"]["early_window_ms"], c["study"]["peak_within_ms"]) == (10.0, 5.0)
-    assert len(study["cautions"]) == 3
+    assert len(study["cautions"]) == 4
 
 
 def test_slides_say_what_is_measured_and_what_is_not():
     html = (DECK / "index.html").read_text(encoding="utf-8")
     early = html.split('<section id="early">')[1].split("</section>")[0]
-    assert "Analysis of recordings, not a result." in early and "has not run on the board" in early
+    assert "Analysis of recordings, not a result." in early and "It has not run on the board." in early
+    assert "off by default" in early and "{{fs.late}} of {{fs.knocks}}" in early
     b1 = html.split('<section id="benchmark1">')[1].split("</section>")[0]
     assert "have no full evaluation" in b1 and "Knocks on the marks only" in b1
     gains = html.split('<section id="gains">')[1].split("</section>")[0]
     assert "criterion not met" in gains
     # no number of the new slides is typed into the page
-    for typed in ("93.3", "97.7", "1.246", "38.7", "29.3", "98.2", "75.9", "89.5", "4.56", "15.2 g"):
+    for typed in ("93.3", "97.7", "1.246", "38.7", "29.3", "98.0", "79.0", "89.5", "4.56", "15.2 g"):
         assert typed not in html, typed

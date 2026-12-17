@@ -259,9 +259,9 @@
     const add = svgAdder(svg);
     const ms = results.calc.study.early_window_ms;
     const rows = [
-      { key: "peak_whole_window", label: "Largest peak in the whole window", note: "the rule on the board now" },
+      { key: "peak_whole_window", label: "Largest peak in the whole window", note: "the default feature" },
       { key: "energy_whole_window", label: "Largest energy in the whole window", note: "sum of squares" },
-      { key: "energy_first_4_samples", label: `Largest energy in the first ${ms.toFixed(0)} ms`, note: "the proposed rule", best: true },
+      { key: "energy_first_4_samples", label: `Largest energy in the first ${ms.toFixed(0)} ms`, note: "the early RMS, switched off by default", best: true },
     ];
     const W = 820, full = 700, rowH = 100, top = 8;
     svg.setAttribute("viewBox", `0 0 ${W} ${top + rows.length * rowH + 44}`);

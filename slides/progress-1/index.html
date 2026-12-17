@@ -106,7 +106,7 @@
           <span class="name">Today.</span>
           Run on the assembled plate: readout, zone decision on the board, the laptop program.
           Piezo path: run in bench tests only.
-          Written, not yet run on the board: recording of raw knocks for Benchmark 2.
+          Written, not yet run on the board: a second zone feature, and the recording of raw knocks for Benchmark 2.
         </p>
       </div>
     </div>
@@ -114,8 +114,7 @@
       Source: proposal §4; bench tests t04 (readout), t09 (ADC capture and CSV over the serial port); the evaluation file docs/app/results/2026-12-16_152935_eval.json for the first run of knock_live with the laptop program.
       The table reference is the board's own LSM6DSL on I2C2: it sees the table, not the plate, and is meant to reject table bumps.
       The diagram is the design. The firmware that ran, knock_live, uses the accelerometers only: no piezo features and no table-bump rejection yet (benchmark1.md, "Not in this version").
-      Not yet run on the board: knock_collect (raw windows of all 13 sensors per knock), the recorder host/collect, and the timing test t10 with its corrected onset search. The Benchmark 2 pipeline host/locate has only seen synthetic data.
-      VERIFY: docs/app/benchmark1.md, host/live/README.md and docs/ROADMAP.md still say that Benchmark 1 has not run on hardware; they were written before 16 December.
+      Not yet run on the board: the early RMS feature of knock_live (in the firmware since 17 December, switched off by default; slide 13), knock_collect (raw windows of all 13 sensors per knock), the recorder host/collect, and the timing test t10 with its corrected onset search. The Benchmark 2 pipeline host/locate has only seen synthetic data.
     </aside>
   </section>
 
@@ -346,13 +345,13 @@
       The gains in use are the solver's for seven sensors and hand-set for {{t7.by_hand}}. The marked values differ from the row above.
     </p>
     <aside class="notes">
-      Source: T7 as described in docs/bench/tests/t07_capture.md, run on the assembled plate on 16 December 2026. The numbers are the output of the gain solver as the operator wrote it down; they are typed into slides/progress-1/data/manual.json because the recordings ({{t7.runs}} files of {{t7.per_run}} knocks) are not in the repository.
+      Source: T7 as described in docs/bench/tests/t07_capture.md, run on the assembled plate on 16 December 2026. The numbers are the output of the gain solver as the operator wrote it down; they are typed into slides/progress-1/data/manual.json because the recordings ({{t7.runs}} files of {{t7.per_run}} knocks, of which {{t7.runs_used}} are in use: the earlier of two I5 recordings is discarded) are not in the repository.
       Criterion (proposal §8, T7): spread after calibration below {{t7.limit_pct}} %, checked on centre knocks: I0 and I4 agree, I2 and I6 agree, the four corners agree. I0 against I2 need not agree: the plate is rectangular.
       Result: I0/I4 = {{t7.i0_i4}} passes; I2/I6 = {{t7.i2_i6}} and the corner spread of {{t7.corner_spread}} % do not. The solver prints FAIL.
       Scatter: the largest knock-to-knock coefficient of variation of a run is {{t7.cv_max}} %. The t07 page asks for a repeat above about 15 %: with knocks this uneven the gains cannot be better than that, and a failed symmetry check may be the knocks, the mounting, or both. We cannot tell which from this run.
       I3: its run gave {{t7.i3_mg}} mg, so the solver gave it {{t7.i3_solver}}. The operator's note: the knock point of that run was too close to the module. I3 was set to {{t7.i3_now}} by hand before the evaluation; I4 was raised from {{t7.i4_solver}} to {{t7.i4_now}} after it. Neither hand value comes from a measurement of its own.
-      VERIFY: solving again from the {{t7.runs}} files gives the same three check numbers and eight gains within 0.004, but I5 as 0.969, not 0.996 (there are two I5 runs; neither gives 0.996). Which recording the first solve used for I5 is not recorded. The slide shows the values that were put on the board.
-      What follows from it: the calibration is provisional. The next step of Benchmark 1 (slide 13) was studied without gains for that reason.
+      VERIFY: there are two I5 recordings; the person who recorded them has confirmed that the later one is the I5 run. Solving again with it gives the same two ratios ({{t7.i0_i4}} and {{t7.i2_i6}}) and a corner spread of 39.0 % and eight gains within 0.004 of the first row, but I5 as 0.969: the reported 0.996 is not reproduced. The slide shows the values that were put on the board.
+      What follows from it: these gains are not a calibration in the sense of T7. They stay in the default build because that is what was evaluated and what the demo runs. The second feature (slide 13) runs without gains: gains solved from whole-window peaks do not apply to it.
     </aside>
   </section>
 
@@ -388,7 +387,7 @@
       Sensors and bus: every status line of the evaluation log reads nine sensors, 0 I2C errors, 0 bus recoveries, 0 re-initialisations. VERIFY before saying "always": in one earlier start that day the board read only I0 and I8 for at least 15 s, which is what the firmware does when the multiplexer does not answer at start-up; after the next start all nine were there. Cause not recorded.
       Seen by the operator, not counted: no answer without a knock while the plate was left alone, and one answer per knock.
       Settings on the board now, and for the demo: trigger {{b1.now_thr}} mg, ratio {{b1.now_ratio}}, gains as in the last row on slide 11. They differ from the evaluated ones in the gain of {{b1.changed_since}} only. Deciding the same {{b1.eval_knocks}} knocks again with the new gain gives {{b1.replay_now}}; the gain was chosen after looking at these knocks, so that is not a test.
-      The firmware in the repository still holds the first guesses (ratio {{b1.ratio}}, all gains 1.0): the settings on the board are not committed. VERIFY before the demo which build is on the board.
+      Since 17 December the default build of the firmware in the repository is this demo configuration (docs/app/benchmark1.md: peak feature, ratio {{b1.ratio}}, the same gains). It is version {{b1.fw_version}} and its start-up line ends in feature=peak; the logs of 16 December are from version 0.1.0, whose line ends after the gains. VERIFY before the demo which build is on the board: read the start-up line.
       Amplitude only: at {{design.odr}} Hz the arrival-time differences across the plate are below one sample period.
       Latency was not measured: the computed budget is on a backup slide.
     </aside>
@@ -402,21 +401,23 @@
       <ol class="step-notes">
         <li>The {{fs.knocks}} knocks recorded for T7, decided again on a PC: no gains, the largest value wins.</li>
         <li class="fragment">The sensor beside the knock peaks within {{fs.peak_within_ms}}&nbsp;ms in {{fs.peak_within}} of the {{fs.knocks}} knocks. After about {{fs.early_ms}}&nbsp;ms the whole plate rings.</li>
-        <li class="fragment">Next: this rule in the firmware, then the {{b1.eval_knocks}}-knock evaluation again.</li>
+        <li class="fragment">In the firmware since 17 December as the "early RMS", behind one switch that is off by default. It has not run on the board.</li>
       </ol>
     </div>
     <div class="math-anchor fragment">
       <span class="name">Analysis of recordings, not a result.</span>
-      The window was chosen on these same knocks. They were knocked beside the sensors, not between them. The rule has not run on the board.
+      The window was chosen on these same knocks, which were beside the sensors, not between them.
+      It depends on the trigger: started one sample later, the same window names {{fs.late}} of {{fs.knocks}}, and on the board the sensors are aligned to about one sample only.
     </div>
     <aside class="notes">
-      Source: analysis of 17 December 2026 on the raw windows of the T7 recordings ({{fs.runs}} runs of {{t7.per_run}} knocks: the nine sensor runs with knocks 2 cm beside the sensor, a second I5 run, and the centre run, whose knocks are on the centre mark above I8 and count as zone 8). The recordings and the script are not in the repository; the counts are typed into data/manual.json.
-      Each window is 4 samples before the trigger and 16 from it on, at {{design.odr}} Hz. "Peak" is the largest dynamic acceleration of a sensor in the window, which is what the firmware uses now. "Energy" is the sum of the squared dynamic acceleration over the samples.
-      Counts, of {{fs.knocks}}: peak over the whole window {{fs.peak}} ({{fs.peak_pct}} %); energy over the whole window {{fs.energy}} ({{fs.energy_pct}} %); energy over the first {{fs.early_samples}} samples from the trigger, {{fs.early_ms}} ms, {{fs.early}} ({{fs.early_pct}} %). No gains, no ratio guard.
+      Source: analysis of 17 December 2026 on the raw windows of the T7 recordings. Ten recordings of {{t7.per_run}} knocks are used: the nine sensor runs, with knocks 2 cm beside the sensor, and the centre run, whose knocks are on the centre mark above I8 and count as zone 8. An eleventh recording, an earlier I5 run, is discarded: the person who recorded them confirmed that the later one is the I5 run. The recordings and the study script are not in the repository; the counts are typed into data/manual.json, and docs/app/benchmark1.md states the same {{fs.peak}}, {{fs.early}} and guard figures.
+      Each window is 4 samples before the trigger and 16 from it on, at {{design.odr}} Hz. "Peak" is the largest dynamic acceleration of a sensor in the window: the feature of the default build. "Energy" is the sum of the squared dynamic acceleration over the samples.
+      Counts, of {{fs.knocks}}: peak over the whole window {{fs.peak}} ({{fs.peak_pct}} %); energy over the whole window {{fs.energy}} ({{fs.energy_pct}} %); energy over the first {{fs.early_samples}} samples from the trigger, {{fs.early_ms}} ms, {{fs.early}} ({{fs.early_pct}} %). No gains, no ratio guard. With a guard of {{fs.guard_ratio}} on the energy ratio: {{fs.guard}}.
+      Early RMS: the firmware's form of the same feature, the root of the mean squared dynamic acceleration over the first {{b1.early_samples}} samples. It ranks the sensors exactly as the energy does; written as an amplitude, a gain and the ratio guard apply to it as to the peak. Its own settings: all gains 1.0, ratio {{b1.early_ratio}} (an energy ratio of 1.21). The switch EARLY_RMS picks feature, ratio and gains together; the start-up line then ends in feature=early_rms samples={{b1.early_samples}}.
       Why it should work: the knocked sensor's own peak falls in the first three samples ({{fs.peak_within_ms}} ms) in {{fs.peak_within}} of {{fs.knocks}} knocks. Later the plate's slow modes ring everywhere, and with a long window a far sensor can win. That is the same effect that made the ratio guard useless (slide 12).
-      Cautions, all three matter. The {{fs.early_ms}} ms were picked by trying several windows on these very knocks: with no held-out knocks the {{fs.early_pct}} % is optimistic by an unknown amount. The knocks are 2 cm from a sensor: nothing is known about knocks between sensors or near the edge. And it is arithmetic on a PC: the firmware change is being written and has not run on the board.
+      Cautions, all four matter. The {{fs.early_ms}} ms were picked by trying several windows on these very knocks: with no held-out knocks the {{fs.early_pct}} % is optimistic by an unknown amount. The knocks are 2 cm from a sensor: nothing is known about knocks between sensors or near the edge. The window is narrow: energy over samples 1 to 4 instead of 0 to 3 names only {{fs.late}} of {{fs.knocks}} ({{fs.late_pct}} %), and on the board each sensor's window is cut around the first threshold crossing of any sensor, with the sensors aligned to about ±1 sample, so the {{fs.early_pct}} % may not carry over. And it is arithmetic on a PC: the feature is merged and unit-tested, never run on the board. Only an evaluation on the board will show it.
       The {{fs.peak_pct}} % here and the {{b1.pct}} % of slide 12 are not the same experiment: other knock points, no gains and no guard here, gains and guard there.
-      If it holds on the board, it also shortens the window: the decision could be sent after {{fs.early_ms}} ms instead of {{lat.rest_ms}} ms. Not designed yet.
+      It could also shorten the wait: the early RMS needs the samples up to 7.5 ms, not {{lat.rest_ms}} ms. This version does not do that; the window and the timing are the same with either feature.
     </aside>
   </section>
 
@@ -432,7 +433,7 @@
         </ol>
         <p class="math-anchor" style="font-size: 22px; margin-top: 30px;">
           <span class="name">Settings on the board.</span>
-          Trigger {{b1.now_thr}} mg, ratio {{b1.now_ratio}}, gains of 16 December.
+          Peak feature, trigger {{b1.now_thr}} mg, ratio {{b1.now_ratio}}, gains of 16 December.
           With these settings but for one gain: {{b1.right}} of {{b1.eval_knocks}} knocks on the marks named right.
         </p>
       </div>
@@ -440,7 +441,7 @@
     </div>
     <div class="demo-slot" data-video="media/demo.mp4"></div>
     <aside class="notes">
-      The demo runs what is on the board now: trigger {{b1.now_thr}} mg, ratio {{b1.now_ratio}}, the gains of the last row on slide 11. Benchmark 1 only: accelerometers, zone, avatar.
+      The demo runs the demo configuration, which is the default build of the firmware: peak feature, trigger {{b1.now_thr}} mg, ratio {{b1.now_ratio}}, the gains of the last row on slide 11. The early RMS stays switched off: it has not run on the board. Benchmark 1 only: accelerometers, zone, avatar.
       Expect misses: in the evaluation about one knock in fifteen was not named right, mostly in zone {{b1.weak_zone}} (top centre). A knock between two marks may be given to either neighbour; with a ratio of {{b1.now_ratio}} "not sure" is rare. Say so before knocking.
       Nine actions and the "not sure" reaction: host/live/README.md.
       Without the board the laptop program can be shown from the keyboard (knock_live.py --sim): say then that it is the simulation.
@@ -452,16 +453,17 @@
 
   <!-- 15 -------------------------------------------------------------------- -->
   <section id="next">
-    <h2>Next: the early-window rule on the board, the dataset, then beat the {{b1.floor_cm}} cm floor</h2>
+    <h2>Next: the early RMS on the board, the dataset, then beat the {{b1.floor_cm}} cm floor</h2>
     <div class="cols4">
-      <div><b>Benchmark 1</b>The early-window rule in the firmware, then the {{b1.eval_knocks}}-knock evaluation again. Target: {{design.accuracy_pct}}&nbsp;%.</div>
+      <div><b>Benchmark 1</b>Switch the early RMS on, flash, and run the {{b1.eval_knocks}}-knock evaluation with it; compare with the peak. Target: {{design.accuracy_pct}}&nbsp;%.</div>
       <div class="fragment"><b>Dataset</b>First run of the recording firmware and its recorder: written, not yet run on the board. Then the {{design.grid}} grid, {{design.knocks_per_point}} knocks per point, two people: about {{design.dataset_knocks}} knocks.</div>
       <div class="fragment"><b>Benchmark 2</b>Four methods on the same recordings: weighted centroid, amplitude model, piezo arrival times, regression. The pipeline is written and has seen synthetic data only. Target: median error ≤&nbsp;{{design.b2_target_cm}}&nbsp;cm.</div>
       <div class="fragment open"><b>Open</b>The gain calibration does not meet its criterion. Spikes of unknown source and the charger's 60&nbsp;Hz on the piezo inputs; knocks above a disc clip them. Latency, false triggers and the recovery test are not measured.</div>
     </div>
     <aside class="notes">
       Source: docs/ROADMAP.md for the order (its status lines were written before 16 December); proposal §6 (methods 2a to 2d), §7.1 (dataset), §8 (tests); STATUS.md (open items).
-      Done since the last version of this deck: assembly; t02, t09, t06 and t05 on the plate; T7; the first run and the first evaluation of Benchmark 1.
+      Done since the last version of this deck: assembly; t02, t09, t06 and t05 on the plate; T7; the first run and the first evaluation of Benchmark 1; the early RMS feature written and merged (switched off, not run on the board).
+      Benchmark 1, how: set EARLY_RMS to true, build, flash, check that the start-up line ends in feature=early_rms samples={{b1.early_samples}}, run host/live/evaluate.py as before (docs/app/benchmark1.md). The demo configuration itself, with the gain of {{b1.changed_since}} as it is now, also has no full evaluation yet.
       Written since, not yet run on the board or on real data: knock_collect (raw windows of all 13 sensors per knock), host/collect (guided recording of the {{design.grid_points}}-point grid), host/locate (methods 2a to 2d, splits, tables, figures; synthetic data only), and the corrected onset search of t10 (it now starts 0.5 ms before the trigger).
       Order from the roadmap: piezo timing (t10: arrival order, first wave speed; then its long window for the ring-down), first run of the collection mode, a short session through the whole chain, then the dataset, then Benchmark 2 offline.
       Remaining tests: T8 mounting comparison (needs a spare module), T10 and T11 piezo timing and ring-down, T12 latency and false triggers, T13 recovery, T14 supply current. T7 has run and does not meet its criterion.
@@ -625,7 +627,7 @@
       Laptop: {{lat.host_median}} ms median and {{lat.host_max}} ms at most from the arrival of the line to the end of the first frame that shows it, measured without a screen and with a simulated port. A real display adds up to one frame, 17 ms at 60 Hz.
       Not in the budget: the time from the knock to the first sample over the threshold (up to one sample plus the sensor's filter delay) and the ST-LINK's USB forwarding.
       Benchmark 1 has run on the board since this budget was written, but nobody has timed it. The end-to-end number comes from T12: phone video at 240 frames per second of knock and screen (docs/ROADMAP.md, step 8).
-      Settings behind the budget: {{b1.refractory_ms}} ms between knocks, window 4 samples before and 16 from the trigger on. If the early-window rule (slide 13) goes into the firmware, the wait for the window can shrink.
+      Settings behind the budget: {{b1.refractory_ms}} ms between knocks, window 4 samples before and 16 from the trigger on. A version that decides with the early RMS alone (slide 13) could wait for 4 samples instead of 16, about 30 ms less; this version does not.
       Floor of Benchmark 1: even a perfect zone answer, reported as the cell centre, is off by {{b1.floor_cm}} cm on average for knocks spread evenly over a {{plate.cell}} cell (computed in build_numbers.py; the proposal quotes the same value).
     </aside>
   </section>

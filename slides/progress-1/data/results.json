@@ -550,7 +550,9 @@
       "source": "T7 on the assembled plate, 16 December 2026: output of `capture.py --mode gain-solve` as written down by the operator. Recordings: data/bench/t07-20261216/ (11 files of 20 knocks, gain-solve.png), not in the repository.",
       "date": "2026-12-16",
       "files": 11,
+      "files_used": 10,
       "knocks_per_file": 20,
+      "discarded": "Two of the 11 recordings are I5 runs. The person who recorded them confirmed on 17 December that the later one (14:59) is the I5 run; the earlier one (14:46) is discarded.",
       "gains_solver": [
         1.089,
         1.078,
@@ -571,7 +573,7 @@
       },
       "result": "FAIL",
       "i3_note": "The knock point of the I3 run was too close to the module: the largest response of the nine, so the smallest gain.",
-      "rerun_note": "Solved again on 17 December from the 11 files (I5 from the 14:59 file, I8 from the 14:49 file, centre from the 14:50 file): the three centre numbers come out as 1.021, 1.246 and 39.0 %, the largest CV as 29.3 %, eight gains within 0.004 of the list above and I5 as 0.969 instead of 0.996. Which I5 recording the operator's solve used is not recorded."
+      "rerun_note": "Solved again on 17 December from the ten recordings (I5 from the confirmed 14:59 file, I8 from the 14:49 file, centre from the 14:50 file): the centre numbers come out as 1.021, 1.246 and a corner spread of 39.0 %, the largest CV as 29.3 %, and the gains as 1.093, 1.082, 1.129, 0.715, 0.957, 0.969, 0.881, 0.958, 1.216. Eight are within 0.004 of the list above; I5 is 0.969, and the reported 0.996 is not reproduced."
     },
     "live": {
       "source": "First runs of knock_live on the assembled plate, 16 December 2026: host logs in data/live/run-20261216/ (six files, not in the repository). Every log repeats the firmware's settings line every 5 s. The knocks of the sessions below were free knocks: where each one landed is not recorded, so only the share of `HIT:?` can be read from them.",
@@ -620,22 +622,33 @@
       ]
     },
     "feature_study": {
-      "source": "Analysis of 17 December 2026 on the raw windows of the T7 recordings (data/bench/t07-20261216/, not in the repository), with a study script that is not in the repository either. Counts re-computed on 17 December by running that script on the 11 files.",
+      "source": "Analysis of 17 December 2026 on the raw windows of the T7 recordings (data/bench/t07-20261216/, not in the repository), with a study script that is not in the repository either. Counts computed on 17 December by running that script on the ten recordings in use.",
       "date": "2026-12-17",
-      "knocks": 220,
-      "files": 11,
-      "what": "No gains; the sensor with the largest value wins; no ratio guard. Zone of a knock = the sensor its run belongs to. The 11 runs are the nine sensor runs (knocks 2 cm beside the sensor), a second I5 run, and the centre run (knocks on the centre mark, above I8), counted as zone 8.",
+      "knocks": 200,
+      "files": 10,
+      "what": "No gains; the sensor with the largest value wins; no ratio guard unless stated. Zone of a knock = the sensor its run belongs to. The ten runs are the nine sensor runs (knocks 2 cm beside the sensor; the later of the two I5 recordings) and the centre run (knocks on the centre mark, above I8), counted as zone 8.",
       "correct": {
-        "peak_whole_window": 167,
-        "energy_whole_window": 197,
-        "energy_first_4_samples": 216
+        "peak_whole_window": 158,
+        "energy_whole_window": 179,
+        "energy_first_4_samples": 196
       },
       "early_window_samples": 4,
-      "own_sensor_peak_within_3_samples": 208,
+      "own_sensor_peak_within_3_samples": 188,
+      "correct_one_sample_late": 126,
+      "one_sample_late_note": "Energy over samples 1 to 4 instead of 0 to 3: the same four-sample window, started one sample after the trigger sample. docs/app/benchmark1.md gives 131 for the 220 knocks that include the discarded recording.",
+      "energy_guard": {
+        "ratio": 1.2,
+        "correct": 175,
+        "uncertain": 25,
+        "wrong": 0,
+        "note": "Energy over the first 4 samples, answered only if the largest is at least 1.2 times the second. The firmware's early RMS uses 1.10 on the RMS, which is 1.21 on the energy."
+      },
+      "with_the_discarded_recording": "With the discarded I5 recording included (220 knocks): 167, 197 and 216 right, own peak within 3 samples in 208.",
       "cautions": [
-        "The early window was chosen on these same 220 knocks: there is no held-out set.",
+        "The early window was chosen on these same 200 knocks: there is no held-out set.",
         "Knocks beside the sensors only, not between them or near the edges.",
-        "Computed on a PC from recordings. Not run on the board."
+        "The result depends on where the window starts: one sample later it names 126 of 200, and the sensors' windows are aligned to about one sample only.",
+        "Computed on a PC from recordings. The feature is in the firmware, switched off, and has not run on the board."
       ]
     }
   },
@@ -885,9 +898,40 @@
   "benchmark1": {
     "firmware": {
       "source": "docs/app/benchmark1.md",
-      "page_says_run_on_hardware": false,
+      "version": "0.2.0",
+      "default_feature": "peak",
+      "gains_peak": [
+        1.089,
+        1.078,
+        1.125,
+        0.98,
+        1.005,
+        0.996,
+        0.878,
+        0.955,
+        1.212
+      ],
+      "early_rms": {
+        "default": false,
+        "run_on_the_board": false,
+        "samples": 4,
+        "window_ms": 10,
+        "guard_ratio": 1.1,
+        "gains": "all 1.0",
+        "study_as_the_page_states_it": {
+          "knocks": 200,
+          "peak_whole_window": 158,
+          "energy_first_4_samples": 196,
+          "guard": {
+            "ratio": 1.2,
+            "correct": 175,
+            "uncertain": 25,
+            "wrong": 0
+          }
+        }
+      },
       "trigger_mg": 300.0,
-      "guard_ratio": 1.3,
+      "guard_ratio": 1.05,
       "refractory_ms": 300,
       "window_after_ms": 37.5,
       "latency_quoted_ms": {
@@ -904,7 +948,6 @@
     },
     "host": {
       "source": "host/live/README.md",
-      "page_says_run_on_hardware": false,
       "latency_median_ms": [
         4,
         5
@@ -1080,19 +1123,20 @@
       ]
     },
     "t07": {
-      "knocks": 220,
+      "knocks": 200,
       "i0_i4_off_pct": 2.0999999999999908,
       "i2_i6_off_pct": 24.6
     },
     "study": {
       "share": {
-        "peak_whole_window": 0.759090909090909,
-        "energy_whole_window": 0.8954545454545455,
-        "energy_first_4_samples": 0.9818181818181818
+        "peak_whole_window": 0.79,
+        "energy_whole_window": 0.895,
+        "energy_first_4_samples": 0.98
       },
       "early_window_ms": 10.0,
       "peak_within_ms": 5.0,
-      "peak_within_share": 0.9454545454545454
+      "peak_within_share": 0.94,
+      "one_sample_late_share": 0.63
     }
   },
   "tables": {
@@ -1626,7 +1670,10 @@
     "hum.battery_rms": "2.3–2.6",
     "b1.floor_cm": "3.2",
     "b1.trigger_mg": "300",
-    "b1.ratio": "1.3",
+    "b1.ratio": "1.05",
+    "b1.fw_version": "0.2.0",
+    "b1.early_ratio": "1.10",
+    "b1.early_samples": "4",
     "b1.refractory_ms": "300",
     "b1.window_after_ms": "37.5",
     "lat.rest_ms": "37.5",
@@ -1684,8 +1731,9 @@
     "spike.seconds": "64",
     "spike.samples": "3",
     "t7.runs": "11",
+    "t7.runs_used": "10",
     "t7.per_run": "20",
-    "t7.knocks": "220",
+    "t7.knocks": "200",
     "t7.limit_pct": "10",
     "t7.i0_i4": "1.021",
     "t7.i2_i6": "1.246",
@@ -1725,18 +1773,22 @@
     "b1.live_r13": "23 of 38",
     "b1.live_r12": "33 of 52",
     "b1.replay_now": "86 right, 3 not sure, 1 wrong",
-    "fs.knocks": "220",
-    "fs.runs": "11",
-    "fs.peak": "167",
-    "fs.peak_pct": "75.9",
-    "fs.energy": "197",
+    "fs.knocks": "200",
+    "fs.runs": "10",
+    "fs.peak": "158",
+    "fs.peak_pct": "79.0",
+    "fs.energy": "179",
     "fs.energy_pct": "89.5",
-    "fs.early": "216",
-    "fs.early_pct": "98.2",
+    "fs.early": "196",
+    "fs.early_pct": "98.0",
     "fs.early_ms": "10",
     "fs.early_samples": "4",
-    "fs.peak_within": "208",
+    "fs.peak_within": "188",
     "fs.peak_within_ms": "5",
+    "fs.late": "126",
+    "fs.late_pct": "63.0",
+    "fs.guard_ratio": "1.2",
+    "fs.guard": "175 right, 25 not sure, 0 wrong",
     "gain.solver.0": "1.089",
     "gain.eval.0": "1.089",
     "gain.now.0": "1.089",
