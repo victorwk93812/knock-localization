@@ -185,12 +185,13 @@ correct, 25 uncertain and none wrong. The conclusion is the same.
   were chosen on it. A new evaluation has to confirm them.
 - The knocks were 2 cm beside the sensors (and on the centre mark), not spread
   over the cells.
-- Two of the eleven files were assigned to their sensor (I5) from the data,
-  not from a note made while recording.
+- The files were not labelled while recording; which of two recordings is
+  the I5 run was confirmed afterwards by the person who recorded them.
 - The windows are cut around the first threshold crossing of any sensor, and
   the sensors are aligned to about ±1 sample. Four samples is therefore a
   narrow window; in the recordings, starting one sample earlier gives the same
-  216, starting one sample later gives 131.
+  216, starting one sample later gives 131 (of the 200 knocks: 196, and
+  126).
 - There are no gains for it.
 
 To evaluate it: set `EARLY_RMS` to `true`, build, flash, check that the
