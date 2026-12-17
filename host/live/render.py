@@ -373,8 +373,8 @@ def draw_map(surface: pygame.Surface, lay: Layout, model: LiveModel, now: float,
     plate, unit = lay.map, lay.unit
     knock = model.last_knock
     flash = model.flash(now)
-    hit_zone = knock.zone if knock is not None else None
-    unsure = knock is not None and knock.zone is None
+    hit_zone = knock.shown_zone if knock is not None else None
+    unsure = knock is not None and knock.shown_zone is None
     candidates = model.candidates()
     feat = model.stream.last_feat
     ranking = feat.ranking() if feat is not None else []
@@ -514,7 +514,10 @@ def status_items(model: LiveModel, now: float, source: str, source_ok: bool = Tr
     if board is not None and (board.i2c_errors or board.bus_recoveries or board.reinits):
         row2.append(StatusItem("bus", f"{board.i2c_errors or 0} errors, {board.bus_recoveries or 0} recoveries, {board.reinits or 0} reinits"))
     row2.append(StatusItem("latency", latency.text() if latency else "no hit yet"))
-    return [row1, row2]
+    rule, alert = model.rule()
+    if not rule:
+        return [row1, row2]
+    return [row1, row2, [StatusItem("zone rule", rule, alert)]]
 
 
 def draw_status(surface: pygame.Surface, rect: pygame.Rect, rows: list[list[StatusItem]], theme: Theme, fonts: Fonts) -> None:
@@ -545,9 +548,12 @@ def draw_status(surface: pygame.Surface, rect: pygame.Rect, rows: list[list[Stat
 def unsure_reason(model: LiveModel) -> str:
     """Why the last knock was `HIT:?`, as far as its FEAT line tells."""
     knock = model.last_knock
-    if knock is None or knock.zone is not None or knock.feat is None:
+    if knock is None or knock.shown_zone is not None or knock.feat is None:
         return ""
     best = model.candidates()
+    if knock.answer is not None and knock.answer.prediction is not None:
+        p = knock.answer.prediction.probabilities
+        return f"classifier: zone {best[0]} {100 * p[best[0]]:.0f} %, zone {best[1]} {100 * p[best[1]]:.0f} %"
     if not best:
         return "no sensor data for this knock"
     if len(best) == 1:
@@ -577,6 +583,9 @@ class Renderer:
         if state.state == av.ACTION:
             caption = av.ACTION_NAMES[state.zone]
             sub = f"zone {state.zone}, {protocol.ZONE_NAMES[state.zone]}"
+            knock = model.last_knock
+            if knock is not None and knock.answer is not None:  # a classifier is loaded: say whose answer this is
+                sub += "  (classifier)" if knock.answer.by_classifier else "  (board's rule)"
         elif state.state == av.UNSURE:
             caption, sub = av.UNSURE_NAME, unsure_reason(model)
         else:

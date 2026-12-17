@@ -8,6 +8,11 @@ Usage (from host/):
     uv run live/knock_live.py --sim                       # no board: keys 1-9
     uv run live/knock_live.py --replay ../data/live/<f>.log   # a logged session
     uv run live/knock_live.py --port /dev/ttyACM0 --sim   # board and keys
+    uv run live/knock_live.py --port /dev/ttyACM0 --classifier ../data/live/zone_model.json
+
+With --classifier the zone on the screen is the trained classifier's
+(zone_model.py, train_zones.py) instead of the board's `HIT` answer; a status
+line says which rule is active, and why when the classifier cannot be used.
 
 Keys: F or F11 full screen, T light/dark, Esc leave full screen or quit,
 Q quit. With --sim: 1-9 knock a zone (laid out like the plate on the numeric
@@ -42,6 +47,7 @@ import avatar as av  # noqa: E402
 import protocol  # noqa: E402
 import render  # noqa: E402
 import sources  # noqa: E402
+import zone_model  # noqa: E402
 from model import LiveModel  # noqa: E402
 
 DEFAULT_SIZE = (1280, 720)
@@ -77,6 +83,7 @@ class App:
         log: sources.LineLog | None = None,
         trace: Callable[[str], None] | None = None,
         clock: Callable[[], float] = time.perf_counter,
+        classifier: zone_model.ZoneModel | None = None,
     ) -> None:
         pygame.display.init()
         pygame.font.init()
@@ -84,7 +91,7 @@ class App:
         self.t0 = clock()
         self.fps = fps
         self.queue: "queue.Queue[sources.Line | sources.Status]" = queue.Queue()
-        self.model = LiveModel(clock())
+        self.model = LiveModel(clock(), classifier)
         self.sim = sources.Simulator(self.queue, clock) if sim else None
         self.log = log
         self.trace = trace
@@ -169,6 +176,7 @@ class App:
             self.handle_event(event)
         self.drain()
         now = self.clock()
+        self.model.tick(now)
         self.screen = pygame.display.get_surface() or self.screen
         self.renderer.draw(self.screen, self.model, now, self.theme, self.source, self.source_ok, self.hint())
         pygame.display.flip()
@@ -313,6 +321,7 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--sim", action="store_true", help="keys 1-9 knock a zone, 0 or ? an uncertain knock")
     p.add_argument("--log-dir", type=Path, default=DEFAULT_LOG_DIR, help="directory of the session logs (default: data/live at the top of the repository)")
     p.add_argument("--no-log", action="store_true", help="do not write a log file")
+    p.add_argument("--classifier", type=Path, metavar="MODEL.json", help="show the zone of the trained classifier (train_zones.py) instead of the board's")
     p.add_argument("--size", type=_parse_size, default=DEFAULT_SIZE, metavar="WxH", help="window size (default 1280x720)")
     p.add_argument("--fullscreen", action="store_true", help="start in full screen (F or F11 toggles)")
     p.add_argument("--dark", action="store_true", help="start with the dark colours (T toggles)")
@@ -358,13 +367,22 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(f"error: {args.replay}: no lines to replay", file=sys.stderr)
             return 2
 
+    classifier = None
+    if args.classifier:
+        try:
+            classifier = zone_model.load(args.classifier)
+        except (OSError, ValueError) as err:
+            print(f"error: {err}", file=sys.stderr)
+            return 2
+        print(f"zone rule: {classifier.describe()}")
+
     trace = (lambda text: print(text, flush=True)) if args.trace else None
     log = None
     if (args.port or args.sim) and not args.no_log:
         log = sources.LineLog(sources.log_path(args.log_dir), time.perf_counter())
         print(f"log: {log.path}")
     names = [n for n in (args.port, f"replay {args.replay.name}" if args.replay else None, "keys" if args.sim else None) if n]
-    app = App(args.size, args.fullscreen, args.sim, args.dark, args.fps, " + ".join(names), log, trace)
+    app = App(args.size, args.fullscreen, args.sim, args.dark, args.fps, " + ".join(names), log, trace, classifier=classifier)
 
     threads = []
     if args.port:
@@ -409,6 +427,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         f"{len(stream.knocks)} knock(s), {stream.uncertain} not sure; {stream.lines} line(s), "
         f"{stream.bad_lines} bad; {app.frames} frame(s), about {app.draw_ms:.1f} ms each to draw"
     )
+    if classifier is not None:
+        model = app.model
+        print(f"zone rule: {model.classified} knock(s) by the classifier, {model.fallbacks} by the board's own answer")
+        reason = classifier.why_off(stream.settings)
+        if reason is not None:
+            print(f"classifier off at the end: {reason}")
     latency = app.model.latency()
     if latency is not None:
         print(f"HIT line to frame shown: last {latency.last_ms:.1f} ms, median {latency.median_ms:.1f} ms, "

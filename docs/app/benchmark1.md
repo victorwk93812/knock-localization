@@ -326,3 +326,107 @@ Written before the first run on the board; it applies to either feature.
    expected, but not tried.
 9. **`# knock <n> saturated`** on a hard knock right on a module is expected.
    On ordinary knocks it means the knocks are too hard for the 16 g range.
+
+## Variant: trained zone classifier
+
+Added on 17 December 2026, on the laptop only. The firmware and its `HIT`
+line are unchanged; this is a second way to read the `FEAT` line, switched on
+with `--classifier` in `host/live/evaluate.py` and `host/live/knock_live.py`.
+How to train and use it: [`host/live/README.md`](../../host/live/README.md),
+"The trained zone classifier".
+
+**It is not the rule of the proposal.** The proposal defines Benchmark 1 by
+"the sensor with the largest amplitude wins", and the board keeps doing that.
+The classifier is a trained method: it needs labelled knocks from this plate
+before it can answer, and what it has learnt belongs to this plate.
+
+### Method
+
+1. Remove the gains: `A_i` = (value in the `FEAT` line) / `c_i`, with the
+   gains `c_i` of the board's settings line. A model therefore does not depend
+   on the gains that were on the board.
+2. Features: `x_i = ln(A_i / (A_0 + … + A_8))`, the share of each sensor in
+   the sum, as a logarithm. The strength of the knock drops out.
+3. Standardise each feature (mean 0, variance 1 over the training knocks),
+   then multinomial logistic regression with scikit-learn's default
+   regularisation (L2, C = 1): nine weights and one bias per zone. Nothing was
+   tuned.
+4. The answer is the zone with the largest probability; `?` when that
+   probability is below 0.40 (see below).
+
+A model is tied to the amplitude it was trained on: a `peak` model refuses
+`early_rms` lines and the other way round.
+
+### What was measured
+
+Three evaluation sessions on the assembled plate, 90 knocks each, 10 per zone
+in shuffled order, all on the sensor marks (the zone centres):
+
+| Session | Feature | Gains on the board | File |
+|---|---|---|---|
+| 16 December, 15:29 | peak | I4 = 0.954, the others as in "Settings" | `docs/app/results/2026-12-16_152935_eval.json` |
+| 17 December, 16:40 | peak | as in "Settings" (I4 = 1.005) | `data/live/2026-12-17_164022_eval.json` (not in git) |
+| 17 December, 16:57 | early RMS, 4 samples | all 1 | `data/live/2026-12-17_165730_eval.json` (not in git) |
+
+Correct answers out of 90, all computed offline by `host/live/train_zones.py`
+from the amplitudes of these files. "Largest sensor" is the plain rule without
+the board's `?`; "board" is what the board answered in the session, with its
+crosstalk guard (a `?` counts as not correct). The classifier column is
+without `?`.
+
+| Test | Board (its `?`) | Largest sensor, gains as sent | Largest sensor, gains removed | Classifier |
+|---|---|---|---|---|
+| 16 Dec, leave-one-out | 84 (4) | 86 | 87 | **90** |
+| 17 Dec peak, leave-one-out | 77 (3) | 79 | 75 | **87** |
+| 17 Dec early RMS, leave-one-out | 78 (8) | 84 | 84 | **86** |
+| Trained on 16 Dec, tested on 17 Dec peak | 77 (3) | 79 | 75 | **87** |
+| Trained on 17 Dec peak, tested on 16 Dec | 84 (4) | 86 | 87 | **89** |
+| Both peak sessions pooled, leave-one-out (of 180) | 161 (7) | 165 | 162 | **177** |
+
+*Leave-one-out*: each knock is classified by a model trained on the other
+knocks of the same session (last row: of both sessions). The two rows "trained
+on … tested on …" are the ones that say something about a new session: the
+model had seen no knock of the session it was tested on, and the two sessions
+were a day apart with different gains on the board.
+
+**The `?` answer.** With the threshold 0.40 on the largest probability:
+
+| Test | Correct | `?` | Wrong |
+|---|---|---|---|
+| 16 Dec, leave-one-out | 90 | 0 | 0 |
+| 17 Dec peak, leave-one-out | 87 | 1 | 2 |
+| 17 Dec early RMS, leave-one-out | 85 | 1 | 4 |
+| Trained on 16 Dec, tested on 17 Dec peak | 87 | 0 | 3 |
+| Trained on 17 Dec peak, tested on 16 Dec | 89 | 1 | 0 |
+
+The threshold does little on these data. With so few training knocks the
+probabilities are low also for correct answers, and the wrong answers are not
+the least certain ones: at 0.50 the cross-session tests give 86 / 1 / 3 and
+88 / 2 / 0, at 0.60 they give 79 / 8 / 3 and 82 / 8 / 0. 0.40 was chosen as
+the largest of the values tried (0.4, 0.5, 0.6, 0.7) that costs at most one
+correct answer in every test above; it is a default of `train_zones.py`
+(`--uncertain-below`), not a tuned value.
+
+### Limits
+
+- **Two sessions per feature at most.** Two peak sessions on two days, one
+  early-RMS session. The cross-session numbers are one pair of sessions, 90
+  knocks each; a difference of two or three knocks between rows is within
+  what another session could change. There is no cross-session test for the
+  early RMS.
+- **Zone-centre knocks only.** Every knock was on a sensor mark. Nothing here
+  says how the classifier answers for knocks elsewhere in a cell or near a
+  border; the plain rule has the same gap.
+- **A trained method.** It learns this plate with these supports, sensor
+  positions and this way of knocking. After a change to any of them it has to
+  be trained again, and until then its numbers do not apply. The leave-one-out
+  rows are optimistic for that reason: training and test knocks come from the
+  same session.
+- **Not run live yet.** All numbers above are replays of recorded amplitudes.
+  The programs were tried with replayed logs and synthetic knocks; a guided
+  session with `--classifier` on the board has not been done.
+- **A knock with a missing sensor** (`nan` or 0 in the `FEAT` line) is not
+  classified; the board's answer is used for it. No such knock is in the three
+  sessions.
+- The 16 December file has no `feature=` in its settings line (firmware
+  0.1.0); it is taken as the peak, which is what that firmware computed.

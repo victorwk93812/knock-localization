@@ -7,6 +7,7 @@ Usage (from host/):
     uv run live/evaluate.py --port /dev/ttyACM0 --per-zone 5 --order sequential
     uv run live/evaluate.py --sim                           # rehearsal, no board
     uv run live/evaluate.py --replay ../data/live/<f>.log --labels <f>.labels
+    uv run live/evaluate.py --port /dev/ttyACM0 --classifier ../data/live/zone_model.json
 
 Guided session: the program says "knock zone k", takes the next `HIT` line
 (and its `FEAT`) as the answer and asks for the next zone. Type a command and
@@ -26,6 +27,11 @@ the repository (from host/: ../data/live/<date_time>_eval):
 log can be scored again with --replay), .json (trials and score) and .png
 (the confusion matrix).
 
+With --classifier (also with --replay) the score is that of the trained zone
+classifier (zone_model.py, train_zones.py) on the same knocks; the board's own
+answers and their score are printed and saved beside it. A knock the
+classifier cannot answer keeps the board's answer.
+
 The scoring itself is in scoring.py (pure); this file is the terminal, the
 files and the plot.
 """
@@ -33,12 +39,14 @@ files and the plot.
 from __future__ import annotations
 
 import argparse
+import dataclasses
 import json
 import math
 import queue
 import sys
 import threading
 import time
+from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Iterable, Iterator, Sequence, TextIO
@@ -46,6 +54,7 @@ from typing import Callable, Iterable, Iterator, Sequence, TextIO
 import protocol
 import scoring
 import sources
+import zone_model
 from model import Stream
 
 DEFAULT_OUT = sources.DATA_DIR
@@ -83,6 +92,7 @@ def run_guided(
     sim: sources.Simulator | None = None,
     clock: Callable[[], float] = time.perf_counter,
     stop_at_end_of_input: bool = False,
+    classifier: zone_model.ZoneModel | None = None,
 ) -> None:
     """Run the session over `items`: received lines, typed commands and None
     for "nothing happened for a moment". Returns when every request is dealt
@@ -112,11 +122,23 @@ def run_guided(
                 print(f"          (extra HIT ignored: {why})", file=out, flush=True)
         elif isinstance(event, protocol.Restarted):
             print(f"          NOTE: the board {event.text}", file=out, flush=True)
+        elif isinstance(event, protocol.Feat) and knock is not None and classifier is not None:
+            target = guide.answered(knock)
+            if target is not None:
+                said = classifier.classify(event.amplitudes, knock.zone, stream.settings)
+                if said.by_classifier:
+                    verdict = "not sure" if said.zone is None else "ok" if said.zone == target else "WRONG"
+                    answer = "?" if said.zone is None else str(said.zone)
+                    print(f"          classifier, zone {target} asked: {answer}  {verdict}", file=out, flush=True)
+                else:
+                    print(f"          classifier not used ({said.note}): the board's answer counts", file=out, flush=True)
         return guide.done and isinstance(event, protocol.Feat) and knock is not None
 
     print(f"{guide.total} knocks. Commands (then Enter): r = redo the last, s = skip, q = stop and score", file=out)
     if sim is not None:
         print("simulation: type 1-9 for a knock (keypad layout), 0 for a not-sure knock", file=out)
+    if classifier is not None:
+        print(f"zone rule: {classifier.describe()}; its answer follows the board's HIT line", file=out)
     ask()
     for item in items:
         if item is None:
@@ -180,6 +202,22 @@ def _clean(values: Sequence[float] | None) -> list[float | None] | None:
     return [v if math.isfinite(v) else None for v in values]
 
 
+def _score_dict(result: scoring.Score) -> dict:
+    return {
+        "trials": result.trials,
+        "answered": result.answered,
+        "correct": result.correct,
+        "uncertain": result.uncertain,
+        "accuracy": None if not result.trials else result.accuracy,
+        "accuracy_answered": None if not result.answered else result.accuracy_answered,
+        "uncertain_share": None if not result.trials else result.uncertain_share,
+        "mean_error_cm": None if not result.answered else result.mean_error_cm,
+        "zone_accuracy": [None if not result.zone_trials(z) else result.zone_accuracy(z) for z in range(scoring.ZONES)],
+        "confusion_rows_knocked_columns_reported": [list(row) for row in result.confusion],
+        "uncertain_by_knocked_zone": list(result.uncertain_by_zone),
+    }
+
+
 def result_dict(trials: Sequence[scoring.Trial], result: scoring.Score, stream: Stream, info: dict) -> dict:
     settings = stream.settings
     return {
@@ -196,24 +234,44 @@ def result_dict(trials: Sequence[scoring.Trial], result: scoring.Score, stream: 
         "bad_lines": stream.bad_lines,
         "hits_in_log": len(stream.knocks),
         "watchdog_restarts": stream.restarts,
-        "score": {
-            "trials": result.trials,
-            "answered": result.answered,
-            "correct": result.correct,
-            "uncertain": result.uncertain,
-            "accuracy": None if not result.trials else result.accuracy,
-            "accuracy_answered": None if not result.answered else result.accuracy_answered,
-            "uncertain_share": None if not result.trials else result.uncertain_share,
-            "mean_error_cm": None if not result.answered else result.mean_error_cm,
-            "zone_accuracy": [None if not result.zone_trials(z) else result.zone_accuracy(z) for z in range(scoring.ZONES)],
-            "confusion_rows_knocked_columns_reported": [list(row) for row in result.confusion],
-            "uncertain_by_knocked_zone": list(result.uncertain_by_zone),
-        },
+        "score": _score_dict(result),
         "trials": [
             {"target": t.target, "predicted": t.predicted, "n": t.n, "amplitudes_mg": _clean(t.amplitudes), "saturated": list(t.saturated)}
             for t in trials
         ],
     }
+
+
+def add_classifier(
+    data: dict,
+    classifier: zone_model.ZoneModel,
+    answers: Sequence[zone_model.Answer],
+    board: scoring.Score,
+    off_reason: str | None,
+) -> dict:
+    """Add the classifier's side to the dictionary of `result_dict`, whose
+    `score` is then the score of `answers`. In every trial `predicted` stays
+    the board's answer, so the file can be read like one without classifier."""
+    used = sum(1 for a in answers if a.by_classifier)
+    data["scored_with"] = "classifier" if off_reason is None else "board (classifier off)"
+    data["classifier"] = {
+        "model": classifier.name,
+        "trained_for": classifier.trained_for,
+        "uncertain_below": classifier.uncertain_below,
+        "training_files": list(classifier.training_files),
+        "off_reason": off_reason,
+        "knocks_by_classifier": used,
+        "knocks_by_board": len(answers) - used,
+    }
+    data["score_board"] = _score_dict(board)
+    for trial, answer in zip(data["trials"], answers):
+        prediction = answer.prediction
+        trial["scored"] = answer.zone
+        trial["by_classifier"] = answer.by_classifier
+        trial["predicted_classifier"] = prediction.zone if prediction is not None else None
+        trial["classifier_probabilities"] = [round(p, 4) for p in prediction.probabilities] if prediction is not None else None
+        trial["classifier_note"] = answer.note
+    return data
 
 
 def save_json(path: Path, data: dict) -> Path:
@@ -301,20 +359,57 @@ def plot_confusion(result: scoring.Score, path: Path, title: str = "", show: boo
 
 
 def finish(
-    trials: Sequence[scoring.Trial], stream: Stream, stem: Path, info: dict, out: TextIO, plot: bool = True, show: bool = False
+    trials: Sequence[scoring.Trial],
+    stream: Stream,
+    stem: Path,
+    info: dict,
+    out: TextIO,
+    plot: bool = True,
+    show: bool = False,
+    classifier: zone_model.ZoneModel | None = None,
 ) -> scoring.Score:
-    """Print the report and write <stem>.json and <stem>.png."""
-    result = scoring.score(trials)
+    """Print the report and write <stem>.json and <stem>.png. With a
+    classifier the score (returned, printed first, plotted) is the one of its
+    answers; the board's own score is printed and saved beside it."""
+    board = scoring.score(trials)
+    result, answers, off_reason, title = board, [], None, info.get("source", "")
     print("", file=out)
+    if classifier is not None:
+        # The settings line repeats every 5 s, so the last one stands for the session.
+        off_reason = classifier.why_off(stream.settings)
+        answers = [classifier.classify(t.amplitudes, t.predicted, stream.settings) for t in trials]
+        result = scoring.score([dataclasses.replace(t, predicted=a.zone) for t, a in zip(trials, answers)])
+        used = sum(1 for a in answers if a.by_classifier)
+        if off_reason is not None:
+            print(f"CLASSIFIER OFF: {off_reason}.", file=out)
+            print("The score below is the one of the board's own answers.", file=out)
+        else:
+            print(f"zone rule: {classifier.describe()}", file=out)
+            print(f"           {used} of {len(answers)} knock(s) answered by the classifier", file=out)
+            for note, count in Counter(a.note for a in answers if not a.by_classifier).items():
+                print(f"           {count} knock(s) kept the board's answer: {note}", file=out)
+            title = f"{title}  |  {classifier.describe()}".strip(" |")
+        print("", file=out)
     print(scoring.format_report(result), file=out)
+    if classifier is not None and off_reason is None:
+        print("", file=out)
+        if board.trials:
+            print(
+                f"the board's own answers (HIT lines) for the same knocks: accuracy {100 * board.accuracy:.1f} % "
+                f"({board.correct} of {board.trials}), not sure {board.uncertain}",
+                file=out,
+            )
     if stream.bad_lines:
         print(f"\nnote: {stream.bad_lines} damaged or unknown line(s) ignored", file=out)
     if stream.restarts:
         print(f"note: the board was restarted by its watchdog {stream.restarts} time(s) during the session", file=out)
     print("", file=out)
-    print(f"json: {save_json(stem.with_suffix('.json'), result_dict(trials, result, stream, info))}", file=out)
+    data = result_dict(trials, result, stream, info)
+    if classifier is not None:
+        add_classifier(data, classifier, answers, board, off_reason)
+    print(f"json: {save_json(stem.with_suffix('.json'), data)}", file=out)
     if plot:
-        print(f"plot: {plot_confusion(result, stem.with_suffix('.png'), info.get('source', ''), show)}", file=out)
+        print(f"plot: {plot_confusion(result, stem.with_suffix('.png'), title, show)}", file=out)
     return result
 
 
@@ -335,12 +430,13 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--replay", type=Path, metavar="FILE", help="score a logged session instead (needs its labels)")
     p.add_argument("--labels", type=Path, metavar="FILE", help="label file of the log (default: the log's name with .labels)")
     p.add_argument("--out", type=Path, default=DEFAULT_OUT, help="directory for the result files (default: data/live at the top of the repository)")
+    p.add_argument("--classifier", type=Path, metavar="MODEL.json", help="score the answers of the trained zone classifier (train_zones.py); the board's own are kept beside them")
     p.add_argument("--no-plot", action="store_true", help="do not write the PNG")
     p.add_argument("--show", action="store_true", help="also open the plot in a window")
     return p
 
 
-def _replay(args, out: TextIO) -> int:
+def _replay(args, out: TextIO, classifier: zone_model.ZoneModel | None = None) -> int:
     labels_path = args.labels or args.replay.with_suffix(".labels")
     stream = Stream()
     for entry in sources.load_log(args.replay):
@@ -349,11 +445,11 @@ def _replay(args, out: TextIO) -> int:
     trials = scoring.label_hits(stream.knocks, labels)
     print(f"{args.replay}: {len(stream.knocks)} HIT line(s), {len(trials)} scored with {labels_path}", file=out)
     info = {"source": f"replay of {args.replay.name}", "log": str(args.replay), "labels": str(labels_path)}
-    finish(trials, stream, args.out / f"{args.replay.stem}_score", info, out, not args.no_plot, args.show)
+    finish(trials, stream, args.out / f"{args.replay.stem}_score", info, out, not args.no_plot, args.show, classifier)
     return 0
 
 
-def _guided(args, out: TextIO, stdin: TextIO) -> int:
+def _guided(args, out: TextIO, stdin: TextIO, classifier: zone_model.ZoneModel | None = None) -> int:
     seed = args.seed if args.seed is not None else int(time.time()) % 100_000
     guide = scoring.Guide(scoring.trial_order(args.per_zone, args.order, seed), args.min_gap)
     q: "queue.Queue" = queue.Queue()
@@ -370,7 +466,7 @@ def _guided(args, out: TextIO, stdin: TextIO) -> int:
     stream = Stream()
     started = time.strftime("%Y-%m-%d %H:%M:%S")
     try:
-        run_guided(guide, stream, queue_items(q), out, log, sources.Simulator(q) if args.sim else None, stop_at_end_of_input=not args.port)
+        run_guided(guide, stream, queue_items(q), out, log, sources.Simulator(q) if args.sim else None, stop_at_end_of_input=not args.port, classifier=classifier)
     except KeyboardInterrupt:
         print("\nstopped", file=out)
     finally:
@@ -400,7 +496,7 @@ def _guided(args, out: TextIO, stdin: TextIO) -> int:
             f"{guide.redone} redone, {guide.ignored} extra HIT(s) ignored",
             file=out,
         )
-    finish(guide.trials(), stream, stem, info, out, not args.no_plot, args.show)
+    finish(guide.trials(), stream, stem, info, out, not args.no_plot, args.show, classifier)
     return 0
 
 
@@ -408,13 +504,14 @@ def main(argv: Sequence[str] | None = None, out: TextIO | None = None, stdin: Te
     args = build_parser().parse_args(argv)
     out = out if out is not None else sys.stdout
     try:
+        classifier = zone_model.load(args.classifier) if args.classifier else None
         if args.replay:
             if args.port or args.sim:
                 raise ValueError("--replay scores a log; it cannot be combined with --port or --sim")
-            return _replay(args, out)
+            return _replay(args, out, classifier)
         if not (args.port or args.sim):
             raise ValueError("give --port PORT, --sim, or --replay FILE with --labels FILE")
-        return _guided(args, out, stdin if stdin is not None else sys.stdin)
+        return _guided(args, out, stdin if stdin is not None else sys.stdin, classifier)
     except (ValueError, OSError) as err:
         print(f"error: {err}", file=sys.stderr)
         return 2

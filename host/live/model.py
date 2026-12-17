@@ -4,6 +4,11 @@
 it; the evaluation uses it too. `LiveModel` adds what the screen needs: the
 avatar, the flash on the plate map, and the time from a `HIT` line's arrival
 to the first frame that showed it.
+
+With a zone classifier (zone_model.py, optional) the zone on the screen is the
+classifier's. It needs the `FEAT` line, which follows the `HIT` line within a
+few ms, so the display then reacts at the `FEAT` line; if none comes within
+FEAT_WAIT_S it reacts with the board's own answer.
 """
 
 from __future__ import annotations
@@ -11,6 +16,7 @@ from __future__ import annotations
 import statistics
 from dataclasses import dataclass
 
+import zone_model
 from avatar import Avatar
 from protocol import (
     Bad, Blank, BoardStatus, Comment, Event, Feat, Hit, Restarted, Saturated, Settings, parse_line,
@@ -18,6 +24,9 @@ from protocol import (
 
 #: A `FEAT` line belongs to the last `HIT` if it comes within this time.
 PAIR_WINDOW_S = 0.5
+#: With a classifier: how long the display waits for the `FEAT` line of a
+#: `HIT` before it shows the board's own answer.
+FEAT_WAIT_S = 0.1
 #: The hit cell fades over this time, down to a faint mark that stays.
 FLASH_S = 1.4
 
@@ -31,6 +40,15 @@ class Knock:
     feat: Feat | None = None
     source: str = ""
     saturated: tuple[int, ...] = ()  # sensors that clipped in this knock
+    #: With a classifier: its answer, or the board's with the reason why.
+    answer: zone_model.Answer | None = None
+    #: With a classifier: the display still waits for this knock's FEAT line.
+    pending: bool = False
+
+    @property
+    def shown_zone(self) -> int | None:
+        """The zone the display shows: the classifier's if it answered."""
+        return self.zone if self.answer is None else self.answer.zone
 
 
 class Stream:
@@ -116,9 +134,13 @@ class LatencyStats:
 class LiveModel:
     """State of the live display."""
 
-    def __init__(self, now: float = 0.0) -> None:
+    def __init__(self, now: float = 0.0, classifier: zone_model.ZoneModel | None = None) -> None:
         self.stream = Stream()
         self.avatar = Avatar(now)
+        self.classifier = classifier
+        self.classified = 0  # knocks answered by the classifier
+        self.fallbacks = 0  # knocks shown with the board's answer although a classifier is loaded
+        self._pending: Knock | None = None
         #: Time from the arrival of a HIT line to the end of the first frame
         #: that showed it, in ms, one per hit.
         self.latencies_ms: list[float] = []
@@ -126,15 +148,61 @@ class LiveModel:
 
     @property
     def last_knock(self) -> Knock | None:
-        return self.stream.knocks[-1] if self.stream.knocks else None
+        """The last knock that is on the screen."""
+        for knock in reversed(self.stream.knocks):
+            if not knock.pending:
+                return knock
+        return None
+
+    def rule(self) -> tuple[str, bool]:
+        """Which rule names the zone on the screen, as text for the status
+        line, and whether that is worth an alert (a classifier was asked for
+        but is not in use). Empty text without a classifier."""
+        if self.classifier is None:
+            return "", False
+        reason = self.classifier.why_off(self.stream.settings)
+        if reason is not None:
+            return f"board's largest sensor; classifier OFF: {reason}", True
+        text = self.classifier.describe()
+        knock = self.last_knock
+        if knock is not None and knock.answer is not None and not knock.answer.by_classifier:
+            return f"{text}; last knock by the board's rule: {knock.answer.note}", True
+        return text, False
 
     def feed(self, text: str, t: float, source: str = "") -> Event:
         """One received line; `t` is when it arrived."""
-        event, _ = self.stream.feed(text, t, source)
+        event, knock = self.stream.feed(text, t, source)
         if isinstance(event, Hit):
-            self.avatar.hit(event.zone, t)
-            self._not_shown.append(t)
+            self.tick(t, waited=True)  # an earlier knock whose FEAT never came
+            if self.classifier is not None and self.classifier.why_off(self.stream.settings) is None:
+                knock.pending = True
+                self._pending = knock
+            else:
+                self._show(knock, t)
+        elif isinstance(event, Feat) and knock is not None and knock is self._pending:
+            self._show(knock, t)
         return event
+
+    def tick(self, now: float, waited: bool = False) -> None:
+        """Call once per frame: a knock that has waited FEAT_WAIT_S for its
+        FEAT line is shown with the board's own answer."""
+        knock = self._pending
+        if knock is not None and (waited or now - knock.t > FEAT_WAIT_S):
+            self._show(knock, now)
+
+    def _show(self, knock: Knock, t: float) -> None:
+        """Put a knock on the screen (at time `t`)."""
+        if self.classifier is not None:
+            amplitudes = knock.feat.amplitudes if knock.feat is not None else None
+            knock.answer = self.classifier.classify(amplitudes, knock.zone, self.stream.settings)
+            if knock.answer.by_classifier:
+                self.classified += 1
+            else:
+                self.fallbacks += 1
+        knock.pending = False
+        self._pending = None
+        self.avatar.hit(knock.shown_zone, t)
+        self._not_shown.append(knock.t)
 
     def frame_shown(self, t: float) -> list[float]:
         """Call when a frame drawn from this state is on screen (after the
@@ -161,8 +229,11 @@ class LiveModel:
 
     def candidates(self) -> list[int]:
         """For an uncertain last knock with its FEAT: the two sensors that
-        were too close to call, largest first. Empty otherwise."""
+        were too close to call, largest first (with a classifier: its two
+        most probable zones). Empty otherwise."""
         knock = self.last_knock
-        if knock is None or knock.zone is not None or knock.feat is None:
+        if knock is None or knock.shown_zone is not None or knock.feat is None:
             return []
+        if knock.answer is not None and knock.answer.prediction is not None:
+            return knock.answer.prediction.ranking()[:2]
         return knock.feat.ranking()[:2]

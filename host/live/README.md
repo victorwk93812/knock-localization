@@ -230,6 +230,100 @@ one entry per `HIT` line, in order, `0`–`8` for the zone that was knocked and
 starts a remark. The number of entries must equal the number of `HIT` lines.
 The results go to `<out>/<log name>_score.json` and `.png`.
 
+## The trained zone classifier
+
+An optional variant beside the board's rule. The board names the zone of the
+sensor with the largest amplitude (`HIT:<zone>`). The classifier instead looks
+at all nine amplitudes of the `FEAT` line and was trained on knocks whose zone
+is known. Nothing changes on the board, and without `--classifier` both
+programs behave as before. What was measured with it, and its limits:
+[`docs/app/benchmark1.md`](../../docs/app/benchmark1.md), "Variant: trained
+zone classifier".
+
+**Train** it from one or more evaluation files (`*_eval.json` or
+`*_score.json`, written by `evaluate.py`):
+
+```sh
+uv run live/train_zones.py ../data/live/<a>_eval.json ../data/live/<b>_eval.json \
+    --out ../data/live/zone_model.json
+```
+
+It prints how the method does on these files and writes the model, trained on
+all their knocks. One row per test; the numbers are correct answers:
+
+```text
+                                           board's HIT   largest sensor     classifier   classifier with ?
+                                   knocks  (its ?)       gains on / off     (no ?)       correct / ? / wrong
+leave-one-out, <a>                     90  84 (4)        86 / 87            90           90 / 0 / 0
+others -> <a>                          90  84 (4)        86 / 87            89           89 / 1 / 0
+```
+
+- *leave-one-out*: every knock is classified by a model trained on the other
+  knocks of the same file (with several files also: of all files).
+- *others -> a* (two files or more): file `a` is classified by a model trained
+  on the other files. This is the number to trust more: the model has seen
+  nothing of that session.
+- *board's HIT*: the answers of the board in that session, with its `?` in
+  brackets. *largest sensor*: the plain rule without the board's `?`, on the
+  amplitudes as sent and with the gains removed.
+- *classifier with ?*: the classifier answers `?` when its largest probability
+  is below 0.40; `--uncertain-below P` sets another value (0 = never `?`).
+
+Files with different amplitudes (`feature=peak` and `feature=early_rms`)
+cannot be mixed: train one model for each. A trial without nine usable
+amplitudes is left out and counted. Every zone needs knocks.
+
+**Use** it in the evaluation and in the display:
+
+```sh
+uv run live/evaluate.py --port /dev/ttyACM0 --classifier ../data/live/zone_model.json
+uv run live/evaluate.py --replay ../data/live/<file>.log --classifier ../data/live/zone_model.json
+uv run live/knock_live.py --port /dev/ttyACM0 --classifier ../data/live/zone_model.json
+```
+
+- `evaluate.py`: the accuracy, the confusion matrix and the plot are those of
+  the classifier's answers; the board's score for the same knocks is printed
+  below. During a guided session the classifier's answer is printed when the
+  `FEAT` line arrives, a moment after the board's `HIT` line. In the JSON
+  file, `score` is the classifier's and `score_board` the board's; every trial
+  keeps `predicted` (the board) and gets `predicted_classifier`,
+  `classifier_probabilities`, `scored` (the answer that was counted) and
+  `by_classifier`; `classifier` names the model file. So a log can be scored
+  both ways, and a file written with the option can be used for training.
+- `knock_live.py`: the avatar and the plate map show the classifier's zone. It
+  needs the `FEAT` line, so the display reacts when that line arrives, a few
+  ms after the `HIT` line; if none comes within 0.1 s it shows the board's
+  answer. A third status line, `zone rule`, says which rule is active, and the
+  line under the action's name says `(classifier)` or `(board's rule)`.
+
+**When the classifier is not used**, the board's own answer is shown and
+scored, and the program says why:
+
+- the model was trained on another amplitude than the board sends (a `peak`
+  model with `feature=early_rms`, or another number of samples);
+- no settings line (`# knock_live …`) has been seen, so the gains are unknown.
+  The board sends it at start-up and every 5 s while idle. `--sim` sends none,
+  so the classifier stays off with typed knocks;
+- a sensor has no usable amplitude in that knock (`nan` or 0): that knock
+  only.
+
+**The model file** is JSON, readable and small: the amplitude it was trained
+for, the nine means and scales, the 9 × 9 weights and nine biases, the
+threshold for `?`, the names of the training files (without their directory),
+the number of knocks per zone and the cross-validation numbers that were
+printed. `data/live/` is git-ignored, so a model there stays on the laptop.
+Prediction needs only numpy (`zone_model.py`); training uses scikit-learn
+(`train_zones.py`).
+
+**Limits.** A model belongs to the plate, the sensor positions and the way of
+knocking it was trained with: train again after moving a sensor, changing the
+supports or the plate. It was tried on knocks at zone centres only, from two
+sessions. It does not depend on the gains on the board (they are divided out),
+and amplitudes that are all larger by the same factor give the same answer;
+a sensor that clips breaks that. The probabilities are
+those of a small model trained on 90 to 180 knocks: a threshold on them
+removes few wrong answers.
+
 ## The files
 
 | File | Role | Touches |
