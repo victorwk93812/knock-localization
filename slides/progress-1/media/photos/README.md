@@ -8,20 +8,24 @@ edited when a photo is added.
 All photos so far show the state **before assembly**: nothing is glued, the
 parts lie on top of the plate, and the paper template is the first one, with
 the piezo circles at the inner grid crossings. The captions on the slides
-say so.
+say so. The plate was assembled on 16 December 2026; **four photos of the
+finished plate are still to be taken** (the rows marked so below).
 
 | File | What it shows | Shown on | State |
 |---|---|---|---|
-| `module-forward.jpg` | One GY-BMI160 module held over the paper template, component side, with its four-wire connector standing upright and the red CS link wire | 11, Assembly | there |
-| `module-backward.jpg` | The same module from the other side, with the yellow SAO link wire | 11, Assembly | there |
-| `piezo.jpg` | One piezo disc: red lead on the ceramic, yellow lead on the brass rim (1760 × 1152) | 11, Assembly | there |
-| `plate-before.jpg` | Top view of the acrylic plate on the hand-drawn paper template (3 × 3 grid, labels I0–I8, circles at the four first piezo positions), nothing glued. It also serves as the template photo; there is no `template.jpg` | 11, Assembly, turned by 180° so that the labels read upright | there |
-| `setup.jpg` | The whole setup from above before gluing: template with the modules laid out, breadboards, Discovery board, discs | 11, Assembly | there |
-| `base-feet.jpg` | Side view: the plate on its foam feet above the corrugated base | 11, Assembly | there |
-| `base-feet-single.jpg` | Close-up of one foot, five stacked foam squares | 11, Assembly | there |
-| `plate-after.jpg` | The plate after gluing, parts and wires underneath | 11, Assembly | **not taken yet**: grey box |
-| `breadboard.jpg` | The two breadboards with the multiplexer, the piezo front end and the wiring, seen at an angle | 20, backup: one piezo channel on the breadboard | there |
+| `module-forward.jpg` | One GY-BMI160 module held over the paper template, component side, with its four-wire connector standing upright and the red CS link wire | 10, Assembly | there |
+| `module-backward.jpg` | The same module from the other side, with the yellow SAO link wire | 10, Assembly | there |
+| `piezo.jpg` | One piezo disc: red lead on the ceramic, yellow lead on the brass rim (1760 × 1152) | 10, Assembly | there |
+| `plate-before.jpg` | Top view of the acrylic plate on the hand-drawn paper template (3 × 3 grid, labels I0–I8, circles at the four first piezo positions), nothing glued. It also serves as the template photo; there is no `template.jpg` | 10, Assembly, turned by 180° so that the labels read upright | there |
+| `base-feet.jpg` | Side view: the plate on its foam feet above the corrugated base, before assembly | 10, Assembly | there |
+| `plate-after.jpg` | The finished plate from straight above, whole plate in the frame, with the sensor marks and knock points on its top face readable | 10, Assembly | **to take**: grey box |
+| `plate-underside.jpg` | The underside: the glued modules and piezo discs and how the wires leave them (lift one long edge or shoot through the plate from below) | 10, Assembly | **to take**: grey box |
+| `wiring.jpg` | The wire bundles from the plate down to the base and on to the breadboards and the Discovery board, with the slack arcs visible | 10, Assembly | **to take**: grey box |
+| `avatar.jpg` | The laptop screen with the avatar answering a knock, the plate in the same picture if possible. Nothing else on the screen | 14, Live demo | **to take**: grey box |
+| `breadboard.jpg` | The two breadboards with the multiplexer, the piezo front end and the wiring, seen at an angle | 21, backup: one piezo channel on the breadboard | there |
 | `knock.jpg` (optional) | A knock in progress | 2, Goal and benchmarks | not taken: the slide closes the gap |
+| `setup.jpg` | The whole setup from above before gluing | no slide since 17 December | there, unused |
+| `base-feet-single.jpg` | Close-up of one foot, five stacked foam squares | no slide since 17 December | there, unused |
 
 ## Format
 
@@ -36,7 +40,7 @@ say so.
 
 Copy the file here under its name and reload the deck. To see every slide as
 an image: `python3 slides/progress-1/tools/check_deck.py --shots`, then look
-at slides 2, 11 and 20 in `slides/progress-1/out/shots/`. Export the PDF
+at slides 2, 10, 14 and 21 in `slides/progress-1/out/shots/`. Export the PDF
 again afterwards (`tools/export_pdf.py`).
 
 In `index.html` a photo is one line:

@@ -1,0 +1,57 @@
+{
+  "about": "Values typed by hand, because the files they come from are recordings that stay out of the repository (data/ is ignored by git). tools/build_numbers.py reads this file; tests/test_numbers.py checks its arithmetic. Change a value here only together with its source.",
+  "t07": {
+    "source": "T7 on the assembled plate, 16 December 2026: output of `capture.py --mode gain-solve` as written down by the operator. Recordings: data/bench/t07-20261216/ (11 files of 20 knocks, gain-solve.png), not in the repository.",
+    "date": "2026-12-16",
+    "files": 11,
+    "knocks_per_file": 20,
+    "gains_solver": [1.089, 1.078, 1.125, 0.713, 0.954, 0.996, 0.878, 0.955, 1.212],
+    "largest_cv_pct": 29.3,
+    "i3_response_mg": 4222.5,
+    "centre_after_calibration": {
+      "i0_over_i4": 1.021,
+      "i2_over_i6": 1.246,
+      "corner_spread_pct": 38.7
+    },
+    "result": "FAIL",
+    "i3_note": "The knock point of the I3 run was too close to the module: the largest response of the nine, so the smallest gain.",
+    "rerun_note": "Solved again on 17 December from the 11 files (I5 from the 14:59 file, I8 from the 14:49 file, centre from the 14:50 file): the three centre numbers come out as 1.021, 1.246 and 39.0 %, the largest CV as 29.3 %, eight gains within 0.004 of the list above and I5 as 0.969 instead of 0.996. Which I5 recording the operator's solve used is not recorded."
+  },
+  "live": {
+    "source": "First runs of knock_live on the assembled plate, 16 December 2026: host logs in data/live/run-20261216/ (six files, not in the repository). Every log repeats the firmware's settings line every 5 s. The knocks of the sessions below were free knocks: where each one landed is not recorded, so only the share of `HIT:?` can be read from them.",
+    "date": "2026-12-16",
+    "sessions": [
+      {"started": "15:10:49", "ratio": 1.30, "gains": "solver", "hits": 38, "uncertain": 23},
+      {"started": "15:13:54", "ratio": 1.20, "gains": "solver", "hits": 52, "uncertain": 33},
+      {"started": "15:48:49", "ratio": 1.05, "gains": "board_now", "hits": 29, "uncertain": 3}
+    ],
+    "status_lines": "sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0 on every status line of five of the six logs; no `restarted by the watchdog` line in any",
+    "partial_start": "The log started 15:13:12 holds one start (the first with ratio 1.20) after which the status line read sensors=100000001 for at least 15 s: only I0 and I8 were being read, which is what the firmware does when the multiplexer does not answer at start-up. After the next start all nine were read. Cause not recorded.",
+    "seen_by_the_operator": "No HIT without a knock while the plate was left alone; one HIT per knock. Observed, not counted."
+  },
+  "board_now": {
+    "source": "Settings line of the last log of 16 December (started 15:48:49); these are the settings for the demo.",
+    "thr_mg": 300.0,
+    "ratio": 1.05,
+    "gains": [1.089, 1.078, 1.125, 0.980, 1.005, 0.996, 0.878, 0.955, 1.212]
+  },
+  "feature_study": {
+    "source": "Analysis of 17 December 2026 on the raw windows of the T7 recordings (data/bench/t07-20261216/, not in the repository), with a study script that is not in the repository either. Counts re-computed on 17 December by running that script on the 11 files.",
+    "date": "2026-12-17",
+    "knocks": 220,
+    "files": 11,
+    "what": "No gains; the sensor with the largest value wins; no ratio guard. Zone of a knock = the sensor its run belongs to. The 11 runs are the nine sensor runs (knocks 2 cm beside the sensor), a second I5 run, and the centre run (knocks on the centre mark, above I8), counted as zone 8.",
+    "correct": {
+      "peak_whole_window": 167,
+      "energy_whole_window": 197,
+      "energy_first_4_samples": 216
+    },
+    "early_window_samples": 4,
+    "own_sensor_peak_within_3_samples": 208,
+    "cautions": [
+      "The early window was chosen on these same 220 knocks: there is no held-out set.",
+      "Knocks beside the sensors only, not between them or near the edges.",
+      "Computed on a PC from recordings. Not run on the board."
+    ]
+  }
+}

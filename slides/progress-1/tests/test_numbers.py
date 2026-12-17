@@ -65,7 +65,7 @@ def test_t04_throughput(results):
 def test_t05_rates(results):
     t05 = results["logs"]["t05"]
     # The log ends in FAIL (one saturated knock on a loose module); only its
-    # rate part is valid on the breadboard, which is what slide 9 says.
+    # rate part is valid on the breadboard, which is what slide 8 says.
     assert t05["result"] == "FAIL"
     assert (t05["rate_min"], t05["rate_max"], t05["limit_pct"]) == (388.5, 405.0, 4)
     assert (t05["knocks"], t05["saturated_knocks"]) == (41, 1)
@@ -268,13 +268,17 @@ def test_latency_budget_of_the_firmware(results):
     assert (d["lat.fw_best"], d["lat.fw_worst"], d["lat.host_median"]) == ("51", "80", "4–5")
 
 
-def test_benchmark_1_is_written_but_has_not_run(results):
+def test_firmware_page_still_holds_the_first_guesses(results):
+    # docs/app/benchmark1.md was written before the first run: its settings
+    # are the defaults in the repository, not what is on the board
     b1 = results["benchmark1"]
-    assert b1["firmware"]["run_on_hardware"] is False and b1["host"]["run_on_hardware"] is False
+    assert b1["firmware"]["page_says_run_on_hardware"] is False
     assert b1["host"]["latency_measured_with_display"] is False
     assert (b1["firmware"]["trigger_mg"], b1["firmware"]["guard_ratio"]) == (300.0, 1.3)
     lo, hi = results["design"]["guard_r"]
     assert lo <= b1["firmware"]["guard_ratio"] <= hi
+    # the ratio on the board is below the range the proposal expected
+    assert results["manual"]["board_now"]["ratio"] < lo
 
 
 def test_arrival_time_geometry(results):
@@ -345,14 +349,131 @@ def test_tables_and_test_list(results):
     tables = results["tables"]
     assert [t["id"] for t in tables["tests"]] == [f"T{k}" for k in range(1, 15)]
     assert set(results["tests"]) == {t["id"] for t in tables["tests"]}
-    assert {s["state"] for s in results["tests"].values()} <= {"pass", "part", "run", "todo"}
+    assert {s["state"] for s in results["tests"].values()} <= {"pass", "part", "run", "todo", "fail"}
     assert len(tables["overview"]) == 5 and len(tables["pins"]) >= 6 and len(tables["bom"]) >= 15
-    # nothing that is not finished may be marked as passed
+    # nothing that is not finished may be marked as passed: T5 and T6 passed
+    # on the plate on 16 December, T7 ran and did not meet its criterion
     passed = {k for k, s in results["tests"].items() if s["state"] == "pass"}
-    assert passed == {"T2", "T3", "T4", "T9"}
+    assert passed == {"T2", "T3", "T4", "T5", "T6", "T9"}
 
 
-def test_no_result_is_claimed_for_benchmark_1(results):
+def test_open_slots_say_what_they_wait_for(results):
     html = (DECK / "index.html").read_text(encoding="utf-8")
-    assert html.count("TODO after first run") >= 2
-    assert not [k for k in results["display"] if re.search(r"accuracy|latency", k) and not k.startswith("design.")]
+    assert "TODO after first run" not in html
+    slots = re.findall(r'class="todo-slot[^"]*"[^>]*>([^<]*)<', html)
+    assert slots and all("waits for" in slot for slot in slots)
+    # the latency is still not measured: no value for it apart from the budget
+    assert not [k for k in results["display"] if "latency" in k and not k.startswith("design.")]
+
+
+# ---- the assembled plate, 16 December 2026 ------------------------------------
+
+
+def test_plate_logs(results):
+    plate = results["plate"]
+    t02, t05, t06, t09 = plate["t02"], plate["t05"], plate["t06"], plate["t09"]
+    assert t02["result"] == "PASS" and (t02["channels_ok"], t02["channels"]) == (8, 8) and t02["i8_at_0x69"]
+    assert t05["result"] == "PASS"
+    assert (t05["knocks"], t05["saturated_knocks"], t05["worst_peak_g"], t05["worst_sensor"]) == (9, 0, 15.2, "I7")
+    assert (t05["saturation_limit_g"], t05["reinitialised"], t05["i2c_errors"]) == (15.5, 0, 0)
+    assert t05["worst_peak_g"] < t05["saturation_limit_g"]
+    assert t06["result"] == "PASS"
+    assert (t06["median_mg"], t06["noisiest"], t06["noisiest_mg"], t06["threshold_mg"]) == (4.56, "I2", 4.99, 22.8)
+    # no RESULT line: the log ends after the fourth knock; every idle check passes
+    assert t09["result"] is None and (t09["idle_checks_passed"], t09["idle_checks"]) == (8, 8)
+    assert t09["idle_counts"] == [1909.2, 1909.2, 1800.5, 1893.4]
+    assert t09["idle_rms"] == [2.63, 2.53, 2.22, 2.5]
+    assert (t09["knocks"], t09["knocks_at_adc_rail"], t09["channels_at_adc_rail"]) == (4, 4, ["A0", "A1", "A3"])
+    assert t09["spikes_per_second"] == [232, 221, 0, 227] and max(t09["spike_largest_counts"]) == 90
+    # spikes above the trigger level, and still no trigger before the first knock
+    assert max(t09["spike_largest_counts"]) > t09["trigger_counts"] == 60
+    assert t09["armed_before_first_knock_s"] == pytest.approx(11.09, abs=0.01)
+    c = results["calc"]["plate"]
+    assert c["trigger_over_noisiest"] == pytest.approx(60.1, abs=0.05)
+    assert c["trigger_over_median_noise"] == pytest.approx(65.8, abs=0.05)
+    assert c["a2_idle_drop_counts"] == pytest.approx(93.8)
+    # logs from before 10 December have no spike count
+    assert results["logs"]["t09"]["spikes_per_second"] == []
+    assert results["status"]["spikes"] == {**results["status"]["spikes"], "false_knocks": 94, "false_knock_seconds": 64, "trigger_samples": 3}
+
+
+def test_evaluation_of_benchmark_1(results):
+    ev, c, d = results["eval"], results["calc"]["eval"], results["display"]
+    assert (ev["knocks"], ev["correct"], ev["uncertain"], ev["wrong"]) == (90, 84, 4, 2)
+    assert (ev["per_zone"], ev["order"], ev["skipped"], ev["redone"], ev["watchdog_restarts"]) == (10, "shuffled", 0, 0, 0)
+    assert ev["settings"] == {"thr_mg": 300.0, "ratio": 1.05, "gains": [1.089, 1.078, 1.125, 0.98, 0.954, 0.996, 0.878, 0.955, 1.212]}
+    assert all(sum(row) + unsure == ev["per_zone"] for row, unsure in zip(ev["confusion"], ev["uncertain_by_zone"]))
+    assert c["zone_right"] == [9, 10, 10, 9, 7, 10, 10, 9, 10] and c["weakest_zone"] == 4
+    assert c["accuracy"] == pytest.approx(84 / 90) and c["accuracy_answered"] == pytest.approx(84 / 86)
+    # the error as the file states it, recomputed from the cell centres
+    assert c["mean_error_cm"] == pytest.approx(ev["mean_error_cm_stated"]) == pytest.approx(20 / 86)
+    # Wilson interval for 84 of 90
+    low, high = c["interval95"]
+    assert (round(100 * low, 1), round(100 * high, 1)) == (86.2, 96.9)
+    assert low < results["design"]["accuracy_criterion_pct"] / 100 < high
+    # the firmware's rule, applied here to the recorded values, gives the recorded answers
+    assert c["replay_by_ratio"]["1.05"] == {"correct": 84, "uncertain": 4, "wrong": 2}
+    assert c["replay_by_ratio"]["1.20"]["uncertain"] == 16 and c["replay_by_ratio"]["1.30"]["uncertain"] == 32
+    assert c["replay_board_now"] == {"correct": 86, "uncertain": 3, "wrong": 1}
+    assert c["second_over_largest"]["median"] == pytest.approx(0.733, abs=0.001)
+    assert (d["b1.pct"], d["b1.pct_answered"], d["b1.ci_lo"], d["b1.ci_hi"]) == ("93.3", "97.7", "86", "97")
+
+
+def test_the_rule_and_the_interval():
+    assert bn.decide([1.0, 2.0, 2.2], 1.05) == 2 and bn.decide([1.0, 2.0, 2.05], 1.05) is None
+    low, high = bn.wilson(5, 10)
+    assert low == pytest.approx(1 - high) and 0.23 < low < 0.24
+
+
+def test_evaluation_file_holds_no_path(monkeypatch, tmp_path):
+    text = bn.EVAL.read_text(encoding="utf-8")
+    assert "/home/" not in text and "\\\\" not in text
+    data = json.loads(text)
+    assert data["log"] == "2026-12-16_152935_eval.log" and data["labels"] == "2026-12-16_152935_eval.labels"
+    # a copy with a path in it is refused
+    data["log"] = "/somewhere/" + data["log"]
+    changed = tmp_path / "eval.json"
+    changed.write_text(json.dumps(data), encoding="utf-8")
+    monkeypatch.setattr(bn, "EVAL", changed)
+    monkeypatch.setattr(bn, "REPO", tmp_path)
+    with pytest.raises(bn.SourceError, match="holds a path"):
+        bn.parse_eval()
+
+
+def test_values_typed_by_hand(results):
+    manual, c = results["manual"], results["calc"]
+    t07, now, study = manual["t07"], manual["board_now"], manual["feature_study"]
+    for entry in (t07, manual["live"], now, study):
+        assert entry["source"]
+    # the solver scales the gains to a mean of 1
+    assert sum(t07["gains_solver"]) / 9 == pytest.approx(1.0, abs=0.001)
+    assert t07["gains_solver"].index(min(t07["gains_solver"])) == 3
+    limit = results["design"]["t7_spread_limit_pct"]
+    assert limit == 10
+    assert c["t07"]["i0_i4_off_pct"] < limit < c["t07"]["i2_i6_off_pct"] and t07["centre_after_calibration"]["corner_spread_pct"] > limit
+    assert t07["result"] == "FAIL" and results["tests"]["T7"]["state"] == "fail"
+    # what is on the board: the evaluated settings but for I4; the solver's gains but for I3 and I4
+    assert (now["thr_mg"], now["ratio"]) == (results["eval"]["settings"]["thr_mg"], results["eval"]["settings"]["ratio"])
+    assert c["eval"]["gains_changed_since"] == ["I4"] and c["eval"]["gains_set_by_hand"] == ["I3", "I4"]
+    rows = results["tables"]["gains"]["rows"]
+    assert [sum(row["changed"]) for row in rows] == [0, 1, 1]
+    # the study of the T7 windows
+    assert study["knocks"] == study["files"] * t07["knocks_per_file"] == c["t07"]["knocks"] == 220
+    assert study["correct"] == {"peak_whole_window": 167, "energy_whole_window": 197, "energy_first_4_samples": 216}
+    d = results["display"]
+    assert (d["fs.peak_pct"], d["fs.energy_pct"], d["fs.early_pct"]) == ("75.9", "89.5", "98.2")
+    assert (c["study"]["early_window_ms"], c["study"]["peak_within_ms"]) == (10.0, 5.0)
+    assert len(study["cautions"]) == 3
+
+
+def test_slides_say_what_is_measured_and_what_is_not():
+    html = (DECK / "index.html").read_text(encoding="utf-8")
+    early = html.split('<section id="early">')[1].split("</section>")[0]
+    assert "Analysis of recordings, not a result." in early and "has not run on the board" in early
+    b1 = html.split('<section id="benchmark1">')[1].split("</section>")[0]
+    assert "have no full evaluation" in b1 and "Knocks on the marks only" in b1
+    gains = html.split('<section id="gains">')[1].split("</section>")[0]
+    assert "criterion not met" in gains
+    # no number of the new slides is typed into the page
+    for typed in ("93.3", "97.7", "1.246", "38.7", "29.3", "98.2", "75.9", "89.5", "4.56", "15.2 g"):
+        assert typed not in html, typed

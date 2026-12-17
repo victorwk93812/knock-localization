@@ -6,9 +6,14 @@
 //   {{key}}                 in any text: replaced by results.display[key]
 //   <div class="steps" data-figure="plate-layout" data-steps="4">
 //                           stack of figure steps, one fragment per step
-//   <table data-table="overview|pins|bom|tests">
+//   <table data-table="overview|pins|bom|tests|gains">
 //                           table copied from the sources by build_numbers.py
 //   <svg data-chart="bus">  the bus budget bars
+//   <svg data-chart="confusion">
+//                           the evaluation of Benchmark 1: knocked zone against
+//                           reported zone
+//   <svg data-chart="study">
+//                           the three decision rules tried on the T7 windows
 //   <figure class="photo" data-photo="file.jpg" data-what="...">
 //                           the photo if media/photos/file.jpg exists,
 //                           a neutral placeholder otherwise; with
@@ -116,8 +121,8 @@
     }
   }
 
-  const chipWord = { pass: "pass", run: "run", part: "partly", todo: "open" };
-  const chipClass = { pass: "pass", run: "part", part: "part", todo: "todo" };
+  const chipWord = { pass: "pass", run: "run", part: "partly", todo: "open", fail: "not met" };
+  const chipClass = { pass: "pass", run: "part", part: "part", todo: "todo", fail: "todo" };
   const tables = results.tables || {};
   for (const table of slides.querySelectorAll("table[data-table]")) {
     const kind = table.dataset.table;
@@ -142,6 +147,12 @@
         cell.appendChild(document.createTextNode(" " + status.text));
         return [t.id, t.name, cell];
       }));
+    } else if (kind === "gains" && tables.gains) {
+      // One column per sensor; a gain that differs from the row above it is marked.
+      fillTable(table, ["", ...tables.gains.sensors], tables.gains.rows.map((row) => [
+        row.label,
+        ...row.values.map((value, i) => (row.changed[i] ? el("b", { class: "changed" }, value) : value)),
+      ]));
     } else {
       fail(`table "${kind}" is not in results.json`);
     }
@@ -192,6 +203,91 @@
     add("line", { class: "axis", x1: x0, y1: top + 34, x2: x0, y2: yAxis });
     add("line", { class: "limit", x1: x0 + full, y1: top + 34, x2: x0 + full, y2: yAxis });
     add("text", { x: x0 + full, y: yAxis + 30, "text-anchor": "end", class: "lbl-2" }, "100 % = all a 400 kHz bus carries");
+  }
+
+  // ---- Benchmark 1: knocked zone against reported zone ---------------------------
+  // One hue for the counts on the diagonal; a count off the diagonal and the
+  // "not sure" column are the accent. Every count is written in its cell.
+  const NS = "http://www.w3.org/2000/svg";
+  const svgAdder = (svg) => (tag, attrs, text) => {
+    const node = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+    if (text !== undefined) node.textContent = text;
+    svg.appendChild(node);
+    return node;
+  };
+  for (const svg of slides.querySelectorAll("svg[data-chart='confusion']")) {
+    const ev = results.eval;
+    if (!ev || !ev.confusion) { fail("the evaluation of Benchmark 1 is not in results.json"); continue; }
+    const add = svgAdder(svg);
+    const cell = 48, gap = 4, left = 96, top = 70, n = 9;
+    const xOf = (j) => left + j * (cell + gap);
+    const yOf = (k) => top + k * (cell + gap);
+    const xUnsure = xOf(n) + 16, xRight = xUnsure + cell + 18;
+    const W = xRight + 84, H = yOf(n) + 6;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label",
+      `Knocked zone against reported zone: ${ev.correct} of ${ev.knocks} right, ${ev.uncertain} not sure, ${ev.wrong} wrong`);
+    add("text", { x: left + (n * (cell + gap) - gap) / 2, y: 24, "text-anchor": "middle", class: "lbl-2" }, "reported zone");
+    add("text", { x: 0, y: 56, class: "lbl-2" }, "knocked");
+    add("text", { x: xUnsure + cell / 2, y: 24, "text-anchor": "middle", class: "lbl-2" }, "not sure");
+    add("text", { x: xRight, y: 56, class: "lbl-2" }, "right");
+    for (let j = 0; j < n; j++) add("text", { x: xOf(j) + cell / 2, y: 56, "text-anchor": "middle" }, String(j));
+    add("text", { x: xUnsure + cell / 2, y: 56, "text-anchor": "middle" }, "?");
+    for (let k = 0; k < n; k++) {
+      const yMid = yOf(k) + cell / 2 + 8;
+      add("text", { x: left - 16, y: yMid, "text-anchor": "end" }, String(k));
+      for (let j = 0; j <= n; j++) {
+        const unsure = j === n;
+        const count = unsure ? ev.uncertain_by_zone[k] : ev.confusion[k][j];
+        const kind = count === 0 ? "empty" : unsure || j !== k ? "miss" : "hit";
+        const x = unsure ? xUnsure : xOf(j);
+        add("rect", { x, y: yOf(k), width: cell, height: cell, rx: 4, class: `cm ${kind}` });
+        if (count) add("text", { x: x + cell / 2, y: yMid, "text-anchor": "middle", class: `cm-n ${kind}` }, String(count));
+      }
+      add("text", { x: xRight, y: yMid, class: ev.confusion[k][k] < ev.per_zone ? "" : "lbl-2" },
+        `${ev.confusion[k][k]} of ${ev.per_zone}`);
+    }
+  }
+
+  // ---- the study of the T7 windows: three rules, share of knocks named right ------
+  for (const svg of slides.querySelectorAll("svg[data-chart='study']")) {
+    const study = (results.manual || {}).feature_study;
+    const share = ((results.calc || {}).study || {}).share;
+    if (!study || !share) { fail("the study of the T7 windows is not in results.json"); continue; }
+    const add = svgAdder(svg);
+    const ms = results.calc.study.early_window_ms;
+    const rows = [
+      { key: "peak_whole_window", label: "Largest peak in the whole window", note: "the rule on the board now" },
+      { key: "energy_whole_window", label: "Largest energy in the whole window", note: "sum of squares" },
+      { key: "energy_first_4_samples", label: `Largest energy in the first ${ms.toFixed(0)} ms`, note: "the proposed rule", best: true },
+    ];
+    const W = 820, full = 700, rowH = 100, top = 8;
+    svg.setAttribute("viewBox", `0 0 ${W} ${top + rows.length * rowH + 44}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `Knocks named right, of ${study.knocks}: ` +
+      rows.map((r) => `${r.label}: ${study.correct[r.key]}`).join("; "));
+    rows.forEach((row, i) => {
+      const y = top + i * rowH;
+      const pct = 100 * share[row.key];
+      add("text", { x: 0, y: y + 24, "font-weight": 600 }, `${pct.toFixed(1)} %`);
+      const label = add("text", { x: 104, y: y + 24 }, row.label);
+      const note = document.createElementNS(NS, "tspan");
+      note.setAttribute("class", "lbl-2");
+      note.textContent = `\u00a0\u00a0·\u00a0\u00a0${study.correct[row.key]} of ${study.knocks}`;
+      label.appendChild(note);
+      const w = full * pct / 100;
+      const bar = add("path", {
+        class: row.best ? "bar over" : "bar",
+        d: `M0,${y + 38} h${w - 4} a4,4 0 0 1 4,4 v20 a4,4 0 0 1 -4,4 h${-(w - 4)} z`,
+      });
+      bar.appendChild(document.createElementNS(NS, "title")).textContent = `${row.label} (${row.note}): ${pct.toFixed(1)} %`;
+    });
+    const yAxis = top + rows.length * rowH - 12;
+    add("line", { class: "axis", x1: 0, y1: top + 34, x2: 0, y2: yAxis });
+    add("line", { class: "limit", x1: full, y1: top + 34, x2: full, y2: yAxis });
+    add("text", { x: full, y: yAxis + 30, "text-anchor": "end", class: "lbl-2" }, `100 % = all ${study.knocks} knocks`);
   }
 
   // ---- figure steps ------------------------------------------------------------
