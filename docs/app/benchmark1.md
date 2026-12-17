@@ -133,8 +133,9 @@ the gains that were on the board on 16 December 2026. What is known about it:
   calibration: I2/I6 = 1.246 and a corner spread of 38.7 %, where less than
   10 % is asked; knock-to-knock CV up to 29.3 %). The gains are therefore not
   a calibration in the sense of T7; I3 and I4 were then adjusted by hand.
-- A 90-knock evaluation with `evaluate.py` on that day gave 93.3 %, with
-  I4 = 0.954. There is no full evaluation with I4 = 1.005, the value in the
+- A 90-knock evaluation with `evaluate.py` on that day gave 93.3 %
+  (84 correct, 4 uncertain, 2 wrong), with `RATIO` = 1.05 and I4 = 0.954 as
+  recorded in its settings line. There is no full evaluation with I4 = 1.005, the value in the
   firmware now.
 
 ### Candidate: the early RMS (`EARLY_RMS = true`)
