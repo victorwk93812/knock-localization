@@ -29,7 +29,9 @@ was on 10 December.
   ringing, not the sensors, and they do not apply to another feature; the
   early RMS therefore runs with all gains at 1.0 (`GAINS_EARLY_RMS`). Numbers,
   and what is not verified: [`docs/app/benchmark1.md`](../app/benchmark1.md),
-  "The zone feature". The early RMS has not run on the board.
+  "The zone feature". On the board on 17 December 2026 the early RMS showed
+  no clear advantage (78 correct, 8 uncertain, 4 wrong of 90, against 77, 3
+  and 10 for the peak); the peak stays the default.
 
 - **Start the capture script before starting the test.** That is the reliable
   order: every knock ends up in the file. The firmware sends the column header
