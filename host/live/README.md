@@ -336,6 +336,8 @@ removes few wrong answers.
 | `render.py` | Draws the avatar (from shapes, no image files), the map, the bars and the status lines | pygame-ce |
 | `knock_live.py` | The window, the keys, the frame loop, the command line | pygame-ce, everything above |
 | `evaluate.py` | The guided session in the terminal, the result files, the plot | terminal, files, matplotlib |
+| `zone_model.py` | The trained zone classifier: features, prediction, the model file | files (numpy only) |
+| `train_zones.py` | Trains a model from evaluation files and prints its cross-validation | files, scikit-learn |
 
 Tests: `uv run pytest` in `host/` (`tests/test_live_*.py`). They need neither
 the board nor a screen: the serial path is tested with a fake stream and the

@@ -387,7 +387,8 @@ without `?`.
 knocks of the same session (last row: of both sessions). The two rows "trained
 on … tested on …" are the ones that say something about a new session: the
 model had seen no knock of the session it was tested on, and the two sessions
-were a day apart with different gains on the board.
+were a day apart, knocked by two different persons (B on 16 December, A on
+17 December), with different gains on the board.
 
 **The `?` answer.** With the threshold 0.40 on the largest probability:
 
