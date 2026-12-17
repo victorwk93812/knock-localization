@@ -224,6 +224,14 @@ class Guide:
         self._position += 1
         return True
 
+    def answered(self, knock: Knock) -> int | None:
+        """The zone that was asked for when `knock` was taken as an answer;
+        None if it answers nothing (ignored, or taken back with redo)."""
+        for seen, slot in reversed(self._hits):
+            if seen is knock:
+                return slot.target if slot is not None and slot.knock is knock else None
+        return None
+
     def redo(self) -> int | None:
         """Take back the last answer (or the last skip). Returns the zone that
         is asked for again, None if there was nothing to take back."""

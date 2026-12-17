@@ -20,6 +20,7 @@ import sources  # noqa: E402
 import protocol  # noqa: E402
 from model import LiveModel  # noqa: E402
 from test_live_protocol import FW_FEAT, FW_HIT, FW_RESTARTED, FW_SATURATED_ONE, FW_SETTINGS, FW_STATUS  # noqa: E402
+from test_zone_model import GAINS, WEAK_SENSOR, knock_amplitudes, largest, trained  # noqa: E402
 
 FRAME = 1.0 / 60.0
 
@@ -344,3 +345,173 @@ def test_cli_scripted_sim_headless(tmp_path, capsys):
     entries = sources.load_log(log)
     assert [e.text[:5] for e in entries] == ["HIT:3", "FEAT:", "HIT:?", "FEAT:"] and {e.source for e in entries} == {"sim"}
     assert 0.2 < entries[2].t - entries[0].t < 0.5  # the keys were 0.3 s apart
+
+
+# ---------------------------------------------------------------- with the zone classifier
+
+PEAK_LINE = protocol.format_settings("0.2.0", 300.0, 1.05, GAINS, "peak")
+EARLY_LINE = protocol.format_settings("0.2.0", 300.0, 1.10, GAINS, "early_rms", 4)
+
+
+@pytest.fixture(scope="module")
+def zones(tmp_path_factory):
+    import zone_model
+
+    return zone_model.load(trained(tmp_path_factory.mktemp("zones")))
+
+
+def _weak_knock(seed: int = 6) -> tuple[int, str]:
+    """A knock in the zone of the weak sensor: the board's (wrong) answer and its FEAT line."""
+    import random
+
+    amplitudes = knock_amplitudes(WEAK_SENSOR, random.Random(seed))
+    return largest(amplitudes), protocol.format_feat(1, amplitudes)
+
+
+def _rule(model, now: float = 0.0):
+    rows = render.status_items(model, now, "x")
+    return next((i for row in rows for i in row if i.label == "zone rule"), None)
+
+
+def test_without_a_classifier_the_screen_says_nothing_about_a_rule():
+    model = LiveModel(0.0)
+    model.feed(FW_HIT, 1.0)
+    assert model.rule() == ("", False) and _rule(model) is None and len(render.status_items(model, 1.0, "x")) == 2
+    assert model.last_knock.answer is None and model.last_knock.shown_zone == 3
+
+
+def test_the_display_waits_for_the_feat_line_and_shows_the_classifiers_zone(zones):
+    board, feat = _weak_knock()
+    assert board != WEAK_SENSOR
+    model = LiveModel(0.0, zones)
+    model.feed(PEAK_LINE, 0.5)
+    assert _rule(model).value == "classifier zone_model.json (peak, ? below 40 %)" and not _rule(model).alert
+
+    model.feed(f"HIT:{board}", 1.000)
+    assert model.avatar.state == av.IDLE and model.last_knock is None  # nothing on the screen yet
+    assert model.frame_shown(1.001) == []
+    model.tick(1.002)  # within the wait: still nothing
+    assert model.avatar.state == av.IDLE
+    model.feed(feat, 1.003)
+    knock = model.last_knock
+    assert (model.avatar.state, model.avatar.zone) == (av.ACTION, WEAK_SENSOR)
+    assert knock.zone == board and knock.shown_zone == WEAK_SENSOR and knock.answer.by_classifier
+    assert (model.classified, model.fallbacks) == (1, 0)
+    # The latency still counts from the arrival of the HIT line.
+    assert model.frame_shown(1.010) == [pytest.approx(10.0)]
+
+    pygame.display.init()
+    surface = pygame.Surface((640, 400))
+    render.Renderer().draw(surface, model, 1.0, source="x")
+    lay = render.layout(surface.get_size())
+    assert tuple(surface.get_at(render.cell_rect(lay.map, WEAK_SENSOR).center))[:3] == render.LIGHT.accent
+    assert tuple(surface.get_at(render.cell_rect(lay.map, board).center))[:3] == render.LIGHT.panel
+    pygame.display.quit()
+
+
+def test_without_a_feat_line_the_boards_answer_is_shown_after_a_short_wait(zones):
+    model = LiveModel(0.0, zones)
+    model.feed(PEAK_LINE, 0.5)
+    model.feed("HIT:6", 1.0)
+    model.tick(1.05)
+    assert model.avatar.state == av.IDLE
+    model.tick(1.11)
+    assert (model.avatar.state, model.avatar.zone) == (av.ACTION, 6)
+    assert model.last_knock.answer.note == "no FEAT line for this knock" and (model.classified, model.fallbacks) == (0, 1)
+    assert "last knock by the board's rule: no FEAT line" in _rule(model).value and _rule(model).alert
+    # A second HIT before the FEAT of the first: the first is shown with the board's answer.
+    model.feed("HIT:2", 5.0)
+    model.feed("HIT:4", 5.01)
+    assert [k.pending for k in model.stream.knocks] == [False, False, True]
+    assert model.last_knock.zone == 2 and model.avatar.zone == 2
+    board, feat = _weak_knock()
+    model.feed(feat, 5.013)
+    assert model.avatar.zone == WEAK_SENSOR and model.fallbacks == 2 and model.classified == 1
+    assert not _rule(model).alert
+
+
+def test_a_classifier_that_cannot_be_used_leaves_the_boards_answer_and_says_why(zones):
+    board, feat = _weak_knock()
+    model = LiveModel(0.0, zones)
+    # No settings line yet: the HIT is shown at once, as without a classifier.
+    model.feed(f"HIT:{board}", 1.0)
+    assert (model.avatar.state, model.avatar.zone) == (av.ACTION, board)
+    assert not model.last_knock.pending and not model.last_knock.answer.by_classifier
+    rule = _rule(model)
+    assert rule.alert and rule.value.startswith("board's largest sensor; classifier OFF: no settings line from the board yet")
+    model.feed(feat, 1.003)
+    assert model.avatar.zone == board and model.fallbacks == 1
+    # The board sends another amplitude than the model was trained on.
+    model.feed(EARLY_LINE, 2.0)
+    model.feed(f"HIT:{board}", 3.0)
+    model.feed(feat, 3.003)
+    assert model.avatar.zone == board and (model.classified, model.fallbacks) == (0, 2)
+    assert _rule(model).value == "board's largest sensor; classifier OFF: the model was trained on peak, the board sends early_rms samples=4"
+    # The right settings line arrives: the classifier is in use from the next knock on.
+    model.feed(PEAK_LINE, 4.0)
+    assert _rule(model).value.startswith("classifier zone_model.json") and "last knock by the board's rule" in _rule(model).value
+    model.feed(f"HIT:{board}", 5.0)
+    model.feed(feat, 5.003)
+    assert model.avatar.zone == WEAK_SENSOR and model.classified == 1
+    assert _rule(model).value == "classifier zone_model.json (peak, ? below 40 %)" and not _rule(model).alert
+
+
+def test_a_knock_with_a_missing_sensor_shows_the_boards_answer(zones):
+    model = LiveModel(0.0, zones)
+    model.feed(PEAK_LINE, 0.5)
+    model.feed("HIT:3", 1.0)
+    model.feed(FW_FEAT, 1.003)  # I6 is nan, I7 is 0
+    assert model.avatar.zone == 3 and model.last_knock.answer.note == "no usable amplitude on I6 I7"
+    assert _rule(model).alert and "last knock by the board's rule: no usable amplitude on I6 I7" in _rule(model).value
+
+
+def test_a_not_sure_answer_of_the_classifier(zones):
+    import dataclasses
+
+    strict = dataclasses.replace(zones, uncertain_below=1.0)
+    board, feat = _weak_knock()
+    model = LiveModel(0.0, strict)
+    model.feed(PEAK_LINE, 0.5)
+    model.feed(f"HIT:{board}", 1.0)
+    model.feed(feat, 1.003)
+    assert model.avatar.state == av.UNSURE and model.last_knock.shown_zone is None
+    best = model.last_knock.answer.prediction.ranking()[:2]
+    assert model.candidates() == best and best[0] == WEAK_SENSOR
+    assert render.unsure_reason(model).startswith(f"classifier: zone {best[0]} ")
+    pygame.display.init()
+    render.Renderer().draw(pygame.Surface((640, 400)), model, 1.01, source="x")
+    pygame.display.quit()
+
+
+def test_the_app_draws_with_a_classifier(app_factory, zones):
+    app, clock, trace = app_factory(classifier=zones)
+    board, feat = _weak_knock()
+    t0 = clock.now
+
+    def send(text):
+        return lambda: app.queue.put(sources.Line(clock.now, "port", text))
+
+    _run(app, clock, 0.6, {0.0: send(PEAK_LINE), 0.1: send(f"HIT:{board}"), 0.1 + FRAME: send(feat), 0.3: send("HIT:7")})
+    # The first knock by the classifier one frame after its HIT; the second by the board after the wait.
+    states = _states(app, t0)
+    assert states[0] == (0.12, f"{WEAK_SENSOR} {av.ACTION_NAMES[WEAK_SENSOR]}")
+    assert states[1][1] == f"7 {av.ACTION_NAMES[7]}" and 0.40 <= states[1][0] <= 0.43
+    assert (app.model.classified, app.model.fallbacks) == (1, 1)
+
+
+def test_cli_replay_headless_with_a_classifier(tmp_path, capsys):
+    board, feat = _weak_knock()
+    model_path = trained(tmp_path)
+    log = tmp_path / "bare.log"
+    log.write_text(f"{PEAK_LINE}\nHIT:{board}\n{feat}\nHIT:?\n")
+    args = ["--replay", str(log), "--speed", "5", "--exit-at-end", "--trace", "--size", "640x400", "--classifier", str(model_path)]
+    assert knock_live.main(args) == 0
+    out = capsys.readouterr().out
+    assert "zone rule: classifier zone_model.json (peak, ? below 40 %)" in out
+    assert f"avatar: {WEAK_SENSOR} {av.ACTION_NAMES[WEAK_SENSOR]}" in out and f"avatar: {board} " not in out
+    assert "zone rule: 1 knock(s) by the classifier, 1 by the board's own answer" in out
+    assert "classifier off at the end" not in out
+
+    (tmp_path / "bad.json").write_text("{}")
+    assert knock_live.main(["--replay", str(log), "--classifier", str(tmp_path / "bad.json")]) == 2
+    assert "bad.json: not a zone model file" in capsys.readouterr().err
