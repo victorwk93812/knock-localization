@@ -1,11 +1,12 @@
 //! Settings of `knock_live`, in one place.
 //!
-//! Every value names the bench test (or the document) that sets it. The first
-//! four are the ones to tune on the mounted plate; they are printed in the
-//! start-up line (`# knock_live …`), so every recording says which settings
-//! produced it.
+//! Every value names the bench test (or the document) that sets it. The
+//! first group holds the ones to tune on the mounted plate; all of it except
+//! the refractory time is printed in the start-up line (`# knock_live …`), so
+//! every recording says which settings produced it.
 
 use embassy_time::Duration;
+use knock_drivers::zone::Feature;
 
 // ---------------------------------------------------------------------------
 // Tuned on the plate
@@ -19,18 +20,100 @@ use embassy_time::Duration;
 /// equal, so the gains measured with t07 belong to the same trigger.
 pub const TRIGGER_MG: f32 = 300.0;
 
-/// Crosstalk guard: a knock is accepted only if the largest c_i · A_i is at
-/// least this many times the second largest; otherwise `HIT:?`.
+/// **The switch between the two zone features.** `false`: the peak, with the
+/// settings the demo runs. `true`: the early RMS, with its own settings.
+/// [`FEATURE`], [`RATIO`] and [`GAINS`] all follow this one constant, so the
+/// guard ratio and the gains of one feature cannot be combined with the
+/// other by accident. Nothing else has to be edited to compare the two.
 ///
-/// Tuned on data: the `FEAT` lines of knocks at known zones (or t07 captures
-/// from **T7**). Proposal §5.1 expects 1.2–1.5. 1.0 switches the guard off.
-pub const RATIO: f32 = 1.3;
+/// | | `false` (default, the demo) | `true` (candidate) |
+/// |---|---|---|
+/// | A_i | peak of \|a − gravity\|, whole window | RMS of \|a − gravity\|, first [`FEATURE_SAMPLES`] samples |
+/// | [`RATIO`] | 1.05 | 1.10 |
+/// | [`GAINS`] | the set of 16 December 2026 | all 1.0 |
+///
+/// Why there is a candidate: on the assembled plate the nearest sensor is
+/// loudest only at first (its peak is in samples 0…2 in 208 of the 220 knocks
+/// of the T7 recordings of 16 December 2026); after about 10 ms the whole
+/// plate rings and a sensor at an antinode is as loud. On those recordings,
+/// without gains and without a guard, the largest early RMS named the knocked
+/// sensor in 216 of 220 knocks and the largest whole-window peak in 167. That
+/// is one data set, the feature was chosen on it, and it has not been
+/// evaluated on the board: see `docs/app/benchmark1.md`.
+pub const EARLY_RMS: bool = false;
 
-/// Gains c_0…c_8 that even out the sensors' sensitivities.
+/// Number of samples, from the trigger sample on, that the early RMS is taken
+/// over: 4 samples = the first 10 ms (samples 0 … +7.5 ms at 400 Hz). Only
+/// used with [`EARLY_RMS`].
 ///
-/// Set by **T7** (`t07_capture` and the host's gain-solve, which prints this
-/// line ready to paste). All 1.0 = uncalibrated.
-pub const GAINS: [f32; 9] = [1.0; 9];
+/// From the T7 recordings of 16 December 2026: of 3, 4, 5 and 6 samples, 4
+/// named the knocked sensor most often (206, 216, 213 and 214 of 220).
+pub const FEATURE_SAMPLES: u8 = 4;
+
+/// The amplitude A_i of each sensor that the zone decision compares. Set by
+/// [`EARLY_RMS`]; do not edit it here.
+///
+/// - `Feature::Peak`: the peak of |a − gravity| over the whole window.
+/// - `Feature::EarlyRms`: the RMS of |a − gravity| over the first
+///   [`FEATURE_SAMPLES`] samples from the trigger on. This is the window
+///   energy of proposal §4.3, restricted to the first 10 ms and expressed in
+///   mg.
+pub const FEATURE: Feature = if EARLY_RMS {
+    Feature::EarlyRms {
+        samples: FEATURE_SAMPLES,
+    }
+} else {
+    Feature::Peak
+};
+
+/// Crosstalk guard: a knock is accepted only if the largest c_i · A_i is at
+/// least this many times the second largest; otherwise `HIT:?`. 1.0 switches
+/// the guard off. Each feature has its own value ([`RATIO_PEAK`],
+/// [`RATIO_EARLY_RMS`]); [`EARLY_RMS`] picks it.
+pub const RATIO: f32 = if EARLY_RMS {
+    RATIO_EARLY_RMS
+} else {
+    RATIO_PEAK
+};
+
+/// Guard ratio for the peak: set on the board on 16 December 2026. Proposal
+/// §5.1 expected 1.2–1.5 and this was 1.3 before the plate existed; on the
+/// assembled plate a neighbour's peak is 70–95 % of the nearest sensor's, so
+/// 1.3 answered `?` to most knocks.
+pub const RATIO_PEAK: f32 = 1.05;
+
+/// Guard ratio for the early RMS. 1.10 is an energy ratio of 1.21 (the ratio
+/// of two RMS values is the square root of the ratio of their energies). On
+/// the 220 T7 knocks of 16 December 2026 an energy guard of 1.2 gave 195
+/// correct, 25 uncertain and none wrong; 1.1 gave 204, 13 and 3. Not
+/// evaluated on the board.
+pub const RATIO_EARLY_RMS: f32 = 1.10;
+
+/// Gains c_0…c_8 that even out the sensors' sensitivities. Each feature has
+/// its own set ([`GAINS_PEAK`], [`GAINS_EARLY_RMS`]); [`EARLY_RMS`] picks it.
+pub const GAINS: [f32; 9] = if EARLY_RMS {
+    GAINS_EARLY_RMS
+} else {
+    GAINS_PEAK
+};
+
+/// Gains for the peak, set on 16 December 2026: the output of **T7**
+/// (`t07_capture` and the host's gain-solve) with I3 and I4 adjusted by hand
+/// (the solver gave 0.713 and 0.954).
+///
+/// That T7 run did not meet its symmetry criterion (centre knocks after
+/// calibration: I2/I6 = 1.246 and a corner spread of 38.7 %, where less than
+/// 10 % is asked; knock-to-knock CV up to 29.3 %). The 90-knock evaluation
+/// that gave 93.3 % ran with I4 = 0.954; there is no full evaluation with
+/// 1.005.
+pub const GAINS_PEAK: [f32; 9] = [
+    1.089, 1.078, 1.125, 0.980, 1.005, 0.996, 0.878, 0.955, 1.212,
+];
+
+/// Gains for the early RMS: all 1.0 = uncalibrated. The gains of T7 were
+/// solved from whole-window peaks and do not apply to it; a set for the early
+/// RMS would have to be solved from early-RMS values.
+pub const GAINS_EARLY_RMS: [f32; 9] = [1.0; 9];
 
 /// Hold-off after a trigger: no new knock is accepted for this long.
 ///
@@ -40,14 +123,17 @@ pub const GAINS: [f32; 9] = [1.0; 9];
 pub const REFRACTORY: Duration = Duration::from_millis(300);
 
 // ---------------------------------------------------------------------------
-// Knock window (proposal §4.2; the same as t07, so T7's gains apply)
+// Knock window (proposal §4.2; the same as t07)
 // ---------------------------------------------------------------------------
 
 /// Samples kept before the trigger sample (−10 ms at 400 Hz).
 pub const PRE: usize = 4;
 
 /// Samples kept from the trigger sample on (0 … +37.5 ms). This is the
-/// largest part of the latency: see `docs/app/benchmark1.md`.
+/// largest part of the latency: see `docs/app/benchmark1.md`. The early RMS
+/// needs only the first [`FEATURE_SAMPLES`] of them; the rest are still
+/// waited for (the saturation check and `Feature::Peak` use the whole
+/// window), so the latency is unchanged.
 pub const POST: usize = 16;
 
 /// If a window is still incomplete this long after the knock was detected,

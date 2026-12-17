@@ -20,7 +20,7 @@ from evaluate import Command
 from model import Knock, Stream
 from scoring import Guide, Trial
 from sources import Line
-from test_live_protocol import FW_FEAT, FW_RESTARTED, FW_SATURATED_ONE, FW_SETTINGS
+from test_live_protocol import FW_FEAT, FW_RESTARTED, FW_SATURATED_ONE, FW_SETTINGS, FW_SETTINGS_EARLY, FW_SETTINGS_PEAK
 
 
 def _feat(n: int, zone: int | None = None) -> str:
@@ -334,6 +334,8 @@ def test_cli_replay_with_a_hand_written_label_file(tmp_path, capsys):
     assert "1 damaged or unknown line(s) ignored" in text
     data = json.loads((tmp_path / "out" / "2026-12-09_150000_score.json").read_text())
     assert data["settings"]["version"] == "0.1.0" and data["settings"]["thr_mg"] == 300.0 and data["bad_lines"] == 1
+    # This log has the settings line of the firmware before `feature=` existed.
+    assert data["settings"]["feature"] is None and data["settings"]["feature_samples"] is None
     assert data["trials"][4]["amplitudes_mg"][0] is not None
     assert (tmp_path / "out" / "2026-12-09_150000_score.png").stat().st_size > 5000
 
@@ -369,3 +371,24 @@ def test_json_has_no_nan(tmp_path):
     assert (tmp_path / "x.png").exists()
     empty = evaluate.finish([], Stream(), tmp_path / "empty", {}, out)
     assert empty.trials == 0 and json.loads((tmp_path / "empty.json").read_text())["score"]["accuracy"] is None
+
+
+@pytest.mark.parametrize(
+    "settings_line, feature, samples, ratio",
+    [(FW_SETTINGS_EARLY, "early_rms", 4, 1.10), (FW_SETTINGS_PEAK, "peak", None, 1.05), (FW_SETTINGS, None, None, 1.30)],
+)
+def test_replay_stores_the_feature_of_the_settings_line(tmp_path, settings_line, feature, samples, ratio):
+    lines = ["## recorded with knock_live.py", f"0.000000\tport\t{settings_line.strip()}"]
+    for n, zone in enumerate([3, 4, 5], start=1):
+        lines += [f"{n:.6f}\tport\t{protocol.format_hit(zone)}", f"{n + 0.003:.6f}\tport\t{_feat(n, zone)}"]
+    log = tmp_path / "2026-12-17_100000.log"
+    log.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    (tmp_path / "truth.txt").write_text("3 4 5\n")
+    out = io.StringIO()
+    args = ["--replay", str(log), "--labels", str(tmp_path / "truth.txt"), "--out", str(tmp_path / "out"), "--no-plot"]
+    assert evaluate.main(args, out=out) == 0
+    assert "3 HIT line(s), 3 scored" in out.getvalue() and "damaged" not in out.getvalue()
+    data = json.loads((tmp_path / "out" / "2026-12-17_100000_score.json").read_text())
+    assert data["bad_lines"] == 0 and data["score"]["correct"] == 3
+    assert (data["settings"]["feature"], data["settings"]["feature_samples"]) == (feature, samples)
+    assert data["settings"]["ratio"] == ratio and len(data["settings"]["gains"]) == 9

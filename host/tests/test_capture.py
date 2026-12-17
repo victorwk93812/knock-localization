@@ -563,6 +563,52 @@ def test_onset_window_matches_the_firmware():
     assert math.isnan(onsets[3])
 
 
+def test_early_rms_and_peak_of_constructed_windows():
+    w = np.tile([10.0, -20.0, 2048.0], (20, 1))
+    w[4] += [0, 0, 300]
+    w[5] += [0, -400, 0]
+    w[7] += [300, 400, 0]
+    w[12] += [0, 0, 4000]  # late: outside the first samples
+    assert capture.early_rms(w, 4, 4) == pytest.approx(math.sqrt(125_000))
+    assert capture.early_rms(w, 4) == capture.early_rms(w, 4, capture.EARLY_RMS_SAMPLES)
+    assert capture.early_rms(w, 4, 1) == pytest.approx(300.0)
+    assert capture.peak_dynamic(w, 4) == pytest.approx(4000.0)
+    # More samples than the window has; and none.
+    assert capture.early_rms(w[:8], 4, 16) == pytest.approx(capture.early_rms(w, 4, 4))
+    assert capture.early_rms(w, 4, 0) == 0.0 and capture.early_rms(w[:4], 4, 4) == 0.0
+    assert capture.early_rms(w[:2], 4, 4) == 0.0 and capture.early_rms(np.empty((0, 3)), 4, 4) == 0.0
+    assert capture.peak_dynamic(np.empty((0, 3)), 4) == 0.0
+
+
+def test_t07_windows_match_the_firmware():
+    # The same file and the same numbers as the Rust test
+    # `t07_windows_early_rms_and_peak` (knock-drivers, src/zone.rs).
+    path = Path(__file__).parents[2] / "firmware" / "knock-drivers" / "testdata" / "t07_windows.csv"
+    rows = [line for line in path.read_text().splitlines() if line and not line.startswith("#")]
+    data = np.array([[int(v) for v in row.split(",")] for row in rows])
+    assert data.shape == (36 * 9, 62)
+    knocks = data.reshape(36, 9, 62)
+    assert (knocks[:, :, 1] == np.arange(9)).all() and (knocks[:, :, 0] == knocks[:, :1, 0]).all()
+    zones = knocks[:, 0, 0]
+    windows = knocks[:, :, 2:].reshape(36, 9, 20, 3)
+    early = np.array([[capture.early_rms(w, 4, 4) for w in knock] for knock in windows])
+    peak = np.array([[capture.peak_dynamic(w, 4) for w in knock] for knock in windows])
+
+    assert early[0] == pytest.approx([1615.83, 1323.75, 646.48, 334.88, 605.41, 316.37, 365.95, 1569.87, 970.76], abs=0.02)
+    assert peak[0] == pytest.approx([2186.59, 2132.52, 984.17, 1244.79, 1295.08, 886.27, 541.19, 2362.44, 1733.20], abs=0.02)
+
+    def wrong(feature):
+        named = feature.argmax(axis=1)
+        return [(i, int(zones[i]), int(named[i])) for i in np.flatnonzero(named != zones)]
+
+    assert wrong(early) == [(4, 1, 7)]
+    assert wrong(peak) == [(0, 0, 7), (1, 0, 7), (4, 1, 7), (5, 1, 7), (7, 1, 7), (13, 3, 5), (16, 4, 5), (20, 5, 3), (22, 5, 3)]
+    # The guard of the early RMS, 1.10: largest >= 1.10 x second largest.
+    top = np.sort(early, axis=1)
+    sure = top[:, -1] >= 1.10 * top[:, -2]
+    assert int(sure.sum()) == 31 and (early.argmax(axis=1)[sure] == zones[sure]).all()
+
+
 def test_t10_onsets_order_and_v_eff():
     run = capture.parse_file(DATA / "t10_piezo_time.csv")[0]
     analysis = capture.analyze(run, capture.Options(known_pos=make_data.T10_POS_CM))

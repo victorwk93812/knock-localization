@@ -7,19 +7,25 @@
 //! All FIFOs are drained every 20 ms into one ring buffer per sensor, as in
 //! `t07_capture`. A knock is triggered when any sensor's dynamic acceleration
 //! |a − gravity| exceeds `config::TRIGGER_MG`. Once every sensor's window
-//! (−4…+15 samples around the trigger) is there, the peak dynamic
-//! acceleration A_i of each sensor is scaled by its gain c_i and
+//! (−4…+15 samples around the trigger) is there, the amplitude A_i of each
+//! sensor is scaled by its gain c_i and
 //!
 //! ```text
 //! zone = argmax(c_i · A_i),  accepted if largest ≥ RATIO × second largest
 //! ```
+//!
+//! A_i is `config::FEATURE`: the peak of |a − gravity| over the whole window
+//! (the default), or, with `config::EARLY_RMS`, its RMS over the first
+//! `config::FEATURE_SAMPLES` samples from the trigger on (the first 10 ms).
+//! That switch also picks the guard ratio and the gains. The whole window is
+//! collected in both cases, and the saturation check looks at all of it.
 //!
 //! # Output on the virtual COM port (921600 8N1)
 //!
 //! One text line per item, terminated by `\n`:
 //!
 //! ```text
-//! # knock_live 0.1.0 thr_mg=300.0 ratio=1.30 gains=1.0000,…,1.0000
+//! # knock_live 0.1.0 thr_mg=300.0 ratio=1.05 gains=1.0890,…,1.2120 feature=peak
 //! # status sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0
 //! HIT:3
 //! FEAT:1,101.2,80.4,512.9,1630.5,498.0,77.3,64.0,95.1,240.6,nan,nan,nan,nan,nan,nan,nan,nan
@@ -27,7 +33,8 @@
 //! ```
 //!
 //! - `# knock_live …`: the settings. Sent at start-up, before the sensors are
-//!   set up, and again every 5 s while no knock is being collected.
+//!   set up, and again every 5 s while no knock is being collected. The last
+//!   field is `feature=early_rms samples=<N>` or `feature=peak`.
 //! - `# status …`: `sensors=` has one character per sensor I0…I8, `1` = in
 //!   the readout, `0` = not. Sent after each `# knock_live` line, and when
 //!   the sensors, the bus recoveries or the re-initialisations change (at
@@ -35,7 +42,8 @@
 //! - `HIT:<zone>`: `0`…`8`, or `?` if the guard rejected the knock or no
 //!   sensor delivered a window. Sent first, as soon as the decision exists.
 //! - `FEAT:<n>,<A0>,…,<A8>,<t0>,…,<t3>,<P0>,…,<P3>`: knock number from 1;
-//!   c_i · A_i in mg with one decimal, `nan` for a sensor that is absent or
+//!   c_i · A_i in mg with one decimal (A_i as the start-up line says: early
+//!   RMS or peak), `nan` for a sensor that is absent or
 //!   has no complete window; the eight piezo fields are `nan` in this
 //!   version.
 //! - `# knock <n> saturated on I<k> …`: an axis of those sensors reached
@@ -52,7 +60,10 @@
 //! readout round) + 13–19 ms (the round itself, measured by t04) + 0.1 ms
 //! (the line). About 51 ms at best, 65 ms typically, 80 ms at worst. Nothing
 //! waits between the decision and the `HIT` line: the windows are cut and
-//! the nine peaks computed in the same poll, and the log line comes after.
+//! the nine amplitudes computed in the same poll, and the log line comes
+//! after. The early RMS needs only the samples up to +7.5 ms, so a version
+//! that used it alone could decide about 30 ms earlier; this one waits for
+//! the whole window with either feature.
 //!
 //! # Faults
 //!
@@ -95,9 +106,9 @@ use knock_drivers::{Accel, bmi160};
 
 use crate::common::{Link, RING, Sensor, retry_after};
 use crate::config::{
-    BANNER_EVERY, COLLECT_TIMEOUT, FAIL_ROUNDS, GAINS, LED_FLASH, POST, PRE, PROBE_BACKOFF,
-    PROBE_INTERVAL, RATIO, RECOVERIES_LOGGED, REFRACTORY, STATUS_MIN_GAP, TRIGGER_MG,
-    WATCHDOG_TIMEOUT,
+    BANNER_EVERY, COLLECT_TIMEOUT, FAIL_ROUNDS, FEATURE, FEATURE_SAMPLES, GAINS, LED_FLASH, POST,
+    PRE, PROBE_BACKOFF, PROBE_INTERVAL, RATIO, RECOVERIES_LOGGED, REFRACTORY, STATUS_MIN_GAP,
+    TRIGGER_MG, WATCHDOG_TIMEOUT,
 };
 
 /// Version printed in the start-up line.
@@ -111,12 +122,15 @@ const BANNER: Banner<'static> = Banner {
     threshold_mg: TRIGGER_MG,
     ratio: RATIO,
     gains: &GAINS,
+    feature: FEATURE,
 };
 
 // The settings in `config.rs` are usable, and every protocol line fits one
 // `CsvWriter` line with its terminator.
 const _: () = assert!(BANNER.is_valid());
 const _: () = assert!(zone::ZONES == SENSORS);
+// The early RMS has at least one sample and stays inside the window.
+const _: () = assert!(FEATURE_SAMPLES >= 1 && FEATURE_SAMPLES as usize <= POST);
 const _: () = assert!(zone::BANNER_LINE_MAX < CSV_LINE_CAP);
 const _: () = assert!(zone::FEAT_LINE_MAX < CSV_LINE_CAP);
 const _: () = assert!(zone::SATURATED_LINE_MAX < CSV_LINE_CAP);
@@ -165,7 +179,8 @@ struct Pending {
 
 /// The windows of one knock, measured.
 struct Measured {
-    /// Peak dynamic acceleration A_i in mg; `None` without a window.
+    /// A_i in mg (`config::FEATURE`: early RMS or peak of the dynamic
+    /// acceleration); `None` without a window.
     peaks_mg: Peaks,
     /// Sensors with an axis at the limit in their window.
     clipped: [bool; SENSORS],
@@ -185,8 +200,9 @@ fn measure(sensors: &[Sensor; SENSORS], centers: &[Option<u64>; SENSORS]) -> Mea
         let Some(center) = centers[k] else { continue };
         match knock::extract_window(&sensor.ring, center, PRE, &mut window) {
             Ok(()) => {
-                let peak_lsb = knock::peak_dynamic(&window, PRE);
-                measured.peaks_mg[k] = Some(bmi160::raw_to_mg_16g_f32(peak_lsb));
+                let amplitude_lsb = FEATURE.measure(&window, PRE);
+                measured.peaks_mg[k] = Some(bmi160::raw_to_mg_16g_f32(amplitude_lsb));
+                // On the whole window, whichever samples the feature uses.
                 measured.clipped[k] = zone::saturated(&window);
             }
             Err(e) => measured.missing[k] = Some(e),
@@ -263,6 +279,13 @@ async fn main(_spawner: Spawner) {
         WATCHDOG_TIMEOUT.as_millis()
     );
     note!("gains: {:?}", GAINS);
+    match FEATURE {
+        zone::Feature::EarlyRms { samples } => note!(
+            "A_i: RMS of |a - gravity| over the first {} samples from the trigger on",
+            samples
+        ),
+        zone::Feature::Peak => note!("A_i: peak of |a - gravity| over the whole window"),
+    }
     // Before the sensors are set up (which takes about 0.4 s), so a host
     // program sees the settings right after a reset.
     link.line(format_args!("{}", BANNER)).await;

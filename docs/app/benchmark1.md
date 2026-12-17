@@ -3,9 +3,12 @@
 Firmware for Benchmark 1 of `Final_Proposal_v2_EN.md` (§4.2–4.4, §5.1): knock on
 the plate, and the board says which of the nine zones was hit.
 
-> **Not run on hardware yet.** It builds, and the decision and the line formats
-> are unit-tested on a PC. The loop itself has only been read, not run. See
-> [First run](#first-run-what-to-look-at).
+> **State on 17 December 2026.** The default build is the **demo
+> configuration**: the settings that ran on the board on 16 December 2026
+> (peak feature, `RATIO` 1.05, the gains of that day). A second zone feature,
+> the **early RMS**, is in the firmware behind one switch. It is the candidate
+> to evaluate on the board next and **has not run on the board**: see
+> [The zone feature](#the-zone-feature-demo-configuration-and-candidate).
 
 This is the minimum version for the first demo: accelerometers only. What is
 left out is listed [at the end](#not-in-this-version).
@@ -17,12 +20,15 @@ left out is listed [at the end](#not-in-this-version).
    acceleration with gravity taken off), that is a knock.
 3. It waits until every sensor has its window: 4 samples before and 16 from the
    trigger on (−10 ms … +37.5 ms at 400 Hz).
-4. For each sensor it takes the peak dynamic acceleration A_i in that window and
-   multiplies it by that sensor's gain c_i.
+4. For each sensor it takes the amplitude A_i of that window and multiplies it
+   by that sensor's gain c_i. A_i is the **peak** dynamic acceleration over the
+   whole window (the default) or, with the switch `EARLY_RMS`, the **RMS** of
+   the dynamic acceleration over the first 4 samples from the trigger on.
 5. **zone = the sensor with the largest c_i · A_i.** Zone number = sensor number
    (I0…I8, proposal §2).
 6. **Crosstalk guard:** the zone is accepted only if the largest value is at
-   least **1.3 ×** the second largest. Otherwise the answer is "uncertain" (`?`).
+   least **1.05 ×** the second largest (1.10 × with the early RMS). Otherwise
+   the answer is "uncertain" (`?`).
 7. It sends `HIT`, then `FEAT`, and flashes LED2 for 100 ms.
 8. No new knock is accepted for 300 ms after a trigger.
 
@@ -43,7 +49,7 @@ log terminal: once flashed, it starts by itself whenever the board is powered.
 
 Before the first run the array should pass t02 (all sensors answer) and t04
 (the 20 ms readout holds). Run t06 on the mounted plate for the trigger
-threshold and T7 for the gains; until then the first guesses below are used.
+threshold and T7 for the gains.
 
 ## Lines on the virtual COM port
 
@@ -51,7 +57,7 @@ One text line per item, each ending in `\n`. The exact text is fixed by unit
 tests in `firmware/knock-drivers/src/zone.rs`.
 
 ```text
-# knock_live 0.1.0 thr_mg=300.0 ratio=1.30 gains=1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000
+# knock_live 0.1.0 thr_mg=300.0 ratio=1.05 gains=1.0890,1.0780,1.1250,0.9800,1.0050,0.9960,0.8780,0.9550,1.2120 feature=peak
 # status sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0
 HIT:3
 FEAT:1,101.2,80.4,512.9,1630.5,498.0,77.3,64.0,95.1,240.6,nan,nan,nan,nan,nan,nan,nan,nan
@@ -62,9 +68,9 @@ FEAT:2,90.0,85.5,700.3,812.4,301.9,66.6,nan,70.2,410.0,nan,nan,nan,nan,nan,nan,n
 
 | Line | Meaning |
 |---|---|
-| `# knock_live <version> thr_mg=<f> ratio=<f> gains=<c0>,…,<c8>` | The settings in use. `thr_mg` has one decimal, `ratio` two, each gain four. Sent at start-up, before the sensors are set up, and **again every 5 s** while no knock is being collected, so a host program attached late learns the settings within 5 s. |
+| `# knock_live <version> thr_mg=<f> ratio=<f> gains=<c0>,…,<c8> feature=<name>` | The settings in use. `thr_mg` has one decimal, `ratio` two, each gain four. The last field says what A_i is: `feature=peak`, or `feature=early_rms samples=<N>` (N = number of samples from the trigger on). With the switch on, the line is `# knock_live 0.1.0 thr_mg=300.0 ratio=1.10 gains=1.0000,…,1.0000 feature=early_rms samples=4`. A line that ends after the gains comes from firmware before 17 December 2026, which used the peak; the host programs still read it. Sent at start-up, before the sensors are set up, and **again every 5 s** while no knock is being collected, so a host program attached late learns the settings within 5 s. |
 | `HIT:<zone>` | `0`…`8`, or `?` when no zone was chosen: the guard rejected the knock, or no sensor delivered a window. Sent first, as soon as the decision exists. |
-| `FEAT:<n>,<A0>,…,<A8>,<t0>,<t1>,<t2>,<t3>,<P0>,<P1>,<P2>,<P3>` | `n` = knock number, from 1. `A_i` = c_i · A_i in mg with one decimal; `nan` for a sensor that is absent or has no complete window. The eight piezo fields are always `nan` in this version. 17 values after the number. |
+| `FEAT:<n>,<A0>,…,<A8>,<t0>,<t1>,<t2>,<t3>,<P0>,<P1>,<P2>,<P3>` | `n` = knock number, from 1. `A_i` = c_i · A_i in mg with one decimal, peak or early RMS as the settings line says; `nan` for a sensor that is absent or has no complete window. The eight piezo fields are always `nan` in this version. 17 values after the number. |
 | `# knock <n> saturated on I<k>` | An axis of that sensor reached 15.5 g in the window (full scale is 16 g), so its A_i is too small. The knock is classified all the same. Several sensors are listed with spaces: `# knock 3 saturated on I3 I4`. Sent after the knock's `FEAT` line. |
 | `# status sensors=<9 × 0/1> i2c_errors=<n> bus_recoveries=<n> reinits=<n>` | One character per sensor, I0 first: `1` = being read, `0` = not. Sent after every `# knock_live` line, and when the sensors, the bus recoveries or the re-initialisations change (at most once per second). |
 | `# restarted by the watchdog: …` | Once after a reset by the watchdog: the previous run hung. |
@@ -77,21 +83,30 @@ Rules a host program can rely on:
 - Knock numbers start at 1 after every reset. A `FEAT` number that goes back to
   1 means the board restarted.
 - No line is longer than 191 characters plus the `\n` (checked at compile time
-  against `CSV_LINE_CAP`).
+  against `CSV_LINE_CAP`; the settings line is at most 173).
 - `#` lines can appear between any two knocks, but never between a knock's
   `HIT` and its `FEAT`.
 
 ## Settings
 
 All in `firmware/knock-app/src/config.rs`. Change a value, build, flash. The
-first three are checked when the firmware is built (threshold above 0 and at
-most 16 000 mg, ratio from 1 to below 10, gains from 0.01 to 100).
+threshold, the ratio, the gains and the feature are checked when the firmware
+is built (threshold above 0 and at most 16 000 mg, ratio from 1 to below 10,
+gains from 0.01 to 100, `FEATURE_SAMPLES` from 1 to `POST`).
+
+`RATIO`, `GAINS` and the feature are not set one by one: the switch
+`EARLY_RMS` picks all three, so the ratio and the gains of one feature cannot
+be combined with the other.
 
 | Constant | Value | Set it from |
 |---|---|---|
 | `TRIGGER_MG` | 300.0 mg | **t06** on the mounted plate: well above the suggested threshold it prints (5 × the median noise) and above what the noisiest sensor needs. Keep it equal to the trigger of t07, so the gains from T7 belong to the same trigger |
-| `RATIO` | 1.3 | Tuned on data: `FEAT` lines of knocks at known zones. Proposal §5.1 expects 1.2–1.5. 1.0 switches the guard off |
-| `GAINS` | all 1.0 | **T7**: the host's gain-solve prints the line `pub const GAINS: [f32; 9] = [..];` to paste in |
+| `EARLY_RMS` | `false` | The switch. `false`: peak, `RATIO_PEAK`, `GAINS_PEAK` (the demo configuration). `true`: early RMS, `RATIO_EARLY_RMS`, `GAINS_EARLY_RMS` |
+| `FEATURE_SAMPLES` | 4 samples (10 ms) | Only with `EARLY_RMS`. The T7 recordings of 16 December 2026: the table below |
+| `RATIO_PEAK` | 1.05 | Set on the board on 16 December 2026. Proposal §5.1 expected 1.2–1.5; on the plate a neighbour's peak is 70–95 % of the nearest sensor's. 1.0 switches the guard off |
+| `GAINS_PEAK` | 1.089, 1.078, 1.125, 0.980, 1.005, 0.996, 0.878, 0.955, 1.212 | **T7** of 16 December 2026 (the host's gain-solve prints the line to paste in), with I3 and I4 adjusted by hand from 0.713 and 0.954. That run did not meet the T7 criterion: see below |
+| `RATIO_EARLY_RMS` | 1.10 | The T7 recordings: an energy ratio of 1.21. Not evaluated on the board |
+| `GAINS_EARLY_RMS` | all 1.0 | Uncalibrated: the T7 gains were solved from whole-window peaks and do not apply |
 | `REFRACTORY` | 300 ms | **T11** (t10 with the long window): at least the plate's ring-down time |
 | `PRE`, `POST` | 4, 16 samples | Proposal §4.2; the same as t07. `POST` is the largest part of the latency |
 | `COLLECT_TIMEOUT` | 200 ms | As t07: after this the knock is decided with the windows that are complete |
@@ -106,6 +121,82 @@ most 16 000 mg, ratio from 1 to below 10, gains from 0.01 to 100).
 The 20 ms readout period, the 1 s "silent" limit and the 1 s back-off between
 re-initialisations come from `knock_bench::imu` and are shared with the bench
 tests.
+
+## The zone feature: demo configuration and candidate
+
+### Demo configuration (default)
+
+A_i is the peak of |a − gravity| over the whole window, with the ratio and
+the gains that were on the board on 16 December 2026. What is known about it:
+
+- T7 of that day did not meet its symmetry criterion (centre knocks after
+  calibration: I2/I6 = 1.246 and a corner spread of 38.7 %, where less than
+  10 % is asked; knock-to-knock CV up to 29.3 %). The gains are therefore not
+  a calibration in the sense of T7; I3 and I4 were then adjusted by hand.
+- A 90-knock evaluation with `evaluate.py` on that day gave 93.3 %
+  (84 correct, 4 uncertain, 2 wrong), with `RATIO` = 1.05 and I4 = 0.954 as
+  recorded in its settings line. There is no full evaluation with I4 = 1.005, the value in the
+  firmware now.
+
+### Candidate: the early RMS (`EARLY_RMS = true`)
+
+A_i is the RMS of |a − gravity| over the first 4 samples from the trigger
+sample on (0 … +7.5 ms), in mg, with the same gravity baseline as the peak
+(the mean of the 4 pre-trigger samples). Proposal §4.3 names the window energy
+as a feature next to the peak: this is that feature, restricted to the first
+10 ms and written as an amplitude (the RMS is the square root of the energy
+per sample, so the ratio of two RMS values is the square root of the ratio of
+the energies, and a gain multiplies it as it multiplies the peak).
+
+Why: on the assembled plate the nearest sensor is the loudest only at first.
+In the T7 recordings of 16 December 2026 its peak is at sample 0, 1 or 2 in
+208 of 220 knocks. After about 10 ms the whole plate rings and the sensors at
+antinodes are as loud as the nearest one.
+
+The evidence is those recordings: 11 files of 20 knocks, each knocked 2 cm
+beside one sensor or on the centre mark. No gains, the largest value wins:
+
+| A_i | Knocked sensor named, of 220 |
+|---|---|
+| peak of \|a − gravity\|, whole window (the default feature) | 167 (75.9 %) |
+| peak, samples 0…2 | 192 (87.3 %) |
+| energy Σ \|a − gravity\|², whole window | 197 (89.5 %) |
+| **energy, samples 0…3 (the early RMS)** | **216 (98.2 %)** |
+| energy, samples 0…4 / 0…5 | 213 / 214 |
+| energy, samples 0…2 | 206 |
+
+With the energy over samples 0…3, the knocked sensor's value is 1.65 times
+the largest other one in the median (10th percentile 1.18); with the peak,
+1.16 (0.91). As a guard on the energy ratio, 1.2 gives 195 correct, 25
+uncertain and none wrong; 1.1 gives 204, 13 and 3. `RATIO_EARLY_RMS` = 1.10
+is the RMS form of an energy guard of 1.21.
+
+**What is not verified:**
+
+- It has not run on the board. The numbers come from recordings analysed on
+  a PC.
+- It is one data set, and the feature, the number of samples and the ratio
+  were chosen on it. A new evaluation has to confirm them.
+- The knocks were 2 cm beside the sensors (and on the centre mark), not spread
+  over the cells.
+- Two of the eleven files were assigned to their sensor (I5) from the data,
+  not from a note made while recording.
+- The windows are cut around the first threshold crossing of any sensor, and
+  the sensors are aligned to about ±1 sample. Four samples is therefore a
+  narrow window; in the recordings, starting one sample earlier gives the same
+  216, starting one sample later gives 131.
+- There are no gains for it.
+
+To evaluate it: set `EARLY_RMS` to `true`, build, flash, check that the
+settings line ends in `feature=early_rms samples=4`, and run
+`host/live/evaluate.py` as for the default. The JSON result stores the feature
+with the other settings, so the two runs can be told apart.
+
+A test in `firmware/knock-drivers/src/zone.rs` holds 36 of the recorded knocks
+(`testdata/t07_windows.csv`: every fifth knock of the nine runs beside a
+sensor): the early RMS names the knocked sensor in 35, the peak in 27. The
+same feature for analysis on the host is `early_rms` in
+`host/bench/capture.py`; a test checks that both give the same values.
 
 ## Latency
 
@@ -144,9 +235,12 @@ Later than this, in these cases only:
   to 200 ms (`COLLECT_TIMEOUT`). A sensor that has stopped delivering
   altogether is not waited for.
 
-The way to make it faster is a shorter `POST`: if the t07 captures show the
-peak within the first 20 ms, `POST = 8` saves 20 ms. The gains must then be
-measured with the same window.
+The way to make it faster is a shorter `POST`. The early RMS needs only the
+samples up to +7.5 ms, so a version that decides with it alone could wait for
+4 samples instead of 16: the first row of the table would be 7.5 ms instead
+of 37.5 ms, about 30 ms less. This version does not do that: the window and
+the timing are the same with either feature, and the saturation check looks
+at the whole window.
 
 ## When a sensor fails
 
@@ -191,12 +285,14 @@ Next steps, in the order they matter for the benchmarks:
    then, a bump on the table that exceeds 300 mg on a sensor counts as a knock.
 4. **Wi-Fi** output (optional in the proposal).
 
-Also not done: the z-axis peak and the window energy of proposal §4.3 (only A_i
-is computed), and BMI160 sensor-time stamps.
+Also not done: the z-axis peak of proposal §4.3, the window energy over the
+whole window (the early RMS is the energy of the first 10 ms; the firmware
+computes one of peak and early RMS per build, not both), and BMI160
+sensor-time stamps.
 
 ## First run: what to look at
 
-None of this could be checked without the board.
+Written before the first run on the board; it applies to either feature.
 
 1. **The log after flashing:** `=== knock_live 0.1.0 ===`, one line per sensor
    (`ready` / `MISSING` / `NOT READY`), `9 of 9 sensors ready`, then
@@ -204,8 +300,8 @@ None of this could be checked without the board.
 2. **The serial port:** the `# knock_live` line right after a reset, then
    `# status sensors=111111111 …`, both again every 5 s.
 3. **A knock in each zone:** `HIT:<that zone>`, a `FEAT` line with nine numbers
-   and eight `nan`, LED2 flashes. With all gains at 1.0 some zones may come out
-   wrong or as `?`; that is what T7 and `RATIO` are for.
+   and eight `nan`, LED2 flashes. Some zones may come out wrong or as `?`:
+   count them with `host/live/evaluate.py`.
 4. **No `HIT` without a knock.** If there are, the trigger is too low for a
    sensor (t06), or a sensor is being re-initialised: look for
    `back in service` just before it in the log.

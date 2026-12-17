@@ -10,9 +10,19 @@ import protocol
 from protocol import Bad, Blank, BoardStatus, Comment, Feat, Hit, Restarted, Saturated, Settings, parse_line
 
 #: The lines exactly as the firmware (knock-app 0.1.0) sends them.
+#: The settings line as it was until 16 December 2026, without `feature=`:
 FW_SETTINGS = (
     "# knock_live 0.1.0 thr_mg=300.0 ratio=1.30 "
     "gains=1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000\n"
+)
+#: and as it is now, with either feature (the texts pinned in zone.rs).
+FW_SETTINGS_PEAK = (
+    "# knock_live 0.1.0 thr_mg=300.0 ratio=1.05 "
+    "gains=1.0890,1.0780,1.1250,0.9800,1.0050,0.9960,0.8780,0.9550,1.2120 feature=peak\n"
+)
+FW_SETTINGS_EARLY = (
+    "# knock_live 0.1.0 thr_mg=300.0 ratio=1.10 "
+    "gains=1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000,1.0000 feature=early_rms samples=4\n"
 )
 FW_HIT = "HIT:3\n"
 FW_UNSURE = "HIT:?\n"
@@ -30,6 +40,21 @@ def test_firmware_settings_line():
     event = parse_line(FW_SETTINGS)
     assert event == Settings("0.1.0", 300.0, 1.30, (1.0,) * 9)
     assert event.summary() == "0.1.0  thr 300 mg  ratio 1.3  gains 1.00-1.00"
+    # The line of older firmware names no feature.
+    assert event.feature is None and event.feature_samples is None and event.extra == ()
+
+
+def test_firmware_settings_line_with_a_feature():
+    gains = (1.089, 1.078, 1.125, 0.98, 1.005, 0.996, 0.878, 0.955, 1.212)
+    peak = parse_line(FW_SETTINGS_PEAK)
+    assert peak == Settings("0.1.0", 300.0, 1.05, gains, (), "peak", None)
+    assert peak.summary() == "0.1.0  thr 300 mg  ratio 1.05  gains 0.88-1.21  peak"
+    early = parse_line(FW_SETTINGS_EARLY)
+    assert early == Settings("0.1.0", 300.0, 1.10, (1.0,) * 9, (), "early_rms", 4)
+    assert early.summary() == "0.1.0  thr 300 mg  ratio 1.1  gains 1.00-1.00  early rms 4"
+    # A feature this program has not heard of is kept as it is.
+    other = parse_line("# knock_live 0.3.0 feature=z_peak")
+    assert isinstance(other, Settings) and other.feature == "z_peak" and other.feature_samples is None
 
 
 def test_firmware_hit_lines():
@@ -175,6 +200,10 @@ def test_settings_variants():
         "# knock_live 0.1.0 gains=1,2,3",
         "# knock_live 0.1.0 thr_mg",
         "# knock_live 0.1.0 thr_mg=300.0 ratio=1.30 gains=1.0000,1.0000,1.00",  # cut off
+        "# knock_live 0.1.0 feature=early_rms samples=0",
+        "# knock_live 0.1.0 feature=early_rms samples=4.5",
+        "# knock_live 0.1.0 feature=early_rms samples=",  # cut off
+        "# knock_live 0.1.0 feature=",
     ],
 )
 def test_damaged_settings_are_bad(line):
@@ -226,6 +255,10 @@ def test_format_round_trip():
         protocol.format_feat(1, [1.0] * 8)
     settings = parse_line(protocol.format_settings("sim", 40, 1.3, [1.0] * 9))
     assert settings == Settings("sim", 40.0, 1.3, (1.0,) * 9)
+    line = protocol.format_settings("sim", 40, 1.1, [1.0] * 9, "early_rms", 4)
+    assert line.endswith(" feature=early_rms samples=4")
+    assert parse_line(line) == Settings("sim", 40.0, 1.1, (1.0,) * 9, (), "early_rms", 4)
+    assert parse_line(protocol.format_settings("sim", 40, 1.05, [1.0] * 9, "peak")).feature == "peak"
 
 
 def test_zone_layout_matches_the_proposal():

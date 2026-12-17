@@ -10,12 +10,13 @@ kit (STM32L475VG), built on [Embassy](https://embassy.dev).
 | `knock-app` | The application firmware, two binaries. `knock_live`: Benchmark 1 live (zone of each knock as `HIT` / `FEAT` lines on the virtual COM port), see [`docs/app/benchmark1.md`](../docs/app/benchmark1.md). `knock_collect`: collection mode (per knock the raw accelerometer windows of all nine sensors and the raw piezo window of all four discs, as `K` / `I` / `P` / `E` lines), see [`docs/app/collect.md`](../docs/app/collect.md). Both use the `knock-bench` library. |
 
 Status: everything here compiles and the `knock-drivers` tests pass on the host.
-**On hardware,** `t00` to `t06` and `t09` have run, on the breadboard before
-the plate was assembled; the saved logs and what each is worth are listed in
+**On hardware,** `t00` to `t06` and `t09` have run on the breadboard before
+the plate was assembled, and `t02`, `t05`, `t06`, `t07`, `t09` and
+`knock_live` on the assembled plate on 16 December 2026; the saved logs and what each is worth are listed in
 [`docs/bench/results/README.md`](../docs/bench/results/README.md), the notes
 in [`docs/bench/STATUS.md`](../docs/bench/STATUS.md). **Not run on hardware
-yet:** `t07`, `t10`, `t13` and the applications `knock_live` and
-`knock_collect`.
+yet:** `t10`, `t13`, `knock_collect`, and the early-RMS feature of
+`knock_live`.
 
 ## Build and test
 

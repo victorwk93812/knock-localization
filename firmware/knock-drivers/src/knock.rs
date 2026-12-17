@@ -9,8 +9,10 @@
 //!   acceleration the trigger compares against a threshold;
 //! - [`Earliest`]: picks the first threshold crossing among the sensors;
 //! - [`Refractory`]: hold-off after a trigger;
-//! - [`extract_window`] / [`peak_dynamic`]: cut the −pre…+post window out of a
-//!   ring and compute the peak dynamic amplitude A_i.
+//! - [`extract_window`] / [`peak_dynamic`] / [`early_rms`]: cut the −pre…+post
+//!   window out of a ring and compute the amplitude A_i of the knock: the peak
+//!   of the dynamic acceleration over the whole window, or its RMS over the
+//!   first samples from the trigger on.
 //!
 //! # Sample times
 //!
@@ -321,6 +323,39 @@ pub fn peak_dynamic(window: &[Accel], pre: usize) -> f32 {
     window.iter().map(|s| deviation(*s, g)).fold(0.0, f32::max)
 }
 
+/// RMS of the dynamic acceleration over the first `n` samples from the
+/// trigger sample on, in LSB:
+/// `A = sqrt(1/n · Σ |a(t) − g|²)` for `t = pre … pre + n − 1`, with the same
+/// gravity baseline `g` as [`peak_dynamic`] (the mean of the first `pre`
+/// samples).
+///
+/// The first few samples after the trigger hold the wave that came straight
+/// from the knock; later the whole plate rings and a sensor far from the
+/// knock can be as loud as the nearest one. The RMS (and not the sum of
+/// squares) keeps the unit of [`peak_dynamic`], so a gain multiplies it in
+/// the same way. The ratio of two such values is the square root of the
+/// ratio of the energies.
+///
+/// If the window ends before `pre + n`, the samples that are there are used
+/// (and the sum is divided by their number). 0 if there are none: `n` = 0, or
+/// a window of at most `pre` samples.
+pub fn early_rms(window: &[Accel], pre: usize, n: usize) -> f32 {
+    let pre = pre.min(window.len());
+    let g = mean_vector(&window[..pre]);
+    let early = &window[pre..window.len().min(pre.saturating_add(n))];
+    if early.is_empty() {
+        return 0.0;
+    }
+    let sum_sq: f32 = early
+        .iter()
+        .map(|s| {
+            let d = deviation(*s, g);
+            d * d
+        })
+        .sum();
+    libm::sqrtf(sum_sq / early.len() as f32)
+}
+
 /// Index of the largest value; `None` for an empty slice or if every value is
 /// zero or negative. Ties keep the first.
 pub fn argmax(values: &[f32]) -> Option<usize> {
@@ -500,6 +535,64 @@ mod tests {
         assert_eq!(peak_dynamic(&[], 4), 0.0);
         assert_eq!(mean_vector(&[]), [0.0; 3]);
         assert_eq!(mean_vector(&w[..4]), [10.0, -20.0, 2048.0]);
+    }
+
+    #[test]
+    fn early_rms_of_a_known_window() {
+        let rest = Accel::new(10, -20, 2048);
+        let mut w = [rest; 20];
+        // Deviations from the baseline in samples 0..3: 300, 400, 0, 500
+        // (the last one as the vector 300, 400, 0).
+        w[4] = Accel::new(10, -20, 2048 + 300);
+        w[5] = Accel::new(10, -20 - 400, 2048);
+        w[7] = Accel::new(10 + 300, -20 + 400, 2048);
+        // sqrt((300² + 400² + 0 + 500²) / 4) = sqrt(125 000)
+        assert!((early_rms(&w, 4, 4) - 353.553_4).abs() < 1e-2);
+        // Fewer samples: sqrt((300² + 400²) / 2), and the first one alone.
+        assert!((early_rms(&w, 4, 2) - 353.553_4).abs() < 1e-2);
+        assert!((early_rms(&w, 4, 1) - 300.0).abs() < 1e-3);
+        // A constant deviation has that value as its RMS, whatever n is.
+        let mut step = [rest; 20];
+        for s in &mut step[4..] {
+            *s = Accel::new(10, -20, 2048 - 700);
+        }
+        for n in [1, 4, 16] {
+            assert!((early_rms(&step, 4, n) - 700.0).abs() < 1e-3, "n = {n}");
+        }
+        assert_eq!(early_rms(&[rest; 20], 4, 4), 0.0, "a plate at rest");
+    }
+
+    #[test]
+    fn early_rms_ignores_what_comes_after_its_samples() {
+        let rest = Accel::new(0, 0, 2048);
+        let mut w = [rest; 20];
+        w[4] = Accel::new(0, 0, 2048 + 800);
+        w[5] = Accel::new(0, 0, 2048 - 600);
+        let before = early_rms(&w, 4, 4);
+        // The plate rings: a peak five times larger, 20 ms after the trigger.
+        w[12] = Accel::new(0, 0, 2048 + 4000);
+        assert_eq!(early_rms(&w, 4, 4), before);
+        assert!((peak_dynamic(&w, 4) - 4000.0).abs() < 1e-3);
+        // Nor does it look at the pre-trigger samples, except as the baseline.
+        assert!((before - 500.0).abs() < 1e-3); // sqrt((800² + 600²) / 4)
+    }
+
+    #[test]
+    fn early_rms_with_more_samples_than_the_window_has() {
+        let rest = Accel::new(0, 0, 2048);
+        let mut w = [rest; 8]; // 4 before the trigger, 4 from it on
+        w[4] = Accel::new(0, 0, 2048 + 400);
+        w[5] = Accel::new(0, 0, 2048 + 400);
+        // Four samples are there: sqrt(2 · 400² / 4).
+        let four = early_rms(&w, 4, 4);
+        assert!((four - 282.842_7).abs() < 1e-2);
+        assert_eq!(early_rms(&w, 4, 16), four);
+        assert_eq!(early_rms(&w, 4, usize::MAX), four);
+        // No samples to use.
+        assert_eq!(early_rms(&w, 4, 0), 0.0);
+        assert_eq!(early_rms(&w[..4], 4, 4), 0.0);
+        assert_eq!(early_rms(&w[..2], 4, 4), 0.0);
+        assert_eq!(early_rms(&[], 4, 4), 0.0);
     }
 
     #[test]
