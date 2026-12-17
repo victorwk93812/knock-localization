@@ -4,8 +4,8 @@
 # From the t07_capture recordings of 16 December 2026: for each sensor I0..I8,
 # knocks 5, 10, 15 and 20 of the 20 knocks made 2 cm beside that sensor (every
 # fifth knock, not chosen by result). 36 knocks x 9 sensors = 324 rows.
-# The recording used for I5 was not labelled when it was made; that it is the
-# I5 run was inferred from the data.
+# The recording used for I5 was not labelled when it was made; the person who
+# recorded it confirmed afterwards that it is the I5 run.
 # Row: zone (the sensor knocked next to), sensor, then 20 samples x,y,z in mg:
 # samples -4..+15 around the trigger at 400 Hz (the first 4 are pre-trigger).
 0,0,21,-91,-990,14,-92,-990,15,-91,-995,14,-88,-995,35,-87,1194,-229,-114,-194,64,-213,-1909,-129,-150,-3013,-151,-102,-1783,-22,-55,-1305,218,32,-850,318,21,-700,299,21,-504,288,-50,-786,-26,-95,-954,-216,-168,-1167,-299,-206,-1231,-283,-190,-1234,-145,-161,-1122,107,-104,-1032
