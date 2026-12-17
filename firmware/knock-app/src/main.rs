@@ -15,9 +15,11 @@
 //! ```
 //!
 //! A_i is `config::FEATURE`: the peak of |a − gravity| over the whole window
-//! (the default), or, with `config::EARLY_RMS`, its RMS over the first
-//! `config::FEATURE_SAMPLES` samples from the trigger on (the first 10 ms).
-//! That switch also picks the guard ratio and the gains. The whole window is
+//! (the default), or, built with the Cargo feature `early-rms`
+//! (`--features early-rms`, which sets `config::EARLY_RMS`), its RMS over the
+//! first `config::FEATURE_SAMPLES` samples from the trigger on (the first
+//! 10 ms). That switch also picks the guard ratio and the gains; no file is
+//! edited to change it. The whole window is
 //! collected in both cases, and the saturation check looks at all of it.
 //!
 //! # Output on the virtual COM port (921600 8N1)

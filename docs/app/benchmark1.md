@@ -6,8 +6,9 @@ the plate, and the board says which of the nine zones was hit.
 > **State on 17 December 2026.** The default build is the **demo
 > configuration**: the settings that ran on the board on 16 December 2026
 > (peak feature, `RATIO` 1.05, the gains of that day). A second zone feature,
-> the **early RMS**, is in the firmware behind one switch. It is the candidate
-> to evaluate on the board next and **has not run on the board**: see
+> the **early RMS**, is in the firmware behind the Cargo feature `early-rms`.
+> It ran on the board on 17 December 2026 and showed **no clear advantage**
+> over the peak, which stays the default: see
 > [The zone feature](#the-zone-feature-demo-configuration-and-candidate).
 
 This is the minimum version for the first demo: accelerometers only. What is
@@ -22,7 +23,7 @@ left out is listed [at the end](#not-in-this-version).
    trigger on (−10 ms … +37.5 ms at 400 Hz).
 4. For each sensor it takes the amplitude A_i of that window and multiplies it
    by that sensor's gain c_i. A_i is the **peak** dynamic acceleration over the
-   whole window (the default) or, with the switch `EARLY_RMS`, the **RMS** of
+   whole window (the default) or, built with `--features early-rms`, the **RMS** of
    the dynamic acceleration over the first 4 samples from the trigger on.
 5. **zone = the sensor with the largest c_i · A_i.** Zone number = sensor number
    (I0…I8, proposal §2).
@@ -68,7 +69,7 @@ FEAT:2,90.0,85.5,700.3,812.4,301.9,66.6,nan,70.2,410.0,nan,nan,nan,nan,nan,nan,n
 
 | Line | Meaning |
 |---|---|
-| `# knock_live <version> thr_mg=<f> ratio=<f> gains=<c0>,…,<c8> feature=<name>` | The settings in use. `thr_mg` has one decimal, `ratio` two, each gain four. The last field says what A_i is: `feature=peak`, or `feature=early_rms samples=<N>` (N = number of samples from the trigger on). With the switch on, the line is `# knock_live 0.2.0 thr_mg=300.0 ratio=1.10 gains=1.0000,…,1.0000 feature=early_rms samples=4`. A line that ends after the gains comes from firmware before 17 December 2026, which used the peak; the host programs still read it. Sent at start-up, before the sensors are set up, and **again every 5 s** while no knock is being collected, so a host program attached late learns the settings within 5 s. |
+| `# knock_live <version> thr_mg=<f> ratio=<f> gains=<c0>,…,<c8> feature=<name>` | The settings in use. `thr_mg` has one decimal, `ratio` two, each gain four. The last field says what A_i is: `feature=peak`, or `feature=early_rms samples=<N>` (N = number of samples from the trigger on). Built with `--features early-rms`, the line is `# knock_live 0.2.0 thr_mg=300.0 ratio=1.10 gains=1.0000,…,1.0000 feature=early_rms samples=4`. A line that ends after the gains comes from firmware before 17 December 2026, which used the peak; the host programs still read it. Sent at start-up, before the sensors are set up, and **again every 5 s** while no knock is being collected, so a host program attached late learns the settings within 5 s. |
 | `HIT:<zone>` | `0`…`8`, or `?` when no zone was chosen: the guard rejected the knock, or no sensor delivered a window. Sent first, as soon as the decision exists. |
 | `FEAT:<n>,<A0>,…,<A8>,<t0>,<t1>,<t2>,<t3>,<P0>,<P1>,<P2>,<P3>` | `n` = knock number, from 1. `A_i` = c_i · A_i in mg with one decimal, peak or early RMS as the settings line says; `nan` for a sensor that is absent or has no complete window. The eight piezo fields are always `nan` in this version. 17 values after the number. |
 | `# knock <n> saturated on I<k>` | An axis of that sensor reached 15.5 g in the window (full scale is 16 g), so its A_i is too small. The knock is classified all the same. Several sensors are listed with spaces: `# knock 3 saturated on I3 I4`. Sent after the knock's `FEAT` line. |
@@ -96,16 +97,23 @@ gains from 0.01 to 100, `FEATURE_SAMPLES` from 1 to `POST`).
 
 `RATIO`, `GAINS` and the feature are not set one by one: the switch
 `EARLY_RMS` picks all three, so the ratio and the gains of one feature cannot
-be combined with the other.
+be combined with the other. The switch is not edited in `config.rs`: it is
+the Cargo feature `early-rms` of `knock-app`, off by default, so comparing
+the two leaves no changed file:
+
+```sh
+cargo run --release -p knock-app --bin knock_live                        # peak (default)
+cargo run --release -p knock-app --bin knock_live --features early-rms   # early RMS
+```
 
 | Constant | Value | Set it from |
 |---|---|---|
 | `TRIGGER_MG` | 300.0 mg | **t06** on the mounted plate: well above the suggested threshold it prints (5 × the median noise) and above what the noisiest sensor needs. Keep it equal to the trigger of t07, so the gains from T7 belong to the same trigger |
-| `EARLY_RMS` | `false` | The switch. `false`: peak, `RATIO_PEAK`, `GAINS_PEAK` (the demo configuration). `true`: early RMS, `RATIO_EARLY_RMS`, `GAINS_EARLY_RMS` |
+| `EARLY_RMS` | `false`; `true` with `--features early-rms` | The switch, derived from the Cargo feature `early-rms`; not edited. `false`: peak, `RATIO_PEAK`, `GAINS_PEAK` (the demo configuration). `true`: early RMS, `RATIO_EARLY_RMS`, `GAINS_EARLY_RMS` |
 | `FEATURE_SAMPLES` | 4 samples (10 ms) | Only with `EARLY_RMS`. The T7 recordings of 16 December 2026: the table below |
 | `RATIO_PEAK` | 1.05 | Set on the board on 16 December 2026. Proposal §5.1 expected 1.2–1.5; on the plate a neighbour's peak is 70–95 % of the nearest sensor's. 1.0 switches the guard off |
 | `GAINS_PEAK` | 1.089, 1.078, 1.125, 0.980, 1.005, 0.996, 0.878, 0.955, 1.212 | **T7** of 16 December 2026 (the host's gain-solve prints the line to paste in), with I3 and I4 adjusted by hand from 0.713 and 0.954. That run did not meet the T7 criterion: see below |
-| `RATIO_EARLY_RMS` | 1.10 | The T7 recordings: an energy ratio of 1.21. Not evaluated on the board |
+| `RATIO_EARLY_RMS` | 1.10 | The T7 recordings: an energy ratio of 1.21. On the board on 17 December 2026: 78 correct, 8 uncertain, 4 wrong of 90 |
 | `GAINS_EARLY_RMS` | all 1.0 | Uncalibrated: the T7 gains were solved from whole-window peaks and do not apply |
 | `REFRACTORY` | 300 ms | **T11** (t10 with the long window): at least the plate's ring-down time |
 | `PRE`, `POST` | 4, 16 samples | Proposal §4.2; the same as t07. `POST` is the largest part of the latency |
@@ -138,7 +146,7 @@ the gains that were on the board on 16 December 2026. What is known about it:
   recorded in its settings line. There is no full evaluation with I4 = 1.005, the value in the
   firmware now.
 
-### Candidate: the early RMS (`EARLY_RMS = true`)
+### Candidate: the early RMS (`--features early-rms`)
 
 A_i is the RMS of |a − gravity| over the first 4 samples from the trigger
 sample on (0 … +7.5 ms), in mg, with the same gravity baseline as the peak
@@ -177,12 +185,26 @@ other one (200 knocks) the peak names the knocked sensor in 158 (79.0 %) and
 the energy over samples 0…3 in 196 (98.0 %); the guard at 1.2 gives 175
 correct, 25 uncertain and none wrong. The conclusion is the same.
 
-**What is not verified:**
+**On the board, 17 December 2026.** One person, 90 knocks with each build in
+the same session, firmware 0.2.0, `host/live/evaluate.py`:
 
-- It has not run on the board. The numbers come from recordings analysed on
-  a PC.
+| Build | Correct | Uncertain | Wrong | Accuracy |
+|---|---|---|---|---|
+| peak, `RATIO` 1.05, demo gains (default) | 77 | 3 | 10 | 85.6 % |
+| early RMS, 4 samples, gains 1.0, `RATIO` 1.10 (`--features early-rms`) | 78 | 8 | 4 | 86.7 % (95.1 % of the 82 answered) |
+
+With the guard off in a replay: 79 correct for the peak
+against 84 for the early RMS.
+
+Conclusion: no clear advantage on the board. The early RMS gave fewer wrong
+answers and more uncertain ones, and one more correct knock of 90; the 98 %
+of the T7 recordings was not reproduced. The peak stays the default.
+
+**What limits the numbers of the recordings above:**
+
+- They come from recordings analysed on a PC, not from a run on the board.
 - It is one data set, and the feature, the number of samples and the ratio
-  were chosen on it. A new evaluation has to confirm them.
+  were chosen on it. The evaluation on the board did not confirm them.
 - The knocks were 2 cm beside the sensors (and on the centre mark), not spread
   over the cells.
 - The files were not labelled while recording; which of two recordings is
@@ -194,7 +216,8 @@ correct, 25 uncertain and none wrong. The conclusion is the same.
   126).
 - There are no gains for it.
 
-To evaluate it: set `EARLY_RMS` to `true`, build, flash, check that the
+To evaluate it again: flash with `cargo run --release -p knock-app --bin
+knock_live --features early-rms` (no file is edited), check that the
 settings line ends in `feature=early_rms samples=4`, and run
 `host/live/evaluate.py` as for the default. The JSON result stores the feature
 with the other settings, so the two runs can be told apart.

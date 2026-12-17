@@ -14,9 +14,9 @@ Status: everything here compiles and the `knock-drivers` tests pass on the host.
 the plate was assembled, and `t02`, `t05`, `t06`, `t07`, `t09` and
 `knock_live` on the assembled plate on 16 December 2026; the saved logs and what each is worth are listed in
 [`docs/bench/results/README.md`](../docs/bench/results/README.md), the notes
-in [`docs/bench/STATUS.md`](../docs/bench/STATUS.md). **Not run on hardware
-yet:** `t10`, `t13`, `knock_collect`, and the early-RMS feature of
-`knock_live`.
+in [`docs/bench/STATUS.md`](../docs/bench/STATUS.md). The early-RMS build of
+`knock_live` ran on the plate on 17 December 2026. **Not run on hardware
+yet:** `t10`, `t13` and `knock_collect`.
 
 ## Build and test
 
@@ -61,7 +61,8 @@ file).
 ## Application: `knock_live`
 
 ```sh
-cargo run --release -p knock-app --bin knock_live
+cargo run --release -p knock-app --bin knock_live                        # peak (default, the demo)
+cargo run --release -p knock-app --bin knock_live --features early-rms   # early RMS
 ```
 
 Benchmark 1 on the board: per knock, `HIT:<zone>` and a `FEAT` line on the
@@ -69,10 +70,22 @@ virtual COM port (921600 8N1); the log goes to RTT as for the tests. The
 settings (trigger, guard ratio, gains, refractory time) are in
 `knock-app/src/config.rs`; the line protocol, the latency budget and what to
 check on the first run are in
-[`docs/app/benchmark1.md`](../docs/app/benchmark1.md). The cargo features
-(`knock-bench/i2c-100k`, …) belong to `knock-bench`; `knock_live` builds with
-them, but only `i2c-100k` changes it, and at 100 kHz the bus is too slow for
-it.
+[`docs/app/benchmark1.md`](../docs/app/benchmark1.md).
+
+The zone feature is chosen when building, not by editing a file: the Cargo
+feature `early-rms` of `knock-app` (off by default) takes the early RMS in
+place of the peak, with its own guard ratio and gains. The start-up line
+says which build is on the board (`feature=peak` or
+`feature=early_rms samples=4`). To build both without flashing:
+
+```sh
+cargo build --release -p knock-app --bins
+cargo build --release -p knock-app --bins --features early-rms
+```
+
+The other cargo features (`knock-bench/i2c-100k`, …) belong to `knock-bench`;
+`knock_live` builds with them, but only `i2c-100k` changes it, and at 100 kHz
+the bus is too slow for it.
 
 ## Application: `knock_collect`
 

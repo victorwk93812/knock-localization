@@ -18,6 +18,12 @@ path = "src/collect/main.rs"
 test = false
 bench = false
 
+[features]
+# Zone feature of knock_live. Off (the default): the peak, with the settings
+# the demo runs. On: the early RMS, with its own guard ratio and gains. See
+# `EARLY_RMS` in src/config.rs. knock_collect does not use it.
+early-rms = []
+
 [dependencies]
 # Board support, the sensor array and the line writer. Linking it also brings
 # in the defmt RTT logger and the panic handler.
