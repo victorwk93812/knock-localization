@@ -7,7 +7,29 @@ breadboard, before the plate is assembled; the logs and their status are in
 [results/README.md](results/README.md). Not yet run on hardware: t07, t10, t13,
 and the tests without a binary (T8, T11, T12, T14).
 
+**Added 2026-12-17:** t07 has since run on the assembled plate, as T7, on
+16 December 2026; see the first note below. The list above is otherwise as it
+was on 10 December.
+
 ## Notes on t07 (knock capture)
+
+- **T7 of 16 December 2026 did not meet its criterion, and its gains are not a
+  calibration.** Runs of 20 knocks, 2 cm beside each sensor and on the
+  centre mark. Centre knocks after calibration: I2/I6 = 1.246 and a corner
+  spread of 38.7 % (asked: less than 10 %); the knock-to-knock CV was
+  up to 29.3 %. `knock_live` nevertheless runs with those gains by default,
+  with I3 and I4 adjusted by hand (solver: 0.713 and 0.954; in the firmware:
+  0.980 and 1.005), because that is the configuration that was evaluated on
+  the board (93.3 % of 90 knocks, with I4 = 0.954) and that the demo uses.
+- **Why the gains are not used with the early RMS.** The recordings of that
+  T7 show that on this plate the whole-window peak is a poor measure of
+  nearness: the largest peak is on the knocked sensor in 167 of 220 knocks,
+  because after about 10 ms the whole plate rings. The RMS over the first 4
+  samples names it in 216. Gains solved from whole-window peaks even out the
+  ringing, not the sensors, and they do not apply to another feature; the
+  early RMS therefore runs with all gains at 1.0 (`GAINS_EARLY_RMS`). Numbers,
+  and what is not verified: [`docs/app/benchmark1.md`](../app/benchmark1.md),
+  "The zone feature". The early RMS has not run on the board.
 
 - **Start the capture script before starting the test.** That is the reliable
   order: every knock ends up in the file. The firmware sends the column header

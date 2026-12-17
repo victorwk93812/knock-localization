@@ -36,13 +36,23 @@ In this order; stop at the first one that fails. Details:
 
 [app/benchmark1.md](app/benchmark1.md) and `host/live/README.md`.
 
-1. Paste the gains into `firmware/knock-app/src/config.rs`; set `TRIGGER_MG`
-   from t06.
+1. Paste the gains into `firmware/knock-app/src/config.rs` (`GAINS_PEAK`);
+   set `TRIGGER_MG` from t06.
 2. Run `knock_live` with the host program. Go through "First run: what to
    look at" in the Benchmark 1 page.
-3. Tune `RATIO` on knocks at known zones.
+3. Tune the guard ratio (`RATIO_PEAK`) on knocks at known zones.
 4. `host/live/evaluate.py`: accuracy and confusion matrix. Target: at least
    95 % for knocks near cell centres (proposal §7.4).
+
+Done on 16 December 2026 with the peak feature: 93.3 % of 90 knocks, with a
+T7 that did not meet its criterion ([bench/STATUS.md](bench/STATUS.md), notes
+on t07). That configuration is the default build and the one for the demo.
+
+5. **Open:** evaluate the early RMS on the board. Set `EARLY_RMS = true` in
+   `config.rs` (it brings its own ratio and gains), flash, and repeat item 4.
+   In the T7 recordings it names the knocked sensor in 216 of 220 knocks
+   against 167 for the peak; that is one data set and not a run on the board
+   (Benchmark 1 page, "The zone feature").
 
 ### 3. Piezo timing: t10
 
