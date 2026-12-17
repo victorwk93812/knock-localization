@@ -24,8 +24,9 @@ cargo run --release -p knock-app --bin knock_live
 This builds and flashes, then stays in the terminal showing the log. Stop it
 with `Ctrl+C` once the log appears; the board keeps running, and it starts the
 program again by itself at every power-up. The settings (threshold, `RATIO`,
-gains, `EARLY_RMS`) are constants in `firmware/knock-app/src/config.rs`, so a
-change needs this command again. Details: [`docs/app/benchmark1.md`](../../docs/app/benchmark1.md).
+gains) are constants in `firmware/knock-app/src/config.rs`, and the zone
+feature is chosen by the command (add `--features early-rms` for the early
+RMS in place of the peak), so a change needs this command again. Details: [`docs/app/benchmark1.md`](../../docs/app/benchmark1.md).
 
 To check what is on the board, look at the first line it sends after a reset
 (the black button); `evaluate.py` stores it under `settings` in its JSON file:

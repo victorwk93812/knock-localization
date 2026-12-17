@@ -20,13 +20,21 @@ use knock_drivers::zone::Feature;
 /// equal, so the gains measured with t07 belong to the same trigger.
 pub const TRIGGER_MG: f32 = 300.0;
 
-/// **The switch between the two zone features.** `false`: the peak, with the
-/// settings the demo runs. `true`: the early RMS, with its own settings.
+/// **The switch between the two zone features.** It is the Cargo feature
+/// `early-rms` of this crate; do not edit it here. Without the feature it is
+/// `false`: the peak, with the settings the demo runs. With
+/// `--features early-rms` it is `true`: the early RMS, with its own settings.
+///
+/// ```sh
+/// cargo run --release -p knock-app --bin knock_live                        # peak (default)
+/// cargo run --release -p knock-app --bin knock_live --features early-rms   # early RMS
+/// ```
+///
 /// [`FEATURE`], [`RATIO`] and [`GAINS`] all follow this one constant, so the
 /// guard ratio and the gains of one feature cannot be combined with the
-/// other by accident. Nothing else has to be edited to compare the two.
+/// other by accident. No file has to be edited to compare the two.
 ///
-/// | | `false` (default, the demo) | `true` (candidate) |
+/// | | without the feature (default, the demo) | `--features early-rms` (candidate) |
 /// |---|---|---|
 /// | A_i | peak of \|a − gravity\|, whole window | RMS of \|a − gravity\|, first [`FEATURE_SAMPLES`] samples |
 /// | [`RATIO`] | 1.05 | 1.10 |
@@ -38,9 +46,11 @@ pub const TRIGGER_MG: f32 = 300.0;
 /// plate rings and a sensor at an antinode is as loud. On those recordings,
 /// without gains and without a guard, the largest early RMS named the knocked
 /// sensor in 216 of 220 knocks and the largest whole-window peak in 167. That
-/// is one data set, the feature was chosen on it, and it has not been
-/// evaluated on the board: see `docs/app/benchmark1.md`.
-pub const EARLY_RMS: bool = false;
+/// is one data set and the feature was chosen on it. On the board, on
+/// 17 December 2026 (90 knocks each, same session), it showed no clear
+/// advantage: 78 correct, 8 uncertain and 4 wrong, against 77, 3 and 10 for
+/// the peak. The peak stays the default: see `docs/app/benchmark1.md`.
+pub const EARLY_RMS: bool = cfg!(feature = "early-rms");
 
 /// Number of samples, from the trigger sample on, that the early RMS is taken
 /// over: 4 samples = the first 10 ms (samples 0 … +7.5 ms at 400 Hz). Only
@@ -85,8 +95,9 @@ pub const RATIO_PEAK: f32 = 1.05;
 /// Guard ratio for the early RMS. 1.10 is an energy ratio of 1.21 (the ratio
 /// of two RMS values is the square root of the ratio of their energies). On
 /// the 220 T7 knocks of 16 December 2026 an energy guard of 1.2 gave 195
-/// correct, 25 uncertain and none wrong; 1.1 gave 204, 13 and 3. Not
-/// evaluated on the board.
+/// correct, 25 uncertain and none wrong; 1.1 gave 204, 13 and 3. On the
+/// board on 17 December 2026, with this value: 78 correct, 8 uncertain and 4
+/// wrong of 90.
 pub const RATIO_EARLY_RMS: f32 = 1.10;
 
 /// Gains c_0…c_8 that even out the sensors' sensitivities. Each feature has

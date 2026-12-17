@@ -11,7 +11,7 @@ page that tells how to do it.
 | M1 | Module preparation; breadboard bring-up (t00–t06, t09) | Done; results in [bench/STATUS.md](bench/STATUS.md) |
 | M2 | Plate assembly; tests on the plate | Assembled; t02, t09, t06, t05 and T7 ran on 16 December (T7 missed its symmetry criterion); t10 open |
 | M3 | Collection mode; record the dataset | Software written, **never run on the board**; no data yet |
-| M4 | Benchmark 1 live with the avatar | Ran on the board on 16 December: 93.3 % of 90 knocks, target 95 %; a better feature is written and waits for its evaluation on the board |
+| M4 | Benchmark 1 live with the avatar | Ran on the board on 16 December: 93.3 % of 90 knocks, target 95 %; the early RMS ran on 17 December and showed no clear advantage (86.7 % against 85.6 % in the same session) |
 | M5 | Benchmark 2 methods offline; best one live | Offline pipeline written, tested on synthetic data only; live part not started |
 | M6 | Evaluation, report, rehearsal | Report and slides drafted; result slots empty |
 
@@ -48,11 +48,22 @@ Done on 16 December 2026 with the peak feature: 93.3 % of 90 knocks, with a
 T7 that did not meet its criterion ([bench/STATUS.md](bench/STATUS.md), notes
 on t07). That configuration is the default build and the one for the demo.
 
-5. **Open:** evaluate the early RMS on the board. Set `EARLY_RMS = true` in
-   `config.rs` (it brings its own ratio and gains), flash, and repeat item 4.
-   In the T7 recordings it names the knocked sensor in 216 of 220 knocks
-   against 167 for the peak; that is one data set and not a run on the board
-   (Benchmark 1 page, "The zone feature").
+5. **Done on 17 December 2026:** the early RMS evaluated on the board. It is
+   the Cargo feature `early-rms` of `knock-app` (`cargo run --release -p
+   knock-app --bin knock_live --features early-rms`; it brings its own ratio
+   and gains, and no file is edited), followed by item 4. One person, 90
+   knocks each, same session, firmware 0.2.0:
+
+   | Build | Correct | Uncertain | Wrong | Accuracy |
+   |---|---|---|---|---|
+   | peak, `RATIO` 1.05, demo gains | 77 | 3 | 10 | 85.6 % |
+   | early RMS, 4 samples, gains 1.0, `RATIO` 1.10 | 78 | 8 | 4 | 86.7 % (95.1 % of the 82 answered) |
+
+   With the guard off in a replay: 79 correct for the peak against 84 for
+   the early RMS. No clear advantage on the board: the 98 % of the T7
+   recordings (216 of 220 knocks, against 167 for the peak) was not
+   reproduced. The peak stays the default (Benchmark 1 page, "The zone
+   feature").
 
 ### 3. Piezo timing: t10
 
