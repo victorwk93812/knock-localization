@@ -191,7 +191,7 @@ def run_text(
             word = words[0] if words else ""
             if word.lower() == "q":
                 return
-            if word.lower() == "u":
+            if word.lower() in ("u", "r"):  # r = redo, as in live/evaluate.py
                 driver.command("undo", now)
             elif word in ("S", "ss"):
                 driver.command("skip_point", now)
@@ -368,9 +368,14 @@ class App:
             self.screen, self.driver.session, now, self.theme, self.fonts,
             self.driver.source, self.driver.source_ok, age, self.keys_text(),
         )  # fmt: skip
+        self.overlay(now)
         pg.display.flip()
         self.frames += 1
         return self.running
+
+    def overlay(self, now: float) -> None:
+        """Drawn over the finished frame, before it is shown. Nothing here;
+        `locate/live_eval.py` adds the position estimate."""
 
     def wait(self, frame_start: float) -> None:
         """Sleep until the next frame is due, or until a line arrives."""

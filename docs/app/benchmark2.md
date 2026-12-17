@@ -11,6 +11,16 @@ evaluation): where on the plate did the knock land, in cm.
 > code does what it says. They say nothing about how well any method works on
 > the real plate. See [What is unverified](#what-is-unverified).
 
+> **The live part** (store a fitted method, show the knock position in a
+> window, measure the error at known points) is on its own page:
+> [`benchmark2-live.md`](benchmark2-live.md). Two options of `evaluate` came
+> with it: `--imu-only` runs only the methods that use the accelerometer
+> amplitudes alone (`b1`, `2a`, `2b`, `2b+gains` and the new rows
+> `2d-knn-imu`, `2d-gp-imu`, `2d-mlp-imu`: the regressions of 2d restricted to
+> the nine amplitudes), and `--methods` also takes those three names, so that
+> e.g. `--methods 2d-knn,2d-knn-imu` puts both in one table. The default
+> table is unchanged.
+
 ## Run it
 
 From `host/`, after `uv sync` once:
