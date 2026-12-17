@@ -11,6 +11,31 @@ Two programs for the lines the board sends in live mode (`HIT:<zone>` and
 Both run **without the board**: from the keyboard (`--sim`) or from a logged
 session (`--replay`).
 
+## Put the program on the board first
+
+The laptop programs only read what the board sends, so `knock_live` must be on
+the board. From `firmware/`, with the ST-LINK USB cable connected:
+
+```sh
+cd firmware
+cargo run --release -p knock-app --bin knock_live
+```
+
+This builds and flashes, then stays in the terminal showing the log. Stop it
+with `Ctrl+C` once the log appears; the board keeps running, and it starts the
+program again by itself at every power-up. The settings (threshold, `RATIO`,
+gains, `EARLY_RMS`) are constants in `firmware/knock-app/src/config.rs`, so a
+change needs this command again. Details: [`docs/app/benchmark1.md`](../../docs/app/benchmark1.md).
+
+To check what is on the board, look at the first line it sends after a reset
+(the black button); `evaluate.py` stores it under `settings` in its JSON file:
+
+```text
+# knock_live 0.2.0 thr_mg=300.0 ratio=1.05 gains=1.0890,...,1.2120 feature=peak
+```
+
+## The laptop side
+
 All commands are run from `host/`, after `uv sync` once. The window is drawn
 with pygame-ce, the community edition of pygame (it has ready-made packages for
 current Python versions); in the code it is still `import pygame`. Do not
