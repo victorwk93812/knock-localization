@@ -2,14 +2,18 @@
 
 The firmware sends, at 921 600 baud, one item per line:
 
-    # knock_live <version> thr_mg=<f> ratio=<f> gains=<c0>,<c1>,...,<c8>
+    # knock_live <version> thr_mg=<f> ratio=<f> gains=<c0>,<c1>,...,<c8> feature=<name> [samples=<N>]
     HIT:<zone>
     FEAT:<n>,<A0>,...,<A8>,<t0>,<t1>,<t2>,<t3>,<P0>,<P1>,<P2>,<P3>
 
 - `HIT:<zone>`: 0..8, or `?` when the crosstalk guard rejects the knock.
   It arrives first; the `FEAT` line of the same knock follows within a few ms.
-- `FEAT`: n = knock counter from 1; A_i = gain-scaled peak in mg; any value
-  may be `nan` (the eight piezo fields are `nan` for now).
+- `FEAT`: n = knock counter from 1; A_i = gain-scaled amplitude in mg; any
+  value may be `nan` (the eight piezo fields are `nan` for now).
+- `feature=` says what A_i is: `peak` (peak of |a - gravity| over the whole
+  window) or `early_rms samples=<N>` (its RMS over the first N samples from
+  the trigger on). Firmware before 17 December 2026 sends no `feature=`; it
+  used the peak.
 - `#` lines are comments; `# knock_live ...` carries the settings and may
   repeat (the firmware sends it at start-up and every 5 s while idle).
 - Three more comment lines of the firmware are understood, because the
@@ -92,7 +96,7 @@ class Feat:
     counter itself was `nan`."""
 
     n: int | None
-    amplitudes: tuple[float, ...]  # A0..A8, gain-scaled peak in mg
+    amplitudes: tuple[float, ...]  # A0..A8 in mg, gain-scaled (see Settings.feature)
     onsets: tuple[float, ...]  # t0..t3
     piezo_peaks: tuple[float, ...]  # P0..P3
 
@@ -105,13 +109,19 @@ class Feat:
 @dataclass(frozen=True)
 class Settings:
     """`# knock_live <version> key=value ...`. Missing keys stay None/empty;
-    keys this program does not know are kept in `extra` as text."""
+    keys this program does not know are kept in `extra` as text.
+
+    `feature` is the amplitude in the `FEAT` lines: "peak", or "early_rms"
+    with `feature_samples` = N. None: the line has no `feature=` (firmware
+    before 17 December 2026, which used the peak)."""
 
     version: str
     thr_mg: float | None = None
     ratio: float | None = None
     gains: tuple[float, ...] = ()
     extra: tuple[tuple[str, str], ...] = ()
+    feature: str | None = None
+    feature_samples: int | None = None
 
     def summary(self) -> str:
         """Short text for the status line."""
@@ -122,6 +132,9 @@ class Settings:
             parts.append(f"ratio {self.ratio:g}")
         if self.gains:
             parts.append(f"gains {min(self.gains):.2f}-{max(self.gains):.2f}")
+        if self.feature is not None:
+            name = self.feature.replace("_", " ")
+            parts.append(name if self.feature_samples is None else f"{name} {self.feature_samples}")
         return "  ".join(parts)
 
 
@@ -242,6 +255,8 @@ def _parse_settings(text: str, rest: str) -> Event:
     version = tokens[0]
     thr_mg = ratio = None
     gains: tuple[float, ...] = ()
+    feature: str | None = None
+    feature_samples: int | None = None
     extra = []
     try:
         for token in tokens[1:]:
@@ -256,11 +271,17 @@ def _parse_settings(text: str, rest: str) -> Event:
                 gains = tuple(_number(v) for v in value.split(","))
                 if len(gains) != SENSORS:
                     return Bad(text, f"{len(gains)} gains, expected {SENSORS}")
+            elif key == "feature":
+                feature = value
+            elif key == "samples":
+                if not value.isascii() or not value.isdigit() or int(value) < 1:
+                    return Bad(text, f"samples must be a whole number from 1, got {value!r}")
+                feature_samples = int(value)
             else:
                 extra.append((key, value))
     except ValueError as err:
         return Bad(text, str(err))
-    return Settings(version, thr_mg, ratio, gains, tuple(extra))
+    return Settings(version, thr_mg, ratio, gains, tuple(extra), feature, feature_samples)
 
 
 def _parse_status(rest: str) -> BoardStatus | None:
@@ -341,8 +362,15 @@ def format_feat(
     return "FEAT:" + ",".join(fields)
 
 
-def format_settings(version: str, thr_mg: float, ratio: float, gains) -> str:
-    return (
+def format_settings(
+    version: str, thr_mg: float, ratio: float, gains, feature: str | None = None, samples: int | None = None
+) -> str:
+    line = (
         f"# knock_live {version} thr_mg={thr_mg:g} ratio={ratio:g} "
         f"gains={','.join(f'{g:.3f}' for g in gains)}"
     )
+    if feature is not None:
+        line += f" feature={feature}"
+        if samples is not None:
+            line += f" samples={samples}"
+    return line

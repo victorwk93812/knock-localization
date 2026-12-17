@@ -189,6 +189,8 @@ def result_dict(trials: Sequence[scoring.Trial], result: scoring.Score, stream: 
         "settings": None if settings is None else {
             "version": settings.version, "thr_mg": settings.thr_mg, "ratio": settings.ratio,
             "gains": list(settings.gains), **dict(settings.extra),
+            # None: the firmware sent no `feature=` (before 17 December 2026: the peak).
+            "feature": settings.feature, "feature_samples": settings.feature_samples,
         },  # fmt: skip
         "lines": stream.lines,
         "bad_lines": stream.bad_lines,

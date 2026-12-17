@@ -4,14 +4,14 @@ What is done, what comes next and in which order. The milestones M1–M6 are
 those of [the proposal](../Final_Proposal_v2_EN.md), §9. Each step names the
 page that tells how to do it.
 
-**Status on 16 December 2026.** Update this page when a step is finished.
+**Status on 17 December 2026.** Update this page when a step is finished.
 
 | Milestone | Content | State |
 |---|---|---|
 | M1 | Module preparation; breadboard bring-up (t00–t06, t09) | Done; results in [bench/STATUS.md](bench/STATUS.md) |
-| M2 | Plate assembly; tests on the plate | Assembly in its last stage; tests on the plate open |
+| M2 | Plate assembly; tests on the plate | Assembled; t02, t09, t06, t05 and T7 ran on 16 December (T7 missed its symmetry criterion); t10 open |
 | M3 | Collection mode; record the dataset | Software written, **never run on the board**; no data yet |
-| M4 | Benchmark 1 live with the avatar | Software written, **never run on the board** |
+| M4 | Benchmark 1 live with the avatar | Ran on the board on 16 December: 93.3 % of 90 knocks, target 95 %; a better feature is written and waits for its evaluation on the board |
 | M5 | Benchmark 2 methods offline; best one live | Offline pipeline written, tested on synthetic data only; live part not started |
 | M6 | Evaluation, report, rehearsal | Report and slides drafted; result slots empty |
 
@@ -36,13 +36,23 @@ In this order; stop at the first one that fails. Details:
 
 [app/benchmark1.md](app/benchmark1.md) and `host/live/README.md`.
 
-1. Paste the gains into `firmware/knock-app/src/config.rs`; set `TRIGGER_MG`
-   from t06.
+1. Paste the gains into `firmware/knock-app/src/config.rs` (`GAINS_PEAK`);
+   set `TRIGGER_MG` from t06.
 2. Run `knock_live` with the host program. Go through "First run: what to
    look at" in the Benchmark 1 page.
-3. Tune `RATIO` on knocks at known zones.
+3. Tune the guard ratio (`RATIO_PEAK`) on knocks at known zones.
 4. `host/live/evaluate.py`: accuracy and confusion matrix. Target: at least
    95 % for knocks near cell centres (proposal §7.4).
+
+Done on 16 December 2026 with the peak feature: 93.3 % of 90 knocks, with a
+T7 that did not meet its criterion ([bench/STATUS.md](bench/STATUS.md), notes
+on t07). That configuration is the default build and the one for the demo.
+
+5. **Open:** evaluate the early RMS on the board. Set `EARLY_RMS = true` in
+   `config.rs` (it brings its own ratio and gains), flash, and repeat item 4.
+   In the T7 recordings it names the knocked sensor in 216 of 220 knocks
+   against 167 for the peak; that is one data set and not a run on the board
+   (Benchmark 1 page, "The zone feature").
 
 ### 3. Piezo timing: t10
 

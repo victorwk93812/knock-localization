@@ -562,6 +562,38 @@ def _host_peaks(rows: np.ndarray, ci: dict[str, int], pre_samples: int) -> np.nd
     return a
 
 
+#: Samples, from the trigger sample on, of the early RMS: `FEATURE_SAMPLES` in
+#: the firmware (`knock-app/src/config.rs`).
+EARLY_RMS_SAMPLES = 4
+
+
+def dynamic_magnitude(xyz: np.ndarray, pre: int) -> np.ndarray:
+    """|a(t) - g| for one sensor's window `xyz` of shape (samples, 3); g is
+    the mean of the first `pre` samples (the pre-trigger part)."""
+    xyz = np.asarray(xyz, dtype=float)
+    pre = min(max(int(pre), 0), len(xyz))
+    g = xyz[:pre].mean(axis=0) if pre else np.zeros(3)
+    return np.linalg.norm(xyz - g, axis=1)
+
+
+def peak_dynamic(xyz: np.ndarray, pre: int) -> float:
+    """Peak of |a - g| over the whole window; 0 for an empty one. Same rule as
+    the firmware (`knock_drivers::knock::peak_dynamic`)."""
+    d = dynamic_magnitude(xyz, pre)
+    return float(d.max()) if len(d) else 0.0
+
+
+def early_rms(xyz: np.ndarray, pre: int, n: int = EARLY_RMS_SAMPLES) -> float:
+    """RMS of |a - g| over the first `n` samples from the trigger sample on
+    (rows pre .. pre + n - 1). If the window ends earlier, the samples that
+    are there are used; 0 if there are none. Same rule as the firmware
+    (`knock_drivers::knock::early_rms`), so analysis on the host uses the
+    feature the firmware decides with."""
+    d = dynamic_magnitude(xyz, pre)
+    early = d[min(max(int(pre), 0), len(d)) :][: max(int(n), 0)]
+    return float(np.sqrt(np.mean(early**2))) if len(early) else 0.0
+
+
 @dataclass
 class KnockPeaks:
     """Peak dynamic acceleration per sensor for the knocks of a t07 run."""
