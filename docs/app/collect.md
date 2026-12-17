@@ -64,7 +64,7 @@ Text lines ending in `\n`. The exact text is fixed by unit tests in
 `firmware/knock-drivers/src/collect.rs`.
 
 ```text
-# knock_collect 0.1.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
+# knock_collect 0.2.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
 # status sensors=111111111 state=armed knocks=0 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
 # status acq adc_lost=0 adc_overruns=0 fifo_overflows=0 imu_short=0 visits_skipped=0 partial_reads=0 fifo_max=41
 # status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 visit_us=6890/7420 align_us=1498 copy_us=1004
@@ -259,7 +259,7 @@ host, BMI160 sensor-time stamps.
 
 None of this could be checked without the board. On battery.
 
-1. **The log after flashing:** `=== knock_collect 0.1.0 ===`, one line per
+1. **The log after flashing:** `=== knock_collect 0.2.0 ===`, one line per
    sensor, `9 of 9 sensors ready`, then `one read of the piezo stream takes
    <n> us; collecting: …`. That `<n>` is `copy_us`: the estimate is 1000. If
    it is above about 2500, the budget does not hold as written.
