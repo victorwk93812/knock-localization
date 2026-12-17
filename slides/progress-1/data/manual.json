@@ -1,0 +1,108 @@
+{
+  "about": "Values typed by hand, because the files they come from are recordings that stay out of the repository (data/ is ignored by git). tools/build_numbers.py reads this file; tests/test_numbers.py checks its arithmetic. Change a value here only together with its source.",
+  "t07": {
+    "source": "T7 on the assembled plate, 16 December 2026: output of `capture.py --mode gain-solve` as written down by the operator. Recordings: data/bench/t07-20261216/ (11 files of 20 knocks, gain-solve.png), not in the repository.",
+    "date": "2026-12-16",
+    "files": 11,
+    "files_used": 10,
+    "knocks_per_file": 20,
+    "discarded": "Two of the 11 recordings are I5 runs. The person who recorded them confirmed on 17 December that the later one (14:59) is the I5 run; the earlier one (14:46) is discarded.",
+    "gains_solver": [
+      1.089,
+      1.078,
+      1.125,
+      0.713,
+      0.954,
+      0.996,
+      0.878,
+      0.955,
+      1.212
+    ],
+    "largest_cv_pct": 29.3,
+    "i3_response_mg": 4222.5,
+    "centre_after_calibration": {
+      "i0_over_i4": 1.021,
+      "i2_over_i6": 1.246,
+      "corner_spread_pct": 38.7
+    },
+    "result": "FAIL",
+    "i3_note": "The knock point of the I3 run was too close to the module: the largest response of the nine, so the smallest gain.",
+    "rerun_note": "Solved again on 17 December from the ten recordings (I5 from the confirmed 14:59 file, I8 from the 14:49 file, centre from the 14:50 file): the centre numbers come out as 1.021, 1.246 and a corner spread of 39.0 %, the largest CV as 29.3 %, and the gains as 1.093, 1.082, 1.129, 0.715, 0.957, 0.969, 0.881, 0.958, 1.216. Eight are within 0.004 of the list above; I5 is 0.969, and the reported 0.996 is not reproduced."
+  },
+  "live": {
+    "source": "First runs of knock_live on the assembled plate, 16 December 2026: host logs in data/live/run-20261216/ (six files, not in the repository). Every log repeats the firmware's settings line every 5 s. The knocks of the sessions below were free knocks: where each one landed is not recorded, so only the share of `HIT:?` can be read from them.",
+    "date": "2026-12-16",
+    "sessions": [
+      {
+        "started": "15:10:49",
+        "ratio": 1.3,
+        "gains": "solver",
+        "hits": 38,
+        "uncertain": 23
+      },
+      {
+        "started": "15:13:54",
+        "ratio": 1.2,
+        "gains": "solver",
+        "hits": 52,
+        "uncertain": 33
+      },
+      {
+        "started": "15:48:49",
+        "ratio": 1.05,
+        "gains": "board_now",
+        "hits": 29,
+        "uncertain": 3
+      }
+    ],
+    "status_lines": "sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0 on every status line of five of the six logs; no `restarted by the watchdog` line in any",
+    "partial_start": "The log started 15:13:12 holds one start (the first with ratio 1.20) after which the status line read sensors=100000001 for at least 15 s: only I0 and I8 were being read, which is what the firmware does when the multiplexer does not answer at start-up. After the next start all nine were read. Cause not recorded.",
+    "seen_by_the_operator": "No HIT without a knock while the plate was left alone; one HIT per knock. Observed, not counted."
+  },
+  "board_now": {
+    "source": "Settings line of the last log of 16 December (started 15:48:49); these are the settings for the demo.",
+    "thr_mg": 300.0,
+    "ratio": 1.05,
+    "gains": [
+      1.089,
+      1.078,
+      1.125,
+      0.98,
+      1.005,
+      0.996,
+      0.878,
+      0.955,
+      1.212
+    ]
+  },
+  "feature_study": {
+    "source": "Analysis of 17 December 2026 on the raw windows of the T7 recordings (data/bench/t07-20261216/, not in the repository), with a study script that is not in the repository either. Counts computed on 17 December by running that script on the ten recordings in use.",
+    "date": "2026-12-17",
+    "knocks": 200,
+    "files": 10,
+    "what": "No gains; the sensor with the largest value wins; no ratio guard unless stated. Zone of a knock = the sensor its run belongs to. The ten runs are the nine sensor runs (knocks 2 cm beside the sensor; the later of the two I5 recordings) and the centre run (knocks on the centre mark, above I8), counted as zone 8.",
+    "correct": {
+      "peak_whole_window": 158,
+      "energy_whole_window": 179,
+      "energy_first_4_samples": 196
+    },
+    "early_window_samples": 4,
+    "own_sensor_peak_within_3_samples": 188,
+    "correct_one_sample_late": 126,
+    "one_sample_late_note": "Energy over samples 1 to 4 instead of 0 to 3: the same four-sample window, started one sample after the trigger sample. docs/app/benchmark1.md gives 131 for the 220 knocks that include the discarded recording.",
+    "energy_guard": {
+      "ratio": 1.2,
+      "correct": 175,
+      "uncertain": 25,
+      "wrong": 0,
+      "note": "Energy over the first 4 samples, answered only if the largest is at least 1.2 times the second. The firmware's early RMS uses 1.10 on the RMS, which is 1.21 on the energy."
+    },
+    "with_the_discarded_recording": "With the discarded I5 recording included (220 knocks): 167, 197 and 216 right, own peak within 3 samples in 208.",
+    "cautions": [
+      "The early window was chosen on these same 200 knocks: there is no held-out set.",
+      "Knocks beside the sensors only, not between them or near the edges.",
+      "The result depends on where the window starts: one sample later it names 126 of 200, and the sensors' windows are aligned to about one sample only.",
+      "Computed on a PC from recordings. The feature is in the firmware, switched off, and has not run on the board."
+    ]
+  }
+}

@@ -81,6 +81,8 @@ html, body, .reveal-viewport { background: var(--bg); }
 .reveal section.big h1 { font-size: 3.4em; }
 .reveal section.big ol { margin-top: 44px; font-size: 1.05em; color: var(--ink-2); }
 .reveal .demo-slot { margin-top: 30px; }
+.reveal .demo-row { display: grid; grid-template-columns: 1fr 460px; gap: 56px; align-items: center; }
+.reveal section.big .demo-row ol { margin-top: 44px; }
 .reveal .demo-slot video { height: 330px; border-radius: 8px; background: #000; }
 
 /* ---- figure with step notes ---------------------------------------------- */
@@ -133,6 +135,17 @@ html, body, .reveal-viewport { background: var(--bg); }
 .bars .bar.over { fill: var(--accent); }
 .bars .axis { stroke: var(--muted); stroke-width: 1; }
 .bars .limit { stroke: var(--ink-2); stroke-width: 1.5; stroke-dasharray: 5 4; }
+
+/* ---- Benchmark 1: knocked zone against reported zone ------------------------ */
+.bars .cm.empty { fill: var(--surface); }
+.bars .cm.hit { fill: var(--accel-ink); }
+.bars .cm.miss { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+.bars .cm-n { font-weight: 600; }
+.bars .cm-n.hit { fill: #fff; }
+.bars .cm-n.miss { fill: var(--accent-ink); }
+.reveal table b.changed { color: var(--accent-ink); background: var(--accent-soft); border-radius: 4px; padding: 0 4px; margin: 0 -4px; }
+.reveal table.gains td, .reveal table.gains th { font-variant-numeric: tabular-nums; padding-right: 10px; }
+.reveal table.checks td:last-child { white-space: nowrap; }
 
 /* ---- photos ---------------------------------------------------------------- */
 .photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }

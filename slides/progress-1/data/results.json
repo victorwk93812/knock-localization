@@ -8,7 +8,9 @@
       "Final_Proposal_v2_EN.md",
       "firmware/knock-bench/src/board.rs (pin map)",
       "docs/app/benchmark1.md",
-      "host/live/README.md"
+      "host/live/README.md",
+      "docs/app/results/2026-12-16_152935_eval.json",
+      "slides/progress-1/data/manual.json (typed by hand; each entry names its source)"
     ]
   },
   "logs": {
@@ -94,6 +96,8 @@
       "limit_pct": 4,
       "knocks": 41,
       "saturated_knocks": 1,
+      "saturation_limit_g": 15.5,
+      "reinitialised": 0,
       "worst_peak_g": 23.09,
       "worst_sensor": "I6",
       "i2c_errors": 0,
@@ -113,6 +117,14 @@
     "t09": {
       "log": "2026-12-09_163206_t09.log",
       "result": null,
+      "spikes_per_second": [],
+      "spike_largest_counts": [],
+      "trigger_counts": 60,
+      "armed_before_first_knock_s": 3.9277640000000007,
+      "channels_at_adc_rail": [
+        "A0",
+        "A2"
+      ],
       "sample_rate": 100006,
       "idle_counts": [
         1908.2,
@@ -145,6 +157,15 @@
     "t09_pass": {
       "log": "2026-12-09_164852_t09.log",
       "result": "PASS",
+      "spikes_per_second": [],
+      "spike_largest_counts": [],
+      "trigger_counts": 60,
+      "armed_before_first_knock_s": 2.9748300000000008,
+      "channels_at_adc_rail": [
+        "A0",
+        "A1",
+        "A3"
+      ],
       "sample_rate": 100006,
       "idle_counts": [
         1908.0,
@@ -235,6 +256,8 @@
       "limit_pct": 4,
       "knocks": 73,
       "saturated_knocks": 0,
+      "saturation_limit_g": 15.5,
+      "reinitialised": null,
       "worst_peak_g": 11.81,
       "worst_sensor": "I8",
       "i2c_errors": 57,
@@ -264,10 +287,369 @@
       "limit_pct": 4,
       "knocks": 9,
       "saturated_knocks": 0,
+      "saturation_limit_g": 15.5,
+      "reinitialised": 2,
       "worst_peak_g": 18.82,
       "worst_sensor": "I1",
       "i2c_errors": 3,
       "first_knock_without_data": 2
+    }
+  },
+  "plate": {
+    "t02": {
+      "log": "2026-12-16_111329_t02_glued.log",
+      "result": "PASS",
+      "bus_hz": 400000,
+      "mux_address": "0x70",
+      "channels_ok": 8,
+      "channels": 8,
+      "chip_ids": [
+        "0xd1"
+      ],
+      "i8_at_0x69": true,
+      "0x68_absent_when_off": true
+    },
+    "t09": {
+      "log": "2026-12-16_111424_t09_glued.log",
+      "result": null,
+      "spikes_per_second": [
+        232,
+        221,
+        0,
+        227
+      ],
+      "spike_largest_counts": [
+        67,
+        83,
+        42,
+        90
+      ],
+      "trigger_counts": 60,
+      "armed_before_first_knock_s": 11.094417999999997,
+      "channels_at_adc_rail": [
+        "A0",
+        "A1",
+        "A3"
+      ],
+      "sample_rate": 100010,
+      "idle_counts": [
+        1909.2,
+        1909.2,
+        1800.5,
+        1893.4
+      ],
+      "idle_mv": [
+        1538,
+        1538,
+        1451,
+        1525
+      ],
+      "idle_rms": [
+        2.63,
+        2.53,
+        2.22,
+        2.5
+      ],
+      "idle_limit_counts": [
+        1900,
+        150
+      ],
+      "rms_limit_counts": 8,
+      "idle_checks_passed": 8,
+      "idle_checks": 8,
+      "knocks": 4,
+      "knocks_at_adc_rail": 4
+    },
+    "t06": {
+      "log": "2026-12-16_111549_t06_glued.log",
+      "result": "PASS",
+      "seconds": 60,
+      "median_mg": 4.56,
+      "sensors": 9,
+      "noisiest": "I2",
+      "noisiest_mg": 4.99,
+      "threshold_mg": 22.8,
+      "table_reference_mg": 3.08
+    },
+    "t05": {
+      "bus_recoveries": 0,
+      "back_in_service": {},
+      "log": "2026-12-16_112517_t05_verbose_glued.log",
+      "result": "PASS",
+      "rates": {
+        "I0": 396.6,
+        "I1": 396.3,
+        "I2": 388.6,
+        "I3": 394.4,
+        "I4": 388.5,
+        "I5": 405.0,
+        "I6": 397.5,
+        "I7": 392.3,
+        "I8": 395.5
+      },
+      "rate_min": 388.5,
+      "rate_max": 405.0,
+      "limit_pct": 4,
+      "knocks": 9,
+      "saturated_knocks": 0,
+      "saturation_limit_g": 15.5,
+      "reinitialised": 0,
+      "worst_peak_g": 15.2,
+      "worst_sensor": "I7",
+      "i2c_errors": 0,
+      "first_knock_without_data": null
+    }
+  },
+  "eval": {
+    "source": "docs/app/results/2026-12-16_152935_eval.json",
+    "started": "2026-12-16 15:29:35",
+    "per_zone": 10,
+    "order": "shuffled",
+    "settings": {
+      "thr_mg": 300.0,
+      "ratio": 1.05,
+      "gains": [
+        1.089,
+        1.078,
+        1.125,
+        0.98,
+        0.954,
+        0.996,
+        0.878,
+        0.955,
+        1.212
+      ]
+    },
+    "watchdog_restarts": 0,
+    "skipped": 0,
+    "redone": 0,
+    "ignored_hits": 0,
+    "bad_lines": 2,
+    "knocks": 90,
+    "correct": 84,
+    "uncertain": 4,
+    "wrong": 2,
+    "confusion": [
+      [
+        9,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        9,
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        7,
+        1,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10,
+        0,
+        0
+      ],
+      [
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        9,
+        0
+      ],
+      [
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        10
+      ]
+    ],
+    "uncertain_by_zone": [
+      1,
+      0,
+      0,
+      1,
+      2,
+      0,
+      0,
+      0,
+      0
+    ],
+    "mean_error_cm_stated": 0.23255813953488372,
+    "saturated_knocks": 0
+  },
+  "manual": {
+    "about": "Values typed by hand, because the files they come from are recordings that stay out of the repository (data/ is ignored by git). tools/build_numbers.py reads this file; tests/test_numbers.py checks its arithmetic. Change a value here only together with its source.",
+    "t07": {
+      "source": "T7 on the assembled plate, 16 December 2026: output of `capture.py --mode gain-solve` as written down by the operator. Recordings: data/bench/t07-20261216/ (11 files of 20 knocks, gain-solve.png), not in the repository.",
+      "date": "2026-12-16",
+      "files": 11,
+      "files_used": 10,
+      "knocks_per_file": 20,
+      "discarded": "Two of the 11 recordings are I5 runs. The person who recorded them confirmed on 17 December that the later one (14:59) is the I5 run; the earlier one (14:46) is discarded.",
+      "gains_solver": [
+        1.089,
+        1.078,
+        1.125,
+        0.713,
+        0.954,
+        0.996,
+        0.878,
+        0.955,
+        1.212
+      ],
+      "largest_cv_pct": 29.3,
+      "i3_response_mg": 4222.5,
+      "centre_after_calibration": {
+        "i0_over_i4": 1.021,
+        "i2_over_i6": 1.246,
+        "corner_spread_pct": 38.7
+      },
+      "result": "FAIL",
+      "i3_note": "The knock point of the I3 run was too close to the module: the largest response of the nine, so the smallest gain.",
+      "rerun_note": "Solved again on 17 December from the ten recordings (I5 from the confirmed 14:59 file, I8 from the 14:49 file, centre from the 14:50 file): the centre numbers come out as 1.021, 1.246 and a corner spread of 39.0 %, the largest CV as 29.3 %, and the gains as 1.093, 1.082, 1.129, 0.715, 0.957, 0.969, 0.881, 0.958, 1.216. Eight are within 0.004 of the list above; I5 is 0.969, and the reported 0.996 is not reproduced."
+    },
+    "live": {
+      "source": "First runs of knock_live on the assembled plate, 16 December 2026: host logs in data/live/run-20261216/ (six files, not in the repository). Every log repeats the firmware's settings line every 5 s. The knocks of the sessions below were free knocks: where each one landed is not recorded, so only the share of `HIT:?` can be read from them.",
+      "date": "2026-12-16",
+      "sessions": [
+        {
+          "started": "15:10:49",
+          "ratio": 1.3,
+          "gains": "solver",
+          "hits": 38,
+          "uncertain": 23
+        },
+        {
+          "started": "15:13:54",
+          "ratio": 1.2,
+          "gains": "solver",
+          "hits": 52,
+          "uncertain": 33
+        },
+        {
+          "started": "15:48:49",
+          "ratio": 1.05,
+          "gains": "board_now",
+          "hits": 29,
+          "uncertain": 3
+        }
+      ],
+      "status_lines": "sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0 on every status line of five of the six logs; no `restarted by the watchdog` line in any",
+      "partial_start": "The log started 15:13:12 holds one start (the first with ratio 1.20) after which the status line read sensors=100000001 for at least 15 s: only I0 and I8 were being read, which is what the firmware does when the multiplexer does not answer at start-up. After the next start all nine were read. Cause not recorded.",
+      "seen_by_the_operator": "No HIT without a knock while the plate was left alone; one HIT per knock. Observed, not counted."
+    },
+    "board_now": {
+      "source": "Settings line of the last log of 16 December (started 15:48:49); these are the settings for the demo.",
+      "thr_mg": 300.0,
+      "ratio": 1.05,
+      "gains": [
+        1.089,
+        1.078,
+        1.125,
+        0.98,
+        1.005,
+        0.996,
+        0.878,
+        0.955,
+        1.212
+      ]
+    },
+    "feature_study": {
+      "source": "Analysis of 17 December 2026 on the raw windows of the T7 recordings (data/bench/t07-20261216/, not in the repository), with a study script that is not in the repository either. Counts computed on 17 December by running that script on the ten recordings in use.",
+      "date": "2026-12-17",
+      "knocks": 200,
+      "files": 10,
+      "what": "No gains; the sensor with the largest value wins; no ratio guard unless stated. Zone of a knock = the sensor its run belongs to. The ten runs are the nine sensor runs (knocks 2 cm beside the sensor; the later of the two I5 recordings) and the centre run (knocks on the centre mark, above I8), counted as zone 8.",
+      "correct": {
+        "peak_whole_window": 158,
+        "energy_whole_window": 179,
+        "energy_first_4_samples": 196
+      },
+      "early_window_samples": 4,
+      "own_sensor_peak_within_3_samples": 188,
+      "correct_one_sample_late": 126,
+      "one_sample_late_note": "Energy over samples 1 to 4 instead of 0 to 3: the same four-sample window, started one sample after the trigger sample. docs/app/benchmark1.md gives 131 for the 220 knocks that include the discarded recording.",
+      "energy_guard": {
+        "ratio": 1.2,
+        "correct": 175,
+        "uncertain": 25,
+        "wrong": 0,
+        "note": "Energy over the first 4 samples, answered only if the largest is at least 1.2 times the second. The firmware's early RMS uses 1.10 on the RMS, which is 1.21 on the energy."
+      },
+      "with_the_discarded_recording": "With the discarded I5 recording included (220 knocks): 167, 197 and 216 right, own peak within 3 samples in 208.",
+      "cautions": [
+        "The early window was chosen on these same 200 knocks: there is no held-out set.",
+        "Knocks beside the sensors only, not between them or near the edges.",
+        "The result depends on where the window starts: one sample later it names 126 of 200, and the sensors' windows are aligned to about one sample only.",
+        "Computed on a PC from recordings. The feature is in the firmware, switched off, and has not run on the board."
+      ]
     }
   },
   "status": {
@@ -366,6 +748,13 @@
       "watchdog_s": 2,
       "setup_ns_80mhz": 100,
       "setup_ns_16mhz": 500
+    },
+    "spikes": {
+      "source": "docs/bench/STATUS.md, note of 10 December 2026 on t09",
+      "false_knocks": 94,
+      "false_knock_seconds": 64,
+      "trigger_samples": 3,
+      "source_known": false
     }
   },
   "t09_page": {
@@ -502,15 +891,47 @@
       10
     ],
     "refractory_ms": 300,
+    "t7_spread_limit_pct": 10,
     "supply_v": 3.3,
     "adc_bits": 12
   },
   "benchmark1": {
     "firmware": {
       "source": "docs/app/benchmark1.md",
-      "run_on_hardware": false,
+      "version": "0.2.0",
+      "default_feature": "peak",
+      "gains_peak": [
+        1.089,
+        1.078,
+        1.125,
+        0.98,
+        1.005,
+        0.996,
+        0.878,
+        0.955,
+        1.212
+      ],
+      "early_rms": {
+        "default": false,
+        "run_on_the_board": false,
+        "samples": 4,
+        "window_ms": 10,
+        "guard_ratio": 1.1,
+        "gains": "all 1.0",
+        "study_as_the_page_states_it": {
+          "knocks": 200,
+          "peak_whole_window": 158,
+          "energy_first_4_samples": 196,
+          "guard": {
+            "ratio": 1.2,
+            "correct": 175,
+            "uncertain": 25,
+            "wrong": 0
+          }
+        }
+      },
       "trigger_mg": 300.0,
-      "guard_ratio": 1.3,
+      "guard_ratio": 1.05,
       "refractory_ms": 300,
       "window_after_ms": 37.5,
       "latency_quoted_ms": {
@@ -527,7 +948,6 @@
     },
     "host": {
       "source": "host/live/README.md",
-      "run_on_hardware": false,
       "latency_median_ms": [
         4,
         5
@@ -639,6 +1059,84 @@
       "median_first": 8.207936500966666,
       "median_now": 1.547015486237413,
       "points": 35
+    },
+    "plate": {
+      "trigger_mg": 300.0,
+      "trigger_over_median_noise": 65.78947368421053,
+      "trigger_over_noisiest": 60.12024048096192,
+      "a2_idle_drop_counts": 93.79999999999995
+    },
+    "eval": {
+      "accuracy": 0.9333333333333333,
+      "accuracy_answered": 0.9767441860465116,
+      "answered": 86,
+      "interval95": [
+        0.8620973805849326,
+        0.9690904934496107
+      ],
+      "mean_error_cm": 0.23255813953488372,
+      "zone_right": [
+        9,
+        10,
+        10,
+        9,
+        7,
+        10,
+        10,
+        9,
+        10
+      ],
+      "weakest_zone": 4,
+      "second_over_largest": {
+        "min": 0.46392609085773157,
+        "median": 0.7334769297841945,
+        "max": 0.9967571462887339
+      },
+      "replay_by_ratio": {
+        "1.05": {
+          "correct": 84,
+          "uncertain": 4,
+          "wrong": 2
+        },
+        "1.20": {
+          "correct": 74,
+          "uncertain": 16,
+          "wrong": 0
+        },
+        "1.30": {
+          "correct": 58,
+          "uncertain": 32,
+          "wrong": 0
+        }
+      },
+      "replay_board_now": {
+        "correct": 86,
+        "uncertain": 3,
+        "wrong": 1
+      },
+      "gains_changed_since": [
+        "I4"
+      ],
+      "gains_set_by_hand": [
+        "I3",
+        "I4"
+      ]
+    },
+    "t07": {
+      "knocks": 200,
+      "i0_i4_off_pct": 2.0999999999999908,
+      "i2_i6_off_pct": 24.6
+    },
+    "study": {
+      "share": {
+        "peak_whole_window": 0.79,
+        "energy_whole_window": 0.895,
+        "energy_first_4_samples": 0.98
+      },
+      "early_window_ms": 10.0,
+      "peak_within_ms": 5.0,
+      "peak_within_share": 0.94,
+      "one_sample_late_share": 0.63
     }
   },
   "tables": {
@@ -879,7 +1377,97 @@
         "pins": "PD14",
         "net": "Arduino D2"
       }
-    ]
+    ],
+    "gains": {
+      "sensors": [
+        "I0",
+        "I1",
+        "I2",
+        "I3",
+        "I4",
+        "I5",
+        "I6",
+        "I7",
+        "I8"
+      ],
+      "rows": [
+        {
+          "label": "T7 solver",
+          "values": [
+            "1.089",
+            "1.078",
+            "1.125",
+            "0.713",
+            "0.954",
+            "0.996",
+            "0.878",
+            "0.955",
+            "1.212"
+          ],
+          "changed": [
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "label": "Evaluated, 15:29",
+          "values": [
+            "1.089",
+            "1.078",
+            "1.125",
+            "0.980",
+            "0.954",
+            "0.996",
+            "0.878",
+            "0.955",
+            "1.212"
+          ],
+          "changed": [
+            false,
+            false,
+            false,
+            true,
+            false,
+            false,
+            false,
+            false,
+            false
+          ]
+        },
+        {
+          "label": "On the board now",
+          "values": [
+            "1.089",
+            "1.078",
+            "1.125",
+            "0.980",
+            "1.005",
+            "0.996",
+            "0.878",
+            "0.955",
+            "1.212"
+          ],
+          "changed": [
+            false,
+            false,
+            false,
+            false,
+            true,
+            false,
+            false,
+            false,
+            false
+          ]
+        }
+      ]
+    }
   },
   "tests": {
     "T1": {
@@ -889,8 +1477,8 @@
     },
     "T2": {
       "state": "pass",
-      "text": "8 channels and I8 found",
-      "source": "2026-12-05_131612_t02.log"
+      "text": "8 channels and I8 found, also after gluing",
+      "source": "2026-12-05_131612_t02.log, 2026-12-16_111329_t02_glued.log"
     },
     "T3": {
       "state": "pass",
@@ -903,19 +1491,19 @@
       "source": "2026-12-05_132410_t04.log"
     },
     "T5": {
-      "state": "part",
-      "text": "Rate part valid; knock part waits for the plate",
-      "source": "2026-12-05_133609_t05_verbose.log, results/README.md"
+      "state": "pass",
+      "text": "On the plate: 0 of 9 hard knocks saturated; worst 15.2 g",
+      "source": "2026-12-16_112517_t05_verbose_glued.log"
     },
     "T6": {
-      "state": "part",
-      "text": "Breadboard reference 4.51 mg; repeat on the plate",
-      "source": "2026-12-05_165445_t06.log"
+      "state": "pass",
+      "text": "On the plate: median 4.56 mg, noisiest 4.99 mg",
+      "source": "2026-12-16_111549_t06_glued.log"
     },
     "T7": {
-      "state": "todo",
-      "text": "Not run: needs the assembled plate",
-      "source": "docs/bench/README.md §4"
+      "state": "fail",
+      "text": "Run on the plate; corner spread 38.7 %, limit 10 %",
+      "source": "slides/progress-1/data/manual.json (recordings not in the repository)"
     },
     "T8": {
       "state": "todo",
@@ -924,23 +1512,23 @@
     },
     "T9": {
       "state": "pass",
-      "text": "Idle 1893–1908 counts, noise at most 2.5 counts RMS; on battery",
-      "source": "2026-12-09_163206_t09.log, 2026-12-09_164852_t09.log, CHECKLIST.md"
+      "text": "Idle checks pass, also on the plate; knocks above a disc reach the ADC limits",
+      "source": "2026-12-09_163206_t09.log, 2026-12-09_164852_t09.log, 2026-12-16_111424_t09_glued.log"
     },
     "T10": {
       "state": "todo",
-      "text": "Not run: needs the piezos on the plate",
-      "source": "tests/t10_piezo_time.md"
+      "text": "Not run yet; the plate is ready for it",
+      "source": "docs/ROADMAP.md, step 3"
     },
     "T11": {
       "state": "todo",
-      "text": "Not run: needs the piezos on the plate",
-      "source": "tests/t10_piezo_time.md"
+      "text": "Not run yet; the plate is ready for it",
+      "source": "docs/ROADMAP.md, step 3"
     },
     "T12": {
-      "state": "todo",
-      "text": "Not run: firmware and avatar are written, not yet on the board",
-      "source": "docs/app/benchmark1.md, host/live/README.md"
+      "state": "part",
+      "text": "Benchmark 1 has run (84 of 90 right); latency and false triggers not measured",
+      "source": "docs/app/results/2026-12-16_152935_eval.json; docs/ROADMAP.md, step 8"
     },
     "T13": {
       "state": "todo",
@@ -1082,7 +1670,10 @@
     "hum.battery_rms": "2.3–2.6",
     "b1.floor_cm": "3.2",
     "b1.trigger_mg": "300",
-    "b1.ratio": "1.3",
+    "b1.ratio": "1.05",
+    "b1.fw_version": "0.2.0",
+    "b1.early_ratio": "1.10",
+    "b1.early_samples": "4",
     "b1.refractory_ms": "300",
     "b1.window_after_ms": "37.5",
     "lat.rest_ms": "37.5",
@@ -1108,6 +1699,122 @@
     "guard.hi_short.reach": "2.1",
     "guard.hi_short.band": "2.6",
     "guard.hi_long.reach": "3.1",
-    "guard.hi_long.band": "3.8"
+    "guard.hi_long.band": "3.8",
+    "p02.channels": "8 of 8",
+    "p05.knocks": "9",
+    "p05.saturated": "0",
+    "p05.worst_g": "15.2",
+    "p05.worst_sensor": "I7",
+    "p05.limit_g": "15.5",
+    "p05.reinit": "0",
+    "p05.rate_min": "388.5",
+    "p05.rate_max": "405.0",
+    "p06.median_mg": "4.56",
+    "p06.noisiest": "I2",
+    "p06.noisiest_mg": "4.99",
+    "p06.threshold_mg": "22.8",
+    "p06.trigger_x": "60",
+    "p06.trigger_x_median": "66",
+    "p09.idle_min": "1800",
+    "p09.idle_max": "1909",
+    "p09.rms_min": "2.2",
+    "p09.rms_max": "2.6",
+    "p09.knocks": "4",
+    "p09.rail_knocks": "4",
+    "p09.rail_channels": "A0, A1, A3",
+    "p09.spike_rate": "221–232",
+    "p09.spike_max": "90",
+    "p09.trigger_counts": "60",
+    "p09.quiet_s": "11",
+    "p09.a2_drop": "94",
+    "spike.false_knocks": "94",
+    "spike.seconds": "64",
+    "spike.samples": "3",
+    "t7.runs": "11",
+    "t7.runs_used": "10",
+    "t7.per_run": "20",
+    "t7.knocks": "200",
+    "t7.limit_pct": "10",
+    "t7.i0_i4": "1.021",
+    "t7.i2_i6": "1.246",
+    "t7.i0_i4_off": "2.1",
+    "t7.i2_i6_off": "24.6",
+    "t7.corner_spread": "38.7",
+    "t7.cv_max": "29.3",
+    "t7.i3_mg": "4222",
+    "t7.i3_solver": "0.713",
+    "t7.i3_now": "0.980",
+    "t7.i4_solver": "0.954",
+    "t7.i4_now": "1.005",
+    "t7.by_hand": "I3 and I4",
+    "b1.eval_knocks": "90",
+    "b1.per_zone": "10",
+    "b1.right": "84",
+    "b1.unsure": "4",
+    "b1.wrong": "2",
+    "b1.answered": "86",
+    "b1.pct": "93.3",
+    "b1.pct_answered": "97.7",
+    "b1.ci_lo": "86",
+    "b1.ci_hi": "97",
+    "b1.cell_error_cm": "0.23",
+    "b1.weak_zone": "4",
+    "b1.weak_right": "7",
+    "b1.eval_thr": "300",
+    "b1.eval_ratio": "1.05",
+    "b1.now_thr": "300",
+    "b1.now_ratio": "1.05",
+    "b1.changed_since": "I4",
+    "b1.restarts": "0",
+    "b1.second_median_pct": "73",
+    "b1.second_min_pct": "46",
+    "b1.replay_r13": "32",
+    "b1.replay_r12": "16",
+    "b1.live_r13": "23 of 38",
+    "b1.live_r12": "33 of 52",
+    "b1.replay_now": "86 right, 3 not sure, 1 wrong",
+    "fs.knocks": "200",
+    "fs.runs": "10",
+    "fs.peak": "158",
+    "fs.peak_pct": "79.0",
+    "fs.energy": "179",
+    "fs.energy_pct": "89.5",
+    "fs.early": "196",
+    "fs.early_pct": "98.0",
+    "fs.early_ms": "10",
+    "fs.early_samples": "4",
+    "fs.peak_within": "188",
+    "fs.peak_within_ms": "5",
+    "fs.late": "126",
+    "fs.late_pct": "63.0",
+    "fs.guard_ratio": "1.2",
+    "fs.guard": "175 right, 25 not sure, 0 wrong",
+    "gain.solver.0": "1.089",
+    "gain.eval.0": "1.089",
+    "gain.now.0": "1.089",
+    "gain.solver.1": "1.078",
+    "gain.eval.1": "1.078",
+    "gain.now.1": "1.078",
+    "gain.solver.2": "1.125",
+    "gain.eval.2": "1.125",
+    "gain.now.2": "1.125",
+    "gain.solver.3": "0.713",
+    "gain.eval.3": "0.980",
+    "gain.now.3": "0.980",
+    "gain.solver.4": "0.954",
+    "gain.eval.4": "0.954",
+    "gain.now.4": "1.005",
+    "gain.solver.5": "0.996",
+    "gain.eval.5": "0.996",
+    "gain.now.5": "0.996",
+    "gain.solver.6": "0.878",
+    "gain.eval.6": "0.878",
+    "gain.now.6": "0.878",
+    "gain.solver.7": "0.955",
+    "gain.eval.7": "0.955",
+    "gain.now.7": "0.955",
+    "gain.solver.8": "1.212",
+    "gain.eval.8": "1.212",
+    "gain.now.8": "1.212"
   }
 }

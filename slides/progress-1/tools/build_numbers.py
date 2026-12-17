@@ -3,11 +3,15 @@
 
 Sources, in this order of preference:
 
-1. the bench logs in docs/bench/results/*.log (measured values);
+1. the bench logs in docs/bench/results/*.log and the evaluation result of
+   Benchmark 1 in docs/app/results/ (measured values);
 2. sentences in docs/bench/STATUS.md, docs/bench/tests/t09_piezo_dc.md, the
    proposal, docs/app/benchmark1.md and host/live/README.md (values no log
    holds);
-3. arithmetic on 1 and 2, done here and nowhere else.
+3. data/manual.json: values typed by hand, with their source, because the
+   recordings behind them are not in the repository (T7, the first live
+   sessions, the study of the T7 windows);
+4. arithmetic on 1 to 3, done here and nowhere else.
 
 A value from 2 is read with a regular expression. If the sentence it comes
 from changes, the expression stops matching and this script fails, which is
@@ -52,6 +56,19 @@ T09_PASS = "2026-12-09_164852_t09.log"
 OLD_T04 = "2026-12-03_t04_full.log"
 OLD_T05 = "2026-12-04_t05_breadboard.log"
 LAST_T05 = "2026-12-09_164726_t05_verbose.log"
+
+# The tests repeated on the assembled plate, 16 December 2026.
+PLATE_LOGS = {
+    "t02": "2026-12-16_111329_t02_glued.log",
+    "t09": "2026-12-16_111424_t09_glued.log",
+    "t06": "2026-12-16_111549_t06_glued.log",
+    "t05": "2026-12-16_112517_t05_verbose_glued.log",
+}
+
+# Benchmark 1: the result file of host/live/evaluate.py (its two path fields
+# reduced to file names), and the values typed by hand.
+EVAL = REPO / "docs" / "app" / "results" / "2026-12-16_152935_eval.json"
+MANUAL = DECK / "data" / "manual.json"
 
 # The one place where the piezo positions are defined (see that file).
 PLATE_FIGURE = REPO / "figures" / "plate-layout.tex"
@@ -185,6 +202,8 @@ def parse_t05(name: str) -> dict:
         "limit_pct": int(find(r"expected 400 \+-(\d+) %", text, "t05 limit").group(1)),
         "knocks": int(sat.group(2)),
         "saturated_knocks": int(sat.group(1)),
+        "saturation_limit_g": float(find(r"knocks saturated an axis \(>= (\d+\.\d) g\)", text, "t05 saturation limit").group(1)),
+        "reinitialised": int(m.group(1)) if (m := re.search(r"\((\d+) re-initialised during the run\)", text)) else None,
         "worst_peak_g": float(worst.group(1)),
         "worst_sensor": worst.group(2),
         "i2c_errors": int(errors.group(1)) if errors else 0,
@@ -219,9 +238,18 @@ def parse_t09(name: str, needs_result: bool) -> dict:
         raise SourceError(f"{name}: expected the idle lines of A0..A3")
     limit = find(r"idle mean [\d.]+ counts \(expected (\d+) \+- (\d+);", text, "t09 idle limit")
     checks = re.findall(r"^(PASS|FAIL): A\d: idle (?:mean|RMS)", text, re.M)
+    # Since 10 December the test counts one-sample spikes in phase 1 and names
+    # its trigger; older logs have neither line.
+    spikes = re.findall(r"INFO: A(\d): (\d+) one-sample spikes over (\d+) counts \((\d+) per second\), largest (\d+) counts", text)
+    trigger = re.search(r"threshold (\d+) counts\)", text)
     return {
         "log": name,
         "result": result_of(lines) if needs_result else None,
+        "spikes_per_second": [int(rate) for _, _, _, rate, _ in spikes],
+        "spike_largest_counts": [int(largest) for *_, largest in spikes],
+        "trigger_counts": int(trigger.group(1)) if trigger else None,
+        "armed_before_first_knock_s": armed_before_first_knock(name),
+        "channels_at_adc_rail": sorted({f"A{k}" for k in re.findall(r"^knock \d+ A(\d): .*AT ADC RAIL", text, re.M)}),
         "sample_rate": int(find(r"PASS: sample rate (\d+) S/s per channel", text, "t09 sample rate").group(1)),
         "idle_counts": [float(mean) for _, mean, _, _ in idle],
         "idle_mv": [int(mv) for _, _, mv, _ in idle],
@@ -235,15 +263,46 @@ def parse_t09(name: str, needs_result: bool) -> dict:
     }
 
 
+def armed_before_first_knock(name: str) -> float | None:
+    """Seconds between the start of t09's phase 2 (trigger armed) and the
+    first knock, from the log's time stamps; None if the log has neither."""
+    armed = first = None
+    for line in (LOGS / name).read_text(encoding="utf-8").splitlines():
+        stamp = re.match(r"(\d+\.\d+) \[", line)
+        if stamp and armed is None and "INFO: phase 2:" in line:
+            armed = float(stamp.group(1))
+        if stamp and first is None and "--- knock 1 " in line:
+            first = float(stamp.group(1))
+    return None if armed is None or first is None else first - armed
+
+
 # --------------------------------------------------------------------------
-# Benchmark 1: firmware and host program, written but not yet run on hardware
+# Benchmark 1: the firmware's page (settings of the default build, the early
+# RMS behind its switch, the latency budget) and the host program's page.
+# What ran on the board is in parse_eval and data/manual.json.
 # --------------------------------------------------------------------------
 
 
 def parse_benchmark1() -> dict:
     fw = re.sub(r"^> ?", "", FIRMWARE_DOC.read_text(encoding="utf-8"), flags=re.M)  # block quotes
     fw = re.sub(r"\s+", " ", fw)
-    find(r"\*\*Not run on hardware yet\.\*\* It builds, and the decision and the line formats are unit-tested on a PC", fw, "firmware: status")
+    find(r"\*\*State on 17 December 2026\.\*\* The default build is the \*\*demo configuration\*\*", fw, "firmware: the default build")
+    find(r"the \*\*early RMS\*\*, is in the firmware behind one switch\. It is the candidate to evaluate on the board next and \*\*has not run on the board\*\*", fw, "firmware: status of the early RMS")
+    find(r"\| `EARLY_RMS` \| `false` \|", fw, "firmware: the switch is off by default")
+    ratios = find(r"at least \*\*(\d\.\d+) ×\*\* the second largest \((\d\.\d+) × with the early RMS\)", fw, "firmware: guard ratios")
+    samples = find(r"\| `FEATURE_SAMPLES` \| (\d) samples \((\d+) ms\) \|", fw, "firmware: samples of the early RMS")
+    gains_peak = find(r"\| `GAINS_PEAK` \| ([\d., ]+) \|", fw, "firmware: gains of the default build")
+    find(r"\| `GAINS_EARLY_RMS` \| all 1\.0 \|", fw, "firmware: gains of the early RMS")
+    if (find(r"\| `RATIO_PEAK` \| (\d\.\d+) \|", fw, "firmware: RATIO_PEAK").group(1), find(r"\| `RATIO_EARLY_RMS` \| (\d\.\d+) \|", fw, "firmware: RATIO_EARLY_RMS").group(1)) != ratios.groups():
+        raise SourceError("docs/app/benchmark1.md: the ratios in the text and in the settings table differ")
+    banner = find(r"# knock_live (\d\.\d\.\d) thr_mg=[\d.]+ ratio=[\d.]+ gains=[\d.,]+ feature=peak", fw, "firmware: settings line of the default build")
+    # the study of the T7 windows without the discarded I5 recording, as the page states it
+    study = find(
+        r"\((\d+) knocks\) the peak names the knocked sensor in (\d+) \([\d.]+ %\) and the energy over samples 0…3 in (\d+) \([\d.]+ %\); "
+        r"the guard at (\d\.\d) gives (\d+) correct, (\d+) uncertain and none wrong",
+        fw,
+        "firmware: the study without the discarded recording",
+    )
     window = find(r"4 samples before and 16 from the trigger on \(−10 ms … \+(\d+\.\d) ms at 400 Hz\)", fw, "firmware: window")
     rest = find(r"\| The rest of the window: (\d+) more samples at 400 Hz \| (\d+\.\d) ms \|", fw, "firmware: rest of the window")
     skew = find(r"the last sample of the latest one \| 0 … (\d\.\d) ms \|", fw, "firmware: sensor skew")
@@ -256,9 +315,27 @@ def parse_benchmark1() -> dict:
     return {
         "firmware": {
             "source": "docs/app/benchmark1.md",
-            "run_on_hardware": False,
+            # the default build: the settings that ran on the board on 16 December
+            "version": banner.group(1),
+            "default_feature": "peak",
+            "gains_peak": floats(gains_peak.group(1)),
+            # the second feature, behind the switch EARLY_RMS
+            "early_rms": {
+                "default": False,
+                "run_on_the_board": False,
+                "samples": int(samples.group(1)),
+                "window_ms": int(samples.group(2)),
+                "guard_ratio": float(ratios.group(2)),
+                "gains": "all 1.0",
+                "study_as_the_page_states_it": {
+                    "knocks": int(study.group(1)),
+                    "peak_whole_window": int(study.group(2)),
+                    "energy_first_4_samples": int(study.group(3)),
+                    "guard": {"ratio": float(study.group(4)), "correct": int(study.group(5)), "uncertain": int(study.group(6)), "wrong": 0},
+                },
+            },
             "trigger_mg": float(find(r"more than \*\*(\d+) mg\*\* of dynamic acceleration", fw, "firmware: trigger").group(1)),
-            "guard_ratio": float(find(r"at least \*\*(\d\.\d) ×\*\* the second largest", fw, "firmware: guard ratio").group(1)),
+            "guard_ratio": float(ratios.group(1)),
             "refractory_ms": int(find(r"No new knock is accepted for (\d+) ms after a trigger", fw, "firmware: refractory").group(1)),
             "window_after_ms": float(window.group(1)),
             "latency_quoted_ms": {
@@ -275,12 +352,83 @@ def parse_benchmark1() -> dict:
         },
         "host": {
             "source": "host/live/README.md",
-            "run_on_hardware": False,
             "latency_median_ms": [int(host_lat.group(1)), int(host_lat.group(2))],
             "latency_max_ms": int(host_lat.group(3)),
             "latency_measured_with_display": False,
         },
     }
+
+
+# --------------------------------------------------------------------------
+# Benchmark 1 on the plate: the evaluation of 16 December 2026
+# --------------------------------------------------------------------------
+
+
+def parse_eval() -> dict:
+    """The result file of host/live/evaluate.py, with its score recomputed.
+
+    The file holds every trial (asked zone, reported zone or null for `?`,
+    the nine values c_i · A_i), so the counts on the slide are counted here
+    and compared with the score the file states.
+    """
+    data = json.loads(EVAL.read_text(encoding="utf-8"))
+    name = EVAL.relative_to(REPO).as_posix()
+    if data.get("kind") != "knock_live evaluation" or data.get("format") != 1:
+        raise SourceError(f"{name}: not a knock_live evaluation of format 1")
+    for field in ("log", "labels"):
+        if "/" in data[field] or "\\" in data[field]:
+            raise SourceError(f"{name}: the field {field!r} holds a path; reduce it to the file name before committing")
+    trials = data["trials"]
+    zones = range(9)
+    confusion = [[sum(1 for t in trials if t["target"] == k and t["predicted"] == j) for j in zones] for k in zones]
+    uncertain = [sum(1 for t in trials if t["target"] == k and t["predicted"] is None) for k in zones]
+    score = data["score"]
+    counted = {
+        "trials": len(trials),
+        "correct": sum(confusion[k][k] for k in zones),
+        "uncertain": sum(uncertain),
+        "confusion_rows_knocked_columns_reported": confusion,
+        "uncertain_by_knocked_zone": uncertain,
+    }
+    for key, value in counted.items():
+        if score[key] != value:
+            raise SourceError(f"{name}: score.{key} is {score[key]!r}, the trials give {value!r}")
+    if data["requests_done"] != len(trials) or score["answered"] != len(trials) - sum(uncertain):
+        raise SourceError(f"{name}: the number of trials does not match the header")
+    return {
+        "source": name,
+        "started": data["started"],
+        "per_zone": data["per_zone"],
+        "order": data["order"],
+        "settings": {"thr_mg": data["settings"]["thr_mg"], "ratio": data["settings"]["ratio"], "gains": data["settings"]["gains"]},
+        "watchdog_restarts": data["watchdog_restarts"],
+        "skipped": data["skipped"],
+        "redone": data["redone"],
+        "ignored_hits": data["ignored_hits"],
+        "bad_lines": data["bad_lines"],
+        "knocks": len(trials),
+        "correct": counted["correct"],
+        "uncertain": counted["uncertain"],
+        "wrong": len(trials) - counted["correct"] - counted["uncertain"],
+        "confusion": confusion,
+        "uncertain_by_zone": uncertain,
+        "mean_error_cm_stated": score["mean_error_cm"],
+        "saturated_knocks": sum(1 for t in trials if t["saturated"]),
+        # the nine values c_i · A_i of every knock, for the guard replay in calc()
+        "trials": [{"target": t["target"], "predicted": t["predicted"], "values_mg": t["amplitudes_mg"]} for t in trials],
+    }
+
+
+def parse_manual() -> dict:
+    """data/manual.json: T7, the first live sessions, the study of the T7 windows."""
+    manual = json.loads(MANUAL.read_text(encoding="utf-8"))
+    for key in ("t07", "live", "board_now", "feature_study"):
+        if key not in manual or "source" not in manual[key]:
+            raise SourceError(f"data/manual.json: {key} is missing or has no source")
+    for key, gains in (("t07", manual["t07"]["gains_solver"]), ("board_now", manual["board_now"]["gains"])):
+        if len(gains) != 9:
+            raise SourceError(f"data/manual.json: {key} does not list nine gains")
+    return manual
 
 
 # --------------------------------------------------------------------------
@@ -309,6 +457,9 @@ def parse_status() -> dict:
     battery = find(r"On battery with the same values: RMS (\d\.\d)–(\d\.\d) counts and no false triggers", text, "STATUS: battery")
     find(r"With the new limit, on battery, all idle checks pass \(log `results/" + re.escape(VALID_LOGS["t09"]) + r"`\)", text, "STATUS: t09 with the new limit")
     find(r"Run t09 on battery for now", text, "STATUS: battery advice")
+    spike_storm = find(r'Phase 2 reported (\d+) "knocks" in (\d+) s', text, "STATUS: false knocks from the spikes")
+    spike_rule = find(r"on the same side, for \*\*(\d) consecutive samples\*\*", text, "STATUS: three-sample trigger")
+    find(r"\*\*The source is not known\.\*\*", text, "STATUS: source of the spikes")
     find(r"Open: a trigger that ignores 60 Hz interference", text, "STATUS: open item")
     modules = {
         "module_out": int(find(r"\*\*Module (\d) is out of the array\.\*\*", text, "STATUS: module out").group(1)),
@@ -360,6 +511,13 @@ def parse_status() -> dict:
         },
         "modules": modules,
         "bus": bus,
+        "spikes": {
+            "source": "docs/bench/STATUS.md, note of 10 December 2026 on t09",
+            "false_knocks": int(spike_storm.group(1)),
+            "false_knock_seconds": int(spike_storm.group(2)),
+            "trigger_samples": int(spike_rule.group(1)),
+            "source_known": False,
+        },
     }
 
 
@@ -468,6 +626,7 @@ def parse_design() -> dict:
     knocks = find(r"\*\*(\d+) knocks per point\*\*.*?≈ (\d+) knocks", text, "proposal: dataset size")
     spacing = find(r"neighboring sensors are only (\d\.\d)–(\d+) cm apart", text, "proposal: sensor spacing")
     refractory = find(r"\*\*Refractory period:\*\* ~(\d+) ms", text, "proposal: refractory period")
+    t7_limit = find(r"Spread after calibration < (\d+) %", text, "proposal: T7 criterion")
     return {
         "plate_cm": [int(plate.group(1)), int(plate.group(2))],
         "plate_mm": int(plate.group(3)),
@@ -511,6 +670,7 @@ def parse_design() -> dict:
         "dataset_knocks": int(knocks.group(2)),
         "sensor_spacing_cm": [float(spacing.group(1)), int(spacing.group(2))],
         "refractory_ms": int(refractory.group(1)),
+        "t7_spread_limit_pct": int(t7_limit.group(1)),
         "supply_v": 3.3,
         "adc_bits": 12,
     }
@@ -601,25 +761,43 @@ def parse_tables() -> dict:
 # --------------------------------------------------------------------------
 
 
-def test_status(logs: dict, status: dict) -> dict:
-    t03, t04, t05, t06, t09 = logs["t03"], logs["t04"], logs["t05"], logs["t06"], logs["t09"]
+def test_status(design: dict, logs: dict, status: dict, plate: dict, ev: dict, manual: dict) -> dict:
+    t03, t04, t09 = logs["t03"], logs["t04"], logs["t09"]
+    p05, p06, p09 = plate["t05"], plate["t06"], plate["t09"]
+    t07 = manual["t07"]
     return {
         "T1": {"state": "run", "text": "On the board; no log saved", "source": "STATUS.md, sensor bus notes"},
-        "T2": {"state": "pass", "text": f"{logs['t02']['channels_ok']} channels and I8 found", "source": logs["t02"]["log"]},
+        "T2": {
+            "state": "pass",
+            "text": f"{plate['t02']['channels_ok']} channels and I8 found, also after gluing",
+            "source": f"{logs['t02']['log']}, {plate['t02']['log']}",
+        },
         "T3": {"state": "pass", "text": f"{t03['errors']} errors in {t03['transfers']:,} transfers".replace(",", "\u00a0"), "source": t03["log"]},
         "T4": {"state": "pass", "text": f"{t04['overflows']} overflows in {t04['duration_s'] // 60} min", "source": t04["log"]},
-        "T5": {"state": "part", "text": "Rate part valid; knock part waits for the plate", "source": t05["log"] + ", results/README.md"},
-        "T6": {"state": "part", "text": f"Breadboard reference {t06['median_mg']:.2f} mg; repeat on the plate", "source": t06["log"]},
-        "T7": {"state": "todo", "text": "Not run: needs the assembled plate", "source": "docs/bench/README.md §4"},
+        "T5": {
+            "state": "pass",
+            "text": f"On the plate: {p05['saturated_knocks']} of {p05['knocks']} hard knocks saturated; worst {p05['worst_peak_g']:.1f} g",
+            "source": p05["log"],
+        },
+        "T6": {"state": "pass", "text": f"On the plate: median {p06['median_mg']:.2f} mg, noisiest {p06['noisiest_mg']:.2f} mg", "source": p06["log"]},
+        "T7": {
+            "state": "fail",
+            "text": f"Run on the plate; corner spread {t07['centre_after_calibration']['corner_spread_pct']} %, limit {design['t7_spread_limit_pct']} %",
+            "source": "slides/progress-1/data/manual.json (recordings not in the repository)",
+        },
         "T8": {"state": "todo", "text": "Not run: no spare module", "source": "STATUS.md, modules"},
         "T9": {
             "state": "pass",
-            "text": f"Idle {min(t09['idle_counts']):.0f}–{max(t09['idle_counts']):.0f} counts, noise at most {max(t09['idle_rms']):.1f} counts RMS; on battery",
-            "source": f"{t09['log']}, {logs['t09_pass']['log']}, CHECKLIST.md",
+            "text": "Idle checks pass, also on the plate; knocks above a disc reach the ADC limits",
+            "source": f"{t09['log']}, {logs['t09_pass']['log']}, {p09['log']}",
         },
-        "T10": {"state": "todo", "text": "Not run: needs the piezos on the plate", "source": "tests/t10_piezo_time.md"},
-        "T11": {"state": "todo", "text": "Not run: needs the piezos on the plate", "source": "tests/t10_piezo_time.md"},
-        "T12": {"state": "todo", "text": "Not run: firmware and avatar are written, not yet on the board", "source": "docs/app/benchmark1.md, host/live/README.md"},
+        "T10": {"state": "todo", "text": "Not run yet; the plate is ready for it", "source": "docs/ROADMAP.md, step 3"},
+        "T11": {"state": "todo", "text": "Not run yet; the plate is ready for it", "source": "docs/ROADMAP.md, step 3"},
+        "T12": {
+            "state": "part",
+            "text": f"Benchmark 1 has run ({ev['correct']} of {ev['knocks']} right); latency and false triggers not measured",
+            "source": f"{ev['source']}; docs/ROADMAP.md, step 8",
+        },
         "T13": {"state": "todo", "text": "Not run on hardware", "source": "STATUS.md, notes on t13"},
         "T14": {"state": "todo", "text": "No value recorded", "source": "CHECKLIST.md (blank)"},
     }
@@ -794,6 +972,101 @@ def calc(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout: d
     }
 
 
+def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
+    """Wilson score interval (95 % by default) for k successes in n trials."""
+    p = k / n
+    centre = (p + z * z / (2 * n)) / (1 + z * z / n)
+    half = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / (1 + z * z / n)
+    return centre - half, centre + half
+
+
+def decide(values: list[float], ratio: float) -> int | None:
+    """The firmware's rule on one knock: the largest value wins if it is at
+    least `ratio` times the second largest; otherwise None (`HIT:?`)."""
+    order = sorted(range(len(values)), key=lambda i: values[i], reverse=True)
+    return order[0] if values[order[0]] >= ratio * values[order[1]] else None
+
+
+def replay(trials: list[dict], ratio: float, rescale: list[float] | None = None) -> dict:
+    """The recorded knocks decided again with another ratio, or other gains
+    (`rescale[i]` = new gain / gain of the recording)."""
+    out = {"correct": 0, "uncertain": 0, "wrong": 0}
+    for trial in trials:
+        values = trial["values_mg"] if rescale is None else [v * k for v, k in zip(trial["values_mg"], rescale)]
+        zone = decide(values, ratio)
+        out["uncertain" if zone is None else "correct" if zone == trial["target"] else "wrong"] += 1
+    return out
+
+
+def median(values: list[float]) -> float:
+    values = sorted(values)
+    mid = len(values) // 2
+    return values[mid] if len(values) % 2 else (values[mid - 1] + values[mid]) / 2
+
+
+# Cell of each zone as (column, row) steps from the centre cell: I0 is the
+# middle of the bottom row, I1 to I7 follow counter-clockwise, I8 is the centre.
+ZONE_CELL = [(0, -1), (1, -1), (1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, 0)]
+
+
+def calc_plate(design: dict, bench_t09: dict, plate: dict, ev: dict, manual: dict) -> dict:
+    """Arithmetic on the measurements of 16 December and the study of 17 December."""
+    t06 = plate["t06"]
+    thr = ev["settings"]["thr_mg"]
+    n, right = ev["knocks"], ev["correct"]
+    answered = n - ev["uncertain"]
+    low, high = wilson(right, n)
+    # Error as evaluate.py defines it: distance between the centres of the
+    # reported and the knocked cell, mean over the answered knocks.
+    width, height = design["cell_cm"][0], design["plate_cm"][1] / 3
+    centre = [(cx * width, cy * height) for cx, cy in ZONE_CELL]
+    distances = [math.dist(centre[t["target"]], centre[t["predicted"]]) for t in ev["trials"] if t["predicted"] is not None]
+    second = [sorted(t["values_mg"])[-2] / max(t["values_mg"]) for t in ev["trials"]]
+    zone_right = [ev["confusion"][k][k] for k in range(9)]
+    now, was, solver = manual["board_now"]["gains"], ev["settings"]["gains"], manual["t07"]["gains_solver"]
+    study = manual["feature_study"]
+    centre_check = manual["t07"]["centre_after_calibration"]
+    sample_ms = 1e3 / design["odr_hz"]
+    return {
+        "plate": {
+            "trigger_mg": thr,
+            "trigger_over_median_noise": thr / t06["median_mg"],
+            "trigger_over_noisiest": thr / t06["noisiest_mg"],
+            # A2 idles lower on the plate than on the breadboard
+            "a2_idle_drop_counts": bench_t09["idle_counts"][2] - plate["t09"]["idle_counts"][2],
+        },
+        "eval": {
+            "accuracy": right / n,
+            "accuracy_answered": right / answered,
+            "answered": answered,
+            "interval95": [low, high],
+            "mean_error_cm": sum(distances) / len(distances),
+            "zone_right": zone_right,
+            "weakest_zone": zone_right.index(min(zone_right)),
+            "second_over_largest": {"min": min(second), "median": median(second), "max": max(second)},
+            # the same 90 knocks decided again by the rule, with other ratios
+            "replay_by_ratio": {f"{r:.2f}": replay(ev["trials"], r) for r in (ev["settings"]["ratio"], 1.2, 1.3)},
+            # ... and with the gains that are on the board now. Those gains
+            # were changed after looking at these knocks: not a test.
+            "replay_board_now": replay(ev["trials"], manual["board_now"]["ratio"], [a / b for a, b in zip(now, was)]),
+            "gains_changed_since": [f"I{i}" for i in range(9) if now[i] != was[i]],
+            "gains_set_by_hand": [f"I{i}" for i in range(9) if now[i] != solver[i]],
+        },
+        "t07": {
+            "knocks": manual["t07"]["files_used"] * manual["t07"]["knocks_per_file"],
+            "i0_i4_off_pct": 100 * abs(centre_check["i0_over_i4"] - 1),
+            "i2_i6_off_pct": 100 * abs(centre_check["i2_over_i6"] - 1),
+        },
+        "study": {
+            "share": {key: count / study["knocks"] for key, count in study["correct"].items()},
+            "early_window_ms": study["early_window_samples"] * sample_ms,
+            "peak_within_ms": 2 * sample_ms,
+            "peak_within_share": study["own_sensor_peak_within_3_samples"] / study["knocks"],
+            "one_sample_late_share": study["correct_one_sample_late"] / study["knocks"],
+        },
+    }
+
+
 # --------------------------------------------------------------------------
 # Strings for the slides
 # --------------------------------------------------------------------------
@@ -809,7 +1082,12 @@ def thousands(n: int) -> str:
     return f"{n:,}".replace(",", "\u00a0")
 
 
-def display(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout: dict, c: dict) -> dict:
+def gain(value: float) -> str:
+    return f"{value:.3f}"
+
+
+def display(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout: dict, c: dict,
+            plate: dict, ev: dict, manual: dict) -> dict:
     t02, t03, t04, t05, t06 = (logs[k] for k in ("t02", "t03", "t04", "t05", "t06"))
     t09, t00 = status["t09"], status["t00"]
     t9 = logs["t09"]
@@ -961,7 +1239,10 @@ def display(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout
         # Benchmark 1
         "b1.floor_cm": f"{c['floor_cm']:.1f}",
         "b1.trigger_mg": f"{fw['trigger_mg']:.0f}",
-        "b1.ratio": f"{fw['guard_ratio']}",
+        "b1.ratio": f"{fw['guard_ratio']:.2f}",
+        "b1.fw_version": fw["version"],
+        "b1.early_ratio": f"{fw['early_rms']['guard_ratio']:.2f}",
+        "b1.early_samples": str(fw["early_rms"]["samples"]),
         "b1.refractory_ms": str(fw["refractory_ms"]),
         "b1.window_after_ms": f"{fw['window_after_ms']}",
         "lat.rest_ms": f"{lat['rest_of_window_ms']:.1f}",
@@ -987,7 +1268,128 @@ def display(design: dict, logs: dict, status: dict, page: dict, b1: dict, layout
         tag = f"guard.{'lo' if row['r'] == r_lo else 'hi'}_{'short' if row['spacing_cm'] == s_lo else 'long'}"
         d[f"{tag}.reach"] = f"{row['accept_within_cm']:.1f}"
         d[f"{tag}.band"] = f"{row['uncertain_band_cm']:.1f}"
+
+    # ---- the assembled plate, 16 December 2026 ----
+    p02, p05, p06, p09 = plate["t02"], plate["t05"], plate["t06"], plate["t09"]
+    e, t7c, st = c["eval"], c["t07"], c["study"]
+    t07, live, now, study = manual["t07"], manual["live"], manual["board_now"], manual["feature_study"]
+    spikes = status["spikes"]
+    busy = [rate for rate in p09["spikes_per_second"] if rate >= 10]   # A2 has almost none
+    sessions = {f"{x['ratio']:.2f}": x for x in live["sessions"] if x["gains"] == "solver"}
+    by_ratio = e["replay_by_ratio"]
+    d.update({
+        "p02.channels": f"{p02['channels_ok']} of {p02['channels']}",
+        "p05.knocks": str(p05["knocks"]),
+        "p05.saturated": str(p05["saturated_knocks"]),
+        "p05.worst_g": f"{p05['worst_peak_g']:.1f}",
+        "p05.worst_sensor": p05["worst_sensor"],
+        "p05.limit_g": f"{p05['saturation_limit_g']:.1f}",
+        "p05.reinit": str(p05["reinitialised"]),
+        "p05.rate_min": f"{p05['rate_min']:.1f}",
+        "p05.rate_max": f"{p05['rate_max']:.1f}",
+        "p06.median_mg": f"{p06['median_mg']:.2f}",
+        "p06.noisiest": p06["noisiest"],
+        "p06.noisiest_mg": f"{p06['noisiest_mg']:.2f}",
+        "p06.threshold_mg": f"{p06['threshold_mg']:.1f}",
+        "p06.trigger_x": f"{c['plate']['trigger_over_noisiest']:.0f}",
+        "p06.trigger_x_median": f"{c['plate']['trigger_over_median_noise']:.0f}",
+        "p09.idle_min": f"{min(p09['idle_counts']):.0f}",
+        "p09.idle_max": f"{max(p09['idle_counts']):.0f}",
+        "p09.rms_min": f"{min(p09['idle_rms']):.1f}",
+        "p09.rms_max": f"{max(p09['idle_rms']):.1f}",
+        "p09.knocks": str(p09["knocks"]),
+        "p09.rail_knocks": str(p09["knocks_at_adc_rail"]),
+        "p09.rail_channels": ", ".join(p09["channels_at_adc_rail"]),
+        "p09.spike_rate": f"{min(busy)}–{max(busy)}",
+        "p09.spike_max": str(max(p09["spike_largest_counts"])),
+        "p09.trigger_counts": str(p09["trigger_counts"]),
+        "p09.quiet_s": f"{p09['armed_before_first_knock_s']:.0f}",
+        "p09.a2_drop": f"{c['plate']['a2_idle_drop_counts']:.0f}",
+        "spike.false_knocks": str(spikes["false_knocks"]),
+        "spike.seconds": str(spikes["false_knock_seconds"]),
+        "spike.samples": str(spikes["trigger_samples"]),
+        # T7
+        "t7.runs": str(t07["files"]),
+        "t7.runs_used": str(t07["files_used"]),
+        "t7.per_run": str(t07["knocks_per_file"]),
+        "t7.knocks": str(t7c["knocks"]),
+        "t7.limit_pct": str(design["t7_spread_limit_pct"]),
+        "t7.i0_i4": f"{t07['centre_after_calibration']['i0_over_i4']:.3f}",
+        "t7.i2_i6": f"{t07['centre_after_calibration']['i2_over_i6']:.3f}",
+        "t7.i0_i4_off": f"{t7c['i0_i4_off_pct']:.1f}",
+        "t7.i2_i6_off": f"{t7c['i2_i6_off_pct']:.1f}",
+        "t7.corner_spread": f"{t07['centre_after_calibration']['corner_spread_pct']:.1f}",
+        "t7.cv_max": f"{t07['largest_cv_pct']:.1f}",
+        "t7.i3_mg": f"{t07['i3_response_mg']:.0f}",
+        "t7.i3_solver": gain(t07["gains_solver"][3]),
+        "t7.i3_now": gain(now["gains"][3]),
+        "t7.i4_solver": gain(t07["gains_solver"][4]),
+        "t7.i4_now": gain(now["gains"][4]),
+        "t7.by_hand": " and ".join(e["gains_set_by_hand"]),
+        # Benchmark 1 on the plate: the evaluation and the settings
+        "b1.eval_knocks": str(ev["knocks"]),
+        "b1.per_zone": str(ev["per_zone"]),
+        "b1.right": str(ev["correct"]),
+        "b1.unsure": str(ev["uncertain"]),
+        "b1.wrong": str(ev["wrong"]),
+        "b1.answered": str(e["answered"]),
+        "b1.pct": f"{100 * e['accuracy']:.1f}",
+        "b1.pct_answered": f"{100 * e['accuracy_answered']:.1f}",
+        "b1.ci_lo": f"{100 * e['interval95'][0]:.0f}",
+        "b1.ci_hi": f"{100 * e['interval95'][1]:.0f}",
+        "b1.cell_error_cm": f"{e['mean_error_cm']:.2f}",
+        "b1.weak_zone": str(e["weakest_zone"]),
+        "b1.weak_right": str(e["zone_right"][e["weakest_zone"]]),
+        "b1.eval_thr": f"{ev['settings']['thr_mg']:.0f}",
+        "b1.eval_ratio": f"{ev['settings']['ratio']:.2f}",
+        "b1.now_thr": f"{now['thr_mg']:.0f}",
+        "b1.now_ratio": f"{now['ratio']:.2f}",
+        "b1.changed_since": " and ".join(e["gains_changed_since"]),
+        "b1.restarts": str(ev["watchdog_restarts"]),
+        "b1.second_median_pct": f"{100 * e['second_over_largest']['median']:.0f}",
+        "b1.second_min_pct": f"{100 * e['second_over_largest']['min']:.0f}",
+        "b1.replay_r13": str(by_ratio["1.30"]["uncertain"]),
+        "b1.replay_r12": str(by_ratio["1.20"]["uncertain"]),
+        "b1.live_r13": f"{sessions['1.30']['uncertain']} of {sessions['1.30']['hits']}",
+        "b1.live_r12": f"{sessions['1.20']['uncertain']} of {sessions['1.20']['hits']}",
+        "b1.replay_now": "{correct} right, {uncertain} not sure, {wrong} wrong".format(**e["replay_board_now"]),
+        # the study of the T7 windows
+        "fs.knocks": str(study["knocks"]),
+        "fs.runs": str(study["files"]),
+        "fs.peak": str(study["correct"]["peak_whole_window"]),
+        "fs.peak_pct": f"{100 * st['share']['peak_whole_window']:.1f}",
+        "fs.energy": str(study["correct"]["energy_whole_window"]),
+        "fs.energy_pct": f"{100 * st['share']['energy_whole_window']:.1f}",
+        "fs.early": str(study["correct"]["energy_first_4_samples"]),
+        "fs.early_pct": f"{100 * st['share']['energy_first_4_samples']:.1f}",
+        "fs.early_ms": f"{st['early_window_ms']:.0f}",
+        "fs.early_samples": str(study["early_window_samples"]),
+        "fs.peak_within": str(study["own_sensor_peak_within_3_samples"]),
+        "fs.peak_within_ms": f"{st['peak_within_ms']:.0f}",
+        "fs.late": str(study["correct_one_sample_late"]),
+        "fs.late_pct": f"{100 * st['one_sample_late_share']:.1f}",
+        "fs.guard_ratio": f"{study['energy_guard']['ratio']}",
+        "fs.guard": "{correct} right, {uncertain} not sure, {wrong} wrong".format(**study["energy_guard"]),
+    })
+    for i in range(9):
+        d[f"gain.solver.{i}"] = gain(t07["gains_solver"][i])
+        d[f"gain.eval.{i}"] = gain(ev["settings"]["gains"][i])
+        d[f"gain.now.{i}"] = gain(now["gains"][i])
     return d
+
+
+def gains_table(ev: dict, manual: dict) -> dict:
+    """The three gain sets side by side; `changed` marks a value that differs
+    from the row above it."""
+    solver, evaluated, now = manual["t07"]["gains_solver"], ev["settings"]["gains"], manual["board_now"]["gains"]
+    rows = [("T7 solver", solver, solver), ("Evaluated, 15:29", evaluated, solver), ("On the board now", now, evaluated)]
+    return {
+        "sensors": [f"I{i}" for i in range(9)],
+        "rows": [
+            {"label": label, "values": [gain(v) for v in values], "changed": [v != b for v, b in zip(values, before)]}
+            for label, values, before in rows
+        ],
+    }
 
 
 def numbers_tex(d: dict) -> str:
@@ -1031,7 +1433,18 @@ def build() -> dict:
     design = parse_design()
     b1 = parse_benchmark1()
     layout = parse_layout(design)
+    plate = {
+        "t02": parse_t02(PLATE_LOGS["t02"]),
+        "t09": parse_t09(PLATE_LOGS["t09"], needs_result=False),   # ends after the fourth knock, no RESULT line
+        "t06": parse_t06(PLATE_LOGS["t06"]),
+        "t05": parse_t05(PLATE_LOGS["t05"]),
+    }
+    ev = parse_eval()
+    manual = parse_manual()
     c = calc(design, logs, status, page, b1, layout)
+    c.update(calc_plate(design, logs["t09"], plate, ev, manual))
+    tables = parse_tables()
+    tables["gains"] = gains_table(ev, manual)
     return {
         "meta": {
             "generated_by": "slides/progress-1/tools/build_numbers.py",
@@ -1043,18 +1456,23 @@ def build() -> dict:
                 "firmware/knock-bench/src/board.rs (pin map)",
                 "docs/app/benchmark1.md",
                 "host/live/README.md",
+                "docs/app/results/2026-12-16_152935_eval.json",
+                "slides/progress-1/data/manual.json (typed by hand; each entry names its source)",
             ],
         },
         "logs": logs,
+        "plate": plate,
+        "eval": {key: value for key, value in ev.items() if key != "trials"},
+        "manual": manual,
         "status": status,
         "t09_page": page,
         "design": design,
         "benchmark1": b1,
         "layout": layout,
         "calc": c,
-        "tables": parse_tables(),
-        "tests": test_status(logs, status),
-        "display": display(design, logs, status, page, b1, layout, c),
+        "tables": tables,
+        "tests": test_status(design, logs, status, plate, ev, manual),
+        "display": display(design, logs, status, page, b1, layout, c, plate, ev, manual),
     }
 
 

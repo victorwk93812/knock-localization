@@ -1,9 +1,12 @@
 # Progress demo 1: slide deck
 
-A reveal.js deck of 14 slides and 6 backup slides. reveal.js, KaTeX and the
+A reveal.js deck of 15 slides and 8 backup slides. State: 17 December 2026,
+after the assembly, the tests on the plate and the first evaluation of
+Benchmark 1 (16 December). reveal.js, KaTeX and the
 Inter font are in `vendor/`, so nothing is fetched while presenting. The
 figures are the shared set in [`/figures`](../../figures/README.md); the
-numbers come from the bench logs through `data/results.json`.
+numbers come from the bench logs and the evaluation file through
+`data/results.json`.
 
 All commands below run from the repository root.
 
@@ -30,21 +33,25 @@ slide says which.
 | `B` or `.` | black screen |
 
 The slide number is at the bottom right. Backup slides come after the
-"Backup" divider (slide 15): pin map 16, bill of materials 17, test list 18,
-ratio guard 19, breadboard layout 20.
+"Backup" divider (slide 16): pin map 17, bill of materials 18, test list 19,
+ratio guard 20, breadboard layout 21, ADC loading 22, latency budget 23.
 
 The speaker notes name the source of every statement. Two marks in them:
 
 - `VERIFY:` something the repository does not settle. Check it before saying it.
-- `TODO after first run`: a slot for a result that does not exist yet.
+
+Every slide says which of its numbers are measured, which are analysis of
+recordings and which have not run yet; keep that when editing.
 
 ## Before presenting
 
 1. Put the names on the title slide: see [Authors' names](#authors-names).
    Do not type them into `index.html`.
-2. Add the missing photos (`plate-after.jpg`, optionally `knock.jpg`): see
-   [media/photos/README.md](media/photos/README.md). The photos there now
-   show the state before assembly, and the captions say so.
+2. Take the four missing photos of the finished plate (`plate-after.jpg`,
+   `plate-underside.jpg`, `wiring.jpg`, `avatar.jpg`; optionally `knock.jpg`):
+   see [media/photos/README.md](media/photos/README.md). Until then slides 10
+   and 14 show grey frames with the file names. The photos there now show the
+   state before assembly, and the captions say so.
 3. Optional: put a recording at `media/demo.mp4`; see [media/README.md](media/README.md).
 4. Run the checks below and look at the PDF.
 
@@ -80,22 +87,22 @@ slides ignore it. "Claude (Anthropic)" after the names is part of
 
 `tools/authors.py` has its own tests: `python3 -m pytest tools -q`.
 
-## After the first run of Benchmark 1
+## What is still open on the slides
 
-The deck claims no accuracy and no latency. The slots are dashed coral boxes:
+Benchmark 1 has run; its result is on slides 2, 12 and 14. Still empty:
 
-| Where | What to put |
+| Where | Waits for |
 |---|---|
-| Slide 4, "Today" box | what has run by then |
-| Slide 11, last photo frame | `plate-after.jpg`; then reword the "before assembly" captions |
-| Slide 12, "Status" box | what has run on the hardware |
-| Slide 12, "Zone accuracy" | hit rate, number of knocks, where the log is |
-| Slide 12, "Latency" and the "to be measured" row | measured values from T12 |
-| Slide 13, the three lines and the box under them | what the demo shows |
+| Slide 10, three grey frames; slide 14, one | the photos named above |
+| Slide 23 (backup), dashed box and the "to be measured" row | T12: the end-to-end latency |
+| Slide 13 | the early RMS on the board: replace the analysis by a measured evaluation |
+| Slide 12, last sentence of the box | a full evaluation with the settings of the demo |
 
 Put new measured values into `tools/build_numbers.py` (read them from the
-log, add a test) and write `{{key}}` on the slide; do not type the number
-into `index.html`.
+log or the result file, add a test) and write `{{key}}` on the slide; do not
+type the number into `index.html`. A new evaluation goes to
+`docs/app/results/` with its `log` and `labels` fields reduced to file names
+(the script refuses a path there); point `EVAL` in the script at it.
 
 ## Numbers
 
@@ -108,11 +115,13 @@ python3 -m pytest slides/progress-1/tests -q         # extraction, arithmetic, f
 
 | Source | For |
 |---|---|
-| `docs/bench/results/*.log` (the valid ones) | bus scan, soak, throughput, rates, noise, piezo idle levels, the recovery run of 9 December |
-| `docs/bench/STATUS.md` | the piezo values of the first front end, which have no log; the range of the ADC's capacitance |
+| `docs/bench/results/*.log` (the valid ones) | bus scan, soak, throughput, rates, noise, piezo idle levels, the recovery run of 9 December; the four `_glued` logs of 16 December for the assembled plate |
+| `docs/app/results/2026-12-16_152935_eval.json` | Benchmark 1 on the plate: every knock of the evaluation, counted again by the script |
+| `data/manual.json` | typed by hand, each entry with its source: the T7 solver output, the first live sessions, the settings on the board, the study of the T7 windows. Their recordings are in `data/`, which git ignores |
+| `docs/bench/STATUS.md` | the piezo values of the first front end, which have no log; the range of the ADC's capacitance; the false knocks from the one-sample spikes |
 | `docs/bench/tests/t09_piezo_dc.md` | the ADC loading: first estimate, full model, the fit to each network |
 | `Final_Proposal_v2_EN.md` | design values, targets, tables, the test grid |
-| `docs/app/benchmark1.md` | settings and latency budget of the Benchmark 1 firmware |
+| `docs/app/benchmark1.md` | settings of the default build (the demo configuration), the early RMS behind its switch and that it has not run on the board, the latency budget |
 | `host/live/README.md` | the laptop program's reaction time |
 | `firmware/knock-bench/src/board.rs` | pin map |
 | `figures/plate-layout.tex` | piezo positions and foot size (defined there once) |
@@ -121,12 +130,16 @@ Values from prose are matched with regular expressions: if a sentence
 changes, the script stops with the name of the missing statement, so the
 deck cannot keep a number its source has dropped. All arithmetic (bus
 budget, filter corners, ADC loading, latency sums, ratio guard, the geometry
-factor of the arrival-time method) is in the `calc` function and nowhere
-else.
+factor of the arrival-time method) is in the `calc` function, and that on
+the plate's measurements (accuracy and its interval, the guard decided again
+with other ratios, shares of the study) in `calc_plate`, and nowhere else.
 
 On a slide, `{{t04.loop_max_ms}}` is replaced by the string under `display`
 in `results.json` when the deck loads; it also works inside formulas and
-notes. Tables with `data-table` are filled from `tables` and `tests`. Typed
+notes. Tables with `data-table` are filled from `tables` and `tests`; the
+charts with `data-chart` (bus budget, the evaluation's matrix of knocked
+against reported zone, the study's bars) are drawn from `calc`, `eval` and
+`manual`. Typed
 by hand are only counts that are part of the design's wording (nine sensors,
 four discs, 3 × 3 cells), component values in the circuit list, and
 addresses and pin names.
@@ -170,7 +183,7 @@ JSON.
 python3 slides/progress-1/tools/export_pdf.py     # -> slides/progress-1/out/progress-1.pdf
 ```
 
-One page per step (55 pages), so the PDF can be clicked through like the
+One page per step (65 pages), so the PDF can be clicked through like the
 deck. The committed PDF is the state of the last export; export again after
 any change. Photos that are missing appear as grey boxes in it too.
 
@@ -192,8 +205,9 @@ index.html         the slides
 css/deck.css       theme: colours, type, layouts
 js/deck.js         numbers, tables, bus chart, figure steps, photos, reveal set-up
 data/results.json  generated by tools/build_numbers.py
+data/manual.json   values typed by hand, with their sources (read by build_numbers.py)
 data/authors.local.json  names for the title slide; written by /tools/authors.py, ignored by git
-media/             photos/ (eight so far) and demo.mp4 (added by hand)
+media/             photos/ (eight so far, four more to take) and demo.mp4 (added by hand)
 tests/             pytest for the numbers
 tools/             build_numbers.py, check_deck.py, export_pdf.py, deckserver.py
 vendor/            reveal.js 6.0.2, KaTeX 0.19.1, Inter (with their licences)
