@@ -430,6 +430,19 @@ pub struct Drain<'a> {
     pub at: Instant,
 }
 
+/// One read of a sensor's FIFO into a buffer of the caller, see
+/// [`ImuArray::read_fifo_raw`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct RawRead {
+    /// FIFO_LENGTH in bytes as read before the burst.
+    pub level_bytes: u16,
+    /// MCU time right after FIFO_LENGTH was read.
+    pub at: Instant,
+    /// Bytes read into the buffer: `level_bytes`, or the buffer's length if
+    /// that is less.
+    pub len: usize,
+}
+
 /// Timing and outcome of one [`ImuArray::drain_round`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Round {
@@ -649,6 +662,72 @@ impl ImuArray {
             frames: fifo::frames(&self.buf[..n]),
             level_bytes,
             at,
+        })
+    }
+
+    /// Switch sensor `k` from the headerless FIFO frames that
+    /// [`ImuArray::init_sensor`] sets up to header mode, and empty its FIFO
+    /// (`knock_drivers::bmi160::Bmi160::set_fifo_header_mode`). Returns the
+    /// MCU time right after the flush: the FIFO fills from then on.
+    ///
+    /// For `knock_collect` only. [`ImuArray::drain`],
+    /// [`ImuArray::drain_up_to`] and [`ImuArray::drain_round`] parse
+    /// headerless frames and must not be used on a sensor in header mode;
+    /// read it with [`ImuArray::read_fifo_raw`]. [`ImuArray::init_sensor`]
+    /// puts a sensor back into headerless mode.
+    pub async fn set_header_mode<I, E>(&self, i2c: &mut I, k: usize) -> Result<Instant, Fault>
+    where
+        I: I2c<Error = BusError<E>>,
+        E: embedded_hal::i2c::Error,
+    {
+        self.select(i2c, k).await?;
+        sensor(k)
+            .set_fifo_header_mode(i2c)
+            .await
+            .map_err(Fault::from_bmi160)?;
+        Ok(Instant::now())
+    }
+
+    /// Read FIFO_LENGTH of sensor `k`: the level in bytes and the MCU time
+    /// right after it was read. The FIFO is not touched.
+    pub async fn fifo_level<I, E>(&self, i2c: &mut I, k: usize) -> Result<(u16, Instant), Fault>
+    where
+        I: I2c<Error = BusError<E>>,
+        E: embedded_hal::i2c::Error,
+    {
+        self.select(i2c, k).await?;
+        let level_bytes = sensor(k)
+            .fifo_len(i2c)
+            .await
+            .map_err(|e| Fault::Bus(classify(&e)))?;
+        Ok((level_bytes, Instant::now()))
+    }
+
+    /// Read what sensor `k`'s FIFO holds into `buf`, as bytes: FIFO_LENGTH,
+    /// then one burst of that many bytes (at most `buf.len()`). Nothing is
+    /// parsed and nothing is rounded to frames, so it serves either frame
+    /// format; in header mode a full FIFO is 1024 bytes, more than the
+    /// array's own buffer ([`DRAIN_BUF_LEN`]) holds.
+    pub async fn read_fifo_raw<I, E>(
+        &self,
+        i2c: &mut I,
+        k: usize,
+        buf: &mut [u8],
+    ) -> Result<RawRead, Fault>
+    where
+        I: I2c<Error = BusError<E>>,
+        E: embedded_hal::i2c::Error,
+    {
+        let (level_bytes, at) = self.fifo_level(i2c, k).await?;
+        let len = usize::from(level_bytes).min(buf.len());
+        sensor(k)
+            .read_fifo(i2c, &mut buf[..len])
+            .await
+            .map_err(|e| Fault::Bus(classify(&e)))?;
+        Ok(RawRead {
+            level_bytes,
+            at,
+            len,
         })
     }
 

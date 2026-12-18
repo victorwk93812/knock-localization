@@ -79,6 +79,11 @@ pub const ACC_RANGE_16G: u8 = 0x0C;
 /// `fifo_header_en` (bit 4) and `fifo_time_en` (bit 1) cleared: accelerometer
 /// frames only, headerless (datasheet §2.11.17).
 pub const FIFO_CONFIG_1_ACC_HEADERLESS: u8 = 0x40;
+/// FIFO_CONFIG_1 value for accelerometer frames in header mode:
+/// `fifo_acc_en` (bit 6) and `fifo_header_en` (bit 4) set, the rest cleared.
+/// Every frame then begins with a header byte (see [`crate::fifo_header`]).
+/// Set by [`Bmi160::set_fifo_header_mode`], not by [`Bmi160::init_accel_fifo`].
+pub const FIFO_CONFIG_1_ACC_HEADER: u8 = 0x50;
 
 /// Bits of ACC_RANGE that are defined (`acc_range`, bits 3:0; bits 7:4 are
 /// reserved, datasheet §2.11.12). The read-back check compares only these.
@@ -807,6 +812,28 @@ impl Bmi160 {
         Ok(u32::from_le_bytes([b[0], b[1], b[2], 0]))
     }
 
+    /// Switch a device configured by [`Bmi160::init_accel_fifo`] from
+    /// headerless frames to header mode: FIFO_CONFIG_1 ← 0x50, read back
+    /// (fails with [`Error::ConfigMismatch`]), then CMD ← 0xB0.
+    ///
+    /// The device empties its FIFO by itself when the mode changes
+    /// (datasheet §2.5.2.5); the flush makes that certain, so the FIFO
+    /// holds header-mode frames only from here on. Parse them with
+    /// [`crate::fifo_header::scan`].
+    pub async fn set_fifo_header_mode<I: I2c>(&self, i2c: &mut I) -> Result<(), Error<I::Error>> {
+        self.write_reg(i2c, reg::FIFO_CONFIG_1, FIFO_CONFIG_1_ACC_HEADER)
+            .await?;
+        self.verify_reg(
+            i2c,
+            reg::FIFO_CONFIG_1,
+            FIFO_CONFIG_1_ACC_HEADER,
+            FIFO_CONFIG_1_MASK,
+        )
+        .await?;
+        self.flush_fifo(i2c).await?;
+        Ok(())
+    }
+
     /// Discard the FIFO contents (CMD ← 0xB0); the FIFO configuration is kept.
     pub async fn flush_fifo<I: I2c>(&self, i2c: &mut I) -> Result<(), I::Error> {
         self.write_reg(i2c, reg::CMD, cmd::FIFO_FLUSH).await
@@ -1184,6 +1211,39 @@ mod tests {
         assert_eq!(
             block_on(imu.read_accel(&mut i2c)),
             Ok(Accel::new(16, -16, 2048))
+        );
+        i2c.done();
+    }
+
+    #[test]
+    fn header_mode_is_written_read_back_and_flushed() {
+        // fifo_acc_en (bit 6) and fifo_header_en (bit 4).
+        assert_eq!(
+            FIFO_CONFIG_1_ACC_HEADER,
+            FIFO_CONFIG_1_ACC_EN | FIFO_CONFIG_1_HEADER_EN
+        );
+        let imu = Bmi160::new(A);
+        // Reserved bit 0 set in the read-back: ignored.
+        let mut i2c = Mock::new(&[
+            Transaction::write(A, vec![0x47, 0x50]),
+            Transaction::write_read(A, vec![0x47], vec![0x51]),
+            Transaction::write(A, vec![0x7E, 0xB0]),
+        ]);
+        assert_eq!(block_on(imu.set_fifo_header_mode(&mut i2c)), Ok(()));
+        i2c.done();
+
+        // The bit did not stick: no flush.
+        let mut i2c = Mock::new(&[
+            Transaction::write(A, vec![0x47, 0x50]),
+            Transaction::write_read(A, vec![0x47], vec![0x40]),
+        ]);
+        assert_eq!(
+            block_on(imu.set_fifo_header_mode(&mut i2c)),
+            Err(Error::ConfigMismatch(ConfigMismatch {
+                reg: 0x47,
+                wrote: 0x50,
+                read: 0x40
+            }))
         );
         i2c.done();
     }

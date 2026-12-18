@@ -15,8 +15,12 @@ the plate was assembled, and `t02`, `t05`, `t06`, `t07`, `t09` and
 `knock_live` on the assembled plate on 16 December 2026; the saved logs and what each is worth are listed in
 [`docs/bench/results/README.md`](../docs/bench/results/README.md), the notes
 in [`docs/bench/STATUS.md`](../docs/bench/STATUS.md). The early-RMS build of
-`knock_live` ran on the plate on 17 December 2026. **Not run on hardware
-yet:** `t10`, `t13` and `knock_collect`.
+`knock_live` ran on the plate on 17 December 2026, and the first version of
+`knock_collect` on 18 December 2026: it triggered without a knock, because
+reading the accelerometers disturbs the piezo samples (`t09` and `t10`, which
+use the ADC alone, were clean on the plate the same evening). **Not run on hardware
+yet:** `t13`, and `knock_collect` as it is now (the sensor bus silent while
+it waits for a knock).
 
 ## Build and test
 
@@ -97,8 +101,10 @@ Collection mode for the Benchmark 2 dataset: per knock, `K:<n>,<src>,<t_ms>`,
 the raw accelerometer rows `I:…` (20 per sensor), the raw piezo rows `P:…`
 (1100) and `E:<n>,<imu_rows>,<piezo_rows>,<flags>` on the virtual COM port
 (921600 8N1); `# ready` when it is armed (LED2 on). Run it on battery. The
-piezo trigger is the master and the accelerometer FIFOs are read one sensor
-at a time between reads of the piezo stream; the settings are in
+piezo trigger is the master, and the sensor bus is silent while the firmware
+waits for a knock: the accelerometer windows are read from the sensors'
+FIFOs (header mode, overflowed) after the piezo window is complete; the
+settings are in
 `knock-app/src/collect/config.rs`, the line format, the timing budget and
 what to check on the first run in
 [`docs/app/collect.md`](../docs/app/collect.md). Code shared with
@@ -145,10 +151,11 @@ mutex.
 | Module | Contents |
 |---|---|
 | `Accel` (crate root) | One raw sample `{ x, y, z: i16 }`; `from_le_bytes`, `to_array`, `magnitude`. |
-| `bmi160` | `Bmi160::new(addr)`; `chip_id`, `check_chip_id`, `soft_reset`, `init_accel_fifo(i2c, delay)`, `check_fifo_fills(i2c, delay)`, `read_diagnostics` → `Diagnostics` (`Display` = one log line, `finding()`), `read_accel`, `fifo_len`, `read_fifo`, `read_fifo_frames`, `sensortime`, `flush_fifo`, `error_status`, `pmu_status`, `suspend_accel`; register constants in `bmi160::reg` / `bmi160::cmd`; `raw_to_mg_16g`, `sensortime_to_us`. |
+| `bmi160` | `Bmi160::new(addr)`; `chip_id`, `check_chip_id`, `soft_reset`, `init_accel_fifo(i2c, delay)`, `check_fifo_fills(i2c, delay)`, `read_diagnostics` → `Diagnostics` (`Display` = one log line, `finding()`), `read_accel`, `fifo_len`, `read_fifo`, `read_fifo_frames`, `set_fifo_header_mode` (FIFO_CONFIG_1 ← 0x50, for `knock_collect`), `sensortime`, `flush_fifo`, `error_status`, `pmu_status`, `suspend_accel`; register constants in `bmi160::reg` / `bmi160::cmd`; `raw_to_mg_16g`, `sensortime_to_us`. |
 | `tca9548a` | `Tca9548a::new(addr)`; `select(mask)`, `select_channel(k)`, `readback`, `disable_all`. |
 | `lsm6dsl` | `Lsm6dsl::new(addr)`; `who_am_i`, `init_accel` (416 Hz, ±16 g), `read_accel`; `raw_to_mg_16g`. |
 | `fifo` | `frames(&bytes)` iterates headerless 6-byte frames as `Accel`; `.remainder()` is the trailing partial frame. |
+| `fifo_header` | `scan(&bytes)` looks through a header-mode FIFO readout (7-byte frames `0x84` + sample, skip frame `0x40`, over-read marker `0x80`) and returns the newest run of frames with nothing between them, for a FIFO that has overflowed: `Scan::frames()`, `continues()`, `follows_on()`, `is_plain()`, and the counts of skip frames, resyncs and dropped frames. |
 | `stats` | `mean`, `rms`, `std_dev`, `peak_abs`, `peak_abs_dev`, `magnitude`, `onset_index(samples, baseline_len, k_sigma)`; generic over `i16` and `f32` slices. |
 | `scan` | `probe(i2c, addr)`, `scan(i2c)` (0x08–0x77), `scan_range`; result type `AddressSet`. |
 | `recovery` | `recover_bus(scl, sda, delay, half_period_us)`: 9 SCL pulses + STOP on two open-drain pins; returns `BusState`. |
@@ -157,7 +164,7 @@ mutex.
 | `running` | Streaming statistics: `Accum`, `AccelAccum` (mean, RMS, dynamic RMS without storing samples), `MinMaxMean`, `median`. |
 | `knock` | Knock capture: `SampleRing` (ring buffer with sample numbers and time anchor), `Baseline`, `Earliest`, `Refractory`, `extract_window`, `peak_dynamic`, `argmax`. |
 | `zone` | Benchmark 1 decision: `apply_gains`, `classify(scaled, ratio)` → `Decision` (`Zone(k)` / `Uncertain { first, second }` / `NoSignal`), `saturated(window)` (an axis ≥ 15.5 g); the lines of the live protocol as `Display` types `Banner`, `Hit`, `Feat`, `SaturatedNote`, with their maximum lengths. |
-| `collect` | Collection mode: the lines of the raw-window protocol as `Display` types (`Banner`, `Ready`, `Knock`, `ImuRow`, `PiezoRow`, `End` with `Flags`, the status lines `Status`, `Acquisition`, `Timing`) with their maximum lengths; `StreamClock` (MCU time of a piezo frame, lateness of a read); `imu_window` (cut a window around a trigger time out of a `SampleRing`); `newest_read_us`; `raw_to_mg`. |
+| `collect` | Collection mode: the lines of the raw-window protocol as `Display` types (`Banner`, `Ready`, `Knock`, `ImuRow`, `PiezoRow`, `End` with `Flags`, the status lines `Status`, `Acquisition`, `Fifos`, `Timing`) with their maximum lengths; `StreamClock` (MCU time of a piezo frame, lateness of a read); `RateEstimate` (a sensor's sample period from frames counted between two readouts); `imu_window` (cut a window around a trigger time out of a `SampleRing`, with that sensor's period); `raw_to_mg`. |
 | `piezo` | Four interleaved 12-bit channels: `frames`, `channel`, `deinterleave`, `IdleStats`, `SpikeCounter` (one-sample spikes), `Trigger` (per-channel baseline + threshold; fires on `TRIGGER_RUN` = 3 consecutive samples beyond it and reports the first, so one-sample spikes do not fire it; `scan` = `find` + `track` in one cheap pass), `Recorder` / `Window` (pre/post-trigger capture, optional peak-hold decimation after a 3-point median; `extend_waiting` takes a whole quiet buffer), `first_run`, `onset` + `onset_time_us` (k·σ for 3 samples in a row, interpolated, scan-skew corrected), `arrival_order`, `extremes` (flat-top / rail), `envelope`, `ring_down`. |
 
 `init_accel_fifo` sets the project configuration: soft reset, accelerometer
