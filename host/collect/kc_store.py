@@ -107,7 +107,7 @@ class RawLog:
     can continue a file (a resumed session): the times go on after the last
     one, and the index of the next entry is the number of entries there."""
 
-    def __init__(self, path: Path | str, t0: float, started: str | None = None) -> None:
+    def __init__(self, path: Path | str, t0: float, started: str | None = None, program: str = "knock_collect.py") -> None:
         self.path = Path(path)
         self.path.parent.mkdir(parents=True, exist_ok=True)
         started = started or time.strftime("%Y-%m-%d %H:%M:%S")
@@ -119,7 +119,7 @@ class RawLog:
         tail = "" if fresh or _ends_with_newline(self.path) else "\n"
         self._file = open(self.path, "a", encoding="utf-8", newline="\n", buffering=1)
         if fresh:
-            self._file.write(f"{sources.REMARK} host log of knock_collect.py, started {started}\n")
+            self._file.write(f"{sources.REMARK} host log of {program}, started {started}\n")
             self._file.write(f"{sources.REMARK} columns: seconds since the start, source, line (tab-separated)\n")
         else:
             self._file.write(f"{tail}{sources.REMARK} continued {started}\n")

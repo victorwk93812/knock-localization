@@ -14,11 +14,13 @@ for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS", "NUM
     if not _keep:
         os.environ[_name] = "4"
 
-# The host tools are flat modules in bench/, live/ and locate/ (see
+# The host tools are flat modules in bench/, live/, collect/ and locate/ (see
 # `pythonpath` in pyproject.toml); make them importable here as well.
 _HOST = Path(__file__).resolve().parent.parent
-for _dir in ("locate", "live", "bench"):
+for _dir in ("locate", "collect", "live", "bench"):
     sys.path.insert(0, str(_HOST / _dir))
+
+os.environ.setdefault("PYGAME_HIDE_SUPPORT_PROMPT", "1")
 
 import locate_cli  # noqa: E402
 

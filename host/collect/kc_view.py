@@ -110,14 +110,27 @@ def _fit(fonts: render.Fonts, text: str, size: float, color: Color, width: int) 
     return image
 
 
-def draw_plate(surface: pygame.Surface, lay: Layout, session: cs.Collector, now: float, theme: render.Theme, fonts: render.Fonts) -> None:
+def draw_plate_base(
+    surface: pygame.Surface,
+    lay: Layout,
+    theme: render.Theme,
+    fonts: render.Fonts,
+    frame: Color,
+    strongest: int | None = None,
+    peaks_mg: Sequence[float] | None = None,
+    clipped: Sequence[int] = (),
+) -> None:
+    """The plate without any session on it: the coloured frame, the cell
+    lines, the accelerometers (squares) and the piezo discs (circles), and
+    the caption that says where the breadboard is. `strongest` marks one
+    accelerometer (with its peak from `peaks_mg`), `clipped` the discs whose
+    input clipped. Shared with the live position display
+    (`locate/live_view.py`)."""
     plate, unit = lay.plate, lay.unit
-    phase = session.phase(now)
-    color = phase_color(phase, theme)
     line = max(2, int(0.4 * unit))
 
     # The frame: the colour that says wait or knock.
-    pygame.draw.rect(surface, color, plate.inflate(int(3.2 * unit), int(3.2 * unit)), border_radius=int(unit))
+    pygame.draw.rect(surface, frame, plate.inflate(int(3.2 * unit), int(3.2 * unit)), border_radius=int(unit))
     pygame.draw.rect(surface, theme.panel, plate)
     for k in (1, 2):
         x = plate.left + round(plate.width * k / 3)
@@ -127,22 +140,36 @@ def draw_plate(surface: pygame.Surface, lay: Layout, session: cs.Collector, now:
     pygame.draw.rect(surface, theme.ink, plate, line)
 
     # The parts under the plate, faint: accelerometers (squares), piezos (discs).
-    last = session.last.check if session.last is not None else None
     half = max(3, int(1.1 * unit))
     for k, pos in enumerate(kc_checks.SENSOR_POS_CM):
         x, y = to_px(plate, pos)
-        strongest = last is not None and last.strongest == k
+        marked = strongest == k
         box = pygame.Rect(x - half, y - half, 2 * half, 2 * half)
-        pygame.draw.rect(surface, theme.second if strongest else theme.grid, box, 0 if strongest else max(1, line // 2))
-        if strongest:  # of the last knock; under the square, between the rows of points
-            _blit(surface, fonts.text(f"I{k}  {last.peaks_mg[k]:.0f} mg", 2.6 * unit, theme.second), (x, y + half + 2), "midtop")
+        pygame.draw.rect(surface, theme.second if marked else theme.grid, box, 0 if marked else max(1, line // 2))
+        if marked and peaks_mg is not None:  # of the last knock; under the square, between the rows of points
+            _blit(surface, fonts.text(f"I{k}  {peaks_mg[k]:.0f} mg", 2.6 * unit, theme.second), (x, y + half + 2), "midtop")
         else:
-            _blit(surface, fonts.text(f"I{k}", 2.6 * unit, theme.muted), (x + half + 3, y), "midleft")
+            _blit(surface, fonts.text(f"I{k}", 2.6 * unit, theme.second if marked else theme.muted), (x + half + 3, y), "midleft")
     for k, pos in enumerate(kc_checks.PIEZO_POS_CM):
         x, y = to_px(plate, pos)
-        clipped = last is not None and k in last.clipped
-        pygame.draw.circle(surface, theme.bad if clipped else theme.grid, (x, y), half, max(1, line // 2))
-        _blit(surface, fonts.text(f"P{k}", 2.6 * unit, theme.bad if clipped else theme.muted), (x, y - half - 2), "midbottom")
+        bad = k in clipped
+        pygame.draw.circle(surface, theme.bad if bad else theme.grid, (x, y), half, max(1, line // 2))
+        _blit(surface, fonts.text(f"P{k}", 2.6 * unit, theme.bad if bad else theme.muted), (x, y - half - 2), "midbottom")
+
+    caption = "breadboard and cables along this edge  (the plate as seen from above)"
+    _blit(surface, _fit(fonts, caption, 2.8 * unit, theme.ink2, plate.width), (plate.centerx, plate.bottom + int(2.4 * unit)), "midtop")
+
+
+def draw_plate(surface: pygame.Surface, lay: Layout, session: cs.Collector, now: float, theme: render.Theme, fonts: render.Fonts) -> None:
+    plate, unit = lay.plate, lay.unit
+    phase = session.phase(now)
+    color = phase_color(phase, theme)
+    line = max(2, int(0.4 * unit))
+    last = session.last.check if session.last is not None else None
+    if last is None:
+        draw_plate_base(surface, lay, theme, fonts, color)
+    else:
+        draw_plate_base(surface, lay, theme, fonts, color, last.strongest, last.peaks_mg, last.clipped)
 
     # The points: a dot each, filled when its knocks are in, with the count.
     have, want = session.accepted_per_point(), session.quota_per_point()
@@ -181,9 +208,6 @@ def draw_plate(surface: pygame.Surface, lay: Layout, session: cs.Collector, now:
         box.clamp_ip(plate)
         pygame.draw.rect(surface, color, box, border_radius=int(0.5 * unit))
         _blit(surface, tag, box.center, "center")
-
-    caption = "breadboard and cables along this edge  (the plate as seen from above)"
-    _blit(surface, _fit(fonts, caption, 2.8 * unit, theme.ink2, plate.width), (plate.centerx, plate.bottom + int(2.4 * unit)), "midtop")
 
 
 def panel_lines(session: cs.Collector, now: float) -> list[tuple[str, str]]:

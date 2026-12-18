@@ -1,12 +1,18 @@
-# Benchmark 2 offline (`host/locate`)
+# Benchmark 2 (`host/locate`)
 
-From recorded knock sessions to the tables and figures of Benchmark 2
-(continuous (x, y), proposal §6 and §7): features, the Benchmark 1 baseline,
-methods 2a–2d, four kinds of split, metrics, PNGs. Laptop only; nothing here
-talks to the board.
+**Offline:** from recorded knock sessions to the tables and figures of
+Benchmark 2 (continuous (x, y), proposal §6 and §7): features, the
+Benchmark 1 baseline, methods 2a–2d, four kinds of split, metrics, PNGs.
+Full description (what each output means, which numbers are guesses, what is
+unverified): [`docs/app/benchmark2.md`](../../docs/app/benchmark2.md).
 
-The full description (what each output means, which numbers are guesses, what
-is unverified) is in [`docs/app/benchmark2.md`](../../docs/app/benchmark2.md).
+**Live:** `train` stores a fitted method, `live` shows the position of every
+knock from the `knock_collect` stream, `live-eval` measures the error at
+known points. Full description:
+[`docs/app/benchmark2-live.md`](../../docs/app/benchmark2-live.md).
+
+Laptop only. Only `live` and `live-eval` with `--port` touch the board, and
+they only read its serial port.
 
 > **No real session has been through this code yet.** It was written against
 > dataset format version 1 and a synthetic generator. Synthetic results prove
@@ -29,10 +35,22 @@ uv run python -m locate evaluate ../data/collect-synthetic --out ../data/locate/
 uv run python -m locate features ../data/collect/<session> --out ../data/locate/features.npz
 ```
 
+The live part (every option: `docs/app/benchmark2-live.md`):
+
+```sh
+uv run python -m locate train ../data/collect/<session>... --method 2d-knn-imu --out ../data/locate/model.npz
+uv run python -m locate live --port /dev/ttyACM0 --model ../data/locate/model.npz
+uv run python -m locate live-eval --port /dev/ttyACM0 --model ../data/locate/model.npz --person A
+uv run python -m locate live --sim --model <model>                      # no board: click on the plate
+uv run python -m locate to-log <session> --out <dir>                    # a session as a log to replay
+uv run python -m locate live-eval --replay <dir>/raw.log --model <model>
+```
+
 Options of `evaluate` (and `features`): `--gains` (c_0…c_8 from T7),
 `--band LOW HIGH` (band-pass before the onset search), `--times onset|xcorr`,
 `--onset-k-sigma`, `--onset-min-counts`, `--onset-guard`, `--main-set`,
-`--folds`, `--seed`, `--methods`, `--no-plots`, `--include-rejected`.
+`--folds`, `--seed`, `--methods`, `--imu-only`, `--no-plots`,
+`--include-rejected`.
 The full synthetic set takes about a minute; at most 4 threads are used.
 
 ## Files
@@ -48,13 +66,22 @@ The full synthetic set takes about a minute; at most 4 threads are used.
 | `metrics.py` | Mean / median / 90th percentile, derived zone accuracy, error per point, share without estimate |
 | `evaluation.py` | Runs everything, writes `results.json`, `results.md`, `predictions.npz` |
 | `figures.py` | Error heat map, error CDF, estimate scatter per split |
+| `trained.py` | `train`, `save`, `load`: a fitted method in a model file (plain arrays; fitted again and checked at load) |
+| `live_estimate.py` | One knock of the stream → position, or the reason why there is none |
+| `live_app.py`, `live_view.py` | `live`: state, terminal mode, window |
+| `live_eval.py` | `live-eval`: the guided run (a recorder session with an estimate), replay, score, figures |
+| `knock_stream.py` | `to-log`: a session as firmware lines |
 | `locate_cli.py`, `__main__.py` | The command line |
 
 The modules are flat, like `bench/` and `live/` (`pythonpath` in
-`pyproject.toml`). Tests: `host/tests/test_locate_*.py`, about 20 s.
+`pyproject.toml`). The live part imports the line parser, the session logic
+and the window of `host/collect`. Tests: `host/tests/test_locate_*.py`, about
+40 s.
 
 ## Adding a method
 
 Subclass `methods.Method`, set `name`, implement `fit(train)` (tune only on
 `train`) and `predict(knocks)` returning (N, 2) in cm with NaN rows where
-there is no estimate, and add it to `methods.default_methods`.
+there is no estimate, and add it to `methods.default_methods`. Set `inputs`
+to what `predict` reads (`"imu"`, `"tdoa"`, `"piezo_amp"`); `train` and
+`live` then work with it without further changes.

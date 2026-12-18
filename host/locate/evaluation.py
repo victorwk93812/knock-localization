@@ -48,8 +48,12 @@ class EvalConfig:
     main_set: str = "main"
     #: Arrival times used by 2c and 2d: "onset" or "xcorr".
     time_source: str = "onset"
-    #: Names of the methods to run; None = all.
+    #: Names of the methods to run (any of `methods.method_names()`); None =
+    #: the default rows.
     methods: tuple[str, ...] | None = None
+    #: Without names: only the methods that use the accelerometers alone
+    #: (`methods.imu_only_methods`), beside the reference line.
+    imu_only: bool = False
 
 
 @dataclass
@@ -114,7 +118,9 @@ def run(knocks: KnockSet, cfg: EvalConfig = EvalConfig(), factory: MethodFactory
 
     if factory is None:
         def factory() -> list[meth.Method]:
-            return meth.default_methods(cfg.seed, cfg.time_source)
+            if cfg.methods is not None:  # by name: the -imu rows can be asked for too
+                return meth.all_methods(cfg.seed, cfg.time_source)
+            return meth.default_methods(cfg.seed, cfg.time_source, cfg.imu_only)
 
     feature_cfg = cfg.features
     if cfg.time_source == "xcorr" and not feature_cfg.xcorr:

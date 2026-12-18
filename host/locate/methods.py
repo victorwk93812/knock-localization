@@ -75,6 +75,15 @@ class Method:
     """Base class. `name` is the row label in tables and file names."""
 
     name = "method"
+    #: What `predict` reads from a knock: "imu" (accelerometer amplitudes),
+    #: "tdoa" (piezo arrival times), "piezo_amp" (piezo peaks), "label" (the
+    #: true position: a reference line, not usable on a new knock).
+    inputs: tuple[str, ...] = ("imu",)
+
+    @property
+    def imu_only(self) -> bool:
+        """True if the method works from the accelerometers alone."""
+        return tuple(self.inputs) == ("imu",)
 
     def fit(self, train: Table) -> "Method":
         return self
@@ -97,6 +106,7 @@ class Floor(Method):
     It reads the label, so it is a reference line, not a method."""
 
     name = "floor"
+    inputs = ("label",)
 
     def predict(self, knocks: Table) -> np.ndarray:
         return geometry.cell_centre(geometry.zone_of(knocks.xy_cm))
@@ -380,6 +390,7 @@ class Tdoa(Method):
     """
 
     name = "2c"
+    inputs = ("tdoa",)
 
     def __init__(self, source: str = "onset", min_arrivals: int = 3, v_m_s: float | None = None, name: str | None = None):
         if source not in ("onset", "xcorr"):
@@ -487,6 +498,7 @@ class Regression(Method):
         self.seed = seed
         self.inner_folds = inner_folds
         self.name = name or f"2d-{model}"
+        self.inputs = self.blocks
         self.columns_: dict[str, np.ndarray] = {}
         self.info_: dict = {}
         self.estimator_ = None
@@ -615,8 +627,29 @@ class Regression(Method):
         return {"model": self.model, "blocks": list(self.blocks), "clipped": self.clipped, **self.info_}
 
 
-def default_methods(seed: int = 0, time_source: str = "onset") -> list[Method]:
-    """The rows of the results table, in ladder order."""
+#: Ending of the names of the 2d rows that use the accelerometers only.
+IMU_SUFFIX = "-imu"
+
+
+def imu_only_methods(seed: int = 0) -> list[Method]:
+    """The methods that use nothing but the nine accelerometer amplitudes:
+    the fallback if the piezo inputs turn out unusable. Benchmark 1, 2a and
+    2b are that already; of 2d, the three models restricted to the block
+    "imu" (`2d-knn-imu`, `2d-gp-imu`, `2d-mlp-imu`)."""
+    return [
+        Benchmark1(),
+        Centroid(),
+        AmplitudeModel(),
+        AmplitudeModel(fit_offsets=True, name="2b+gains"),
+        *[Regression(model, blocks=("imu",), seed=seed, name=f"2d-{model}{IMU_SUFFIX}") for model in ("knn", "gp", "mlp")],
+    ]
+
+
+def default_methods(seed: int = 0, time_source: str = "onset", imu_only: bool = False) -> list[Method]:
+    """The rows of the results table, in ladder order. With `imu_only`: the
+    reference line and the methods of `imu_only_methods`."""
+    if imu_only:
+        return [Floor(), *imu_only_methods(seed)]
     return [
         Floor(),
         Benchmark1(),
@@ -628,3 +661,23 @@ def default_methods(seed: int = 0, time_source: str = "onset") -> list[Method]:
         Regression("gp", time_source=time_source, seed=seed),
         Regression("mlp", time_source=time_source, seed=seed),
     ]
+
+
+def all_methods(seed: int = 0, time_source: str = "onset") -> list[Method]:
+    """Every method that can be named: the default rows, then the
+    accelerometer-only rows of 2d."""
+    rows = default_methods(seed, time_source)
+    names = {m.name for m in rows}
+    return rows + [m for m in imu_only_methods(seed) if m.name not in names]
+
+
+def method_names() -> list[str]:
+    return [m.name for m in all_methods()]
+
+
+def make_method(name: str, seed: int = 0, time_source: str = "onset") -> Method:
+    """A fresh, unfitted method by its name."""
+    for method in all_methods(seed, time_source):
+        if method.name == name:
+            return method
+    raise ValueError(f"unknown method '{name}'; known: {', '.join(method_names())}")

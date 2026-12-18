@@ -310,6 +310,7 @@ class RawKnock:
     piezo_rows: int = 0
     end: KnockEnd | None = None
     problems: list[str] = field(default_factory=list)
+    t_end: float | None = None  # arrival time of the line that finished it
 
     def problem(self, text: str) -> None:
         if text not in self.problems:
@@ -341,6 +342,21 @@ class RawKnock:
             have[sensor] += 1
         return [i for i in range(SENSORS) if have[i] != want]
 
+    def imu_arrays(self) -> tuple[np.ndarray, np.ndarray] | None:
+        """(imu_mg (9, S, 3) float32, imu_t_us (9, S) float32) with NaN for
+        the samples that did not arrive, or None without a settings line.
+        Unlike `arrays` this does not need the piezo window (a knock that an
+        accelerometer triggered has none)."""
+        s = self.settings
+        if s is None:
+            return None
+        imu_mg = np.full((SENSORS, s.imu_samples, 3), np.nan, dtype=np.float32)
+        imu_t = np.full((SENSORS, s.imu_samples), np.nan, dtype=np.float32)
+        for (sensor, sample), (t_us, x, y, z) in self.imu.items():
+            imu_mg[sensor, sample + s.imu_pre] = (x, y, z)
+            imu_t[sensor, sample + s.imu_pre] = t_us
+        return imu_mg, imu_t
+
     def arrays(self) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
         """(imu_mg (9, S, 3) float32, imu_t_us (9, S) float32, piezo (W, 4)
         int16), or None if the knock is not `fillable`."""
@@ -348,11 +364,9 @@ class RawKnock:
             return None
         s = self.settings
         assert s is not None
-        imu_mg = np.full((SENSORS, s.imu_samples, 3), np.nan, dtype=np.float32)
-        imu_t = np.full((SENSORS, s.imu_samples), np.nan, dtype=np.float32)
-        for (sensor, sample), (t_us, x, y, z) in self.imu.items():
-            imu_mg[sensor, sample + s.imu_pre] = (x, y, z)
-            imu_t[sensor, sample + s.imu_pre] = t_us
+        imu = self.imu_arrays()
+        assert imu is not None
+        imu_mg, imu_t = imu
         piezo = np.empty((s.piezo_samples, PIEZOS), dtype=np.int16)
         for sample, counts in self.piezo.items():
             piezo[sample + s.piezo_pre] = counts
@@ -380,10 +394,11 @@ class KnockAssembler:
         self.open = RawKnock(log_line, t, self.settings)
         return self.open
 
-    def _close(self, problem: str | None = None) -> list[RawKnock]:
+    def _close(self, problem: str | None = None, t: float | None = None) -> list[RawKnock]:
         knock, self.open = self.open, None
         if knock is None:
             return []
+        knock.t_end = t
         if problem:
             knock.problem(problem)
         self._check(knock)
@@ -417,15 +432,15 @@ class KnockAssembler:
         if isinstance(event, (Status, Comment)):
             return []
         if isinstance(event, Settings):
-            done = self._close("no E line")
+            done = self._close("no E line", t)
             if self.settings is not None and event.sizes() != self.settings.sizes():
                 self.settings_changes += 1
             self.settings = event
             return done
         if isinstance(event, Ready):
-            return self._close("no E line")
+            return self._close("no E line", t)
         if isinstance(event, KnockStart):
-            done = self._close("no E line")
+            done = self._close("no E line", t)
             knock = self._start(log_line, t)
             knock.n, knock.src, knock.t_ms = event.n, event.src, event.t_ms
             return done
@@ -455,7 +470,7 @@ class KnockAssembler:
             return []
         if isinstance(event, KnockEnd):
             knock.end = event
-            return self._close()
+            return self._close(t=t)
         return []
 
     def finish(self) -> list[RawKnock]:

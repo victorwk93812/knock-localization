@@ -314,18 +314,46 @@ def piezo_features(piezo: np.ndarray, piezo_pre: int, rate_hz: float, cfg: Featu
     }
 
 
-def extract(knocks: KnockSet, cfg: FeatureConfig = FeatureConfig()) -> Features:
-    """All features of all knocks, from the raw windows."""
+def extract_windows(
+    imu_mg: np.ndarray,
+    piezo: np.ndarray | None,
+    imu_pre: int,
+    piezo_pre: int,
+    piezo_hz: float,
+    cfg: FeatureConfig = FeatureConfig(),
+) -> Features:
+    """All features of N knocks from their raw windows: `imu_mg` (N, 9, S, 3)
+    in mg, `piezo` (N, W, 4) in counts. The one place where features are
+    computed: the offline pipeline (`extract`) and the live estimate
+    (`live_estimate.py`) both call it.
+
+    `piezo` = None: knocks without a piezo window (the firmware's `no_piezo`).
+    Every piezo feature is then NaN and no channel counts as clipped."""
     gains = cfg.gain_array()
-    imu = imu_features(knocks.imu_mg, knocks.imu_pre)
-    piezo = piezo_features(knocks.piezo, knocks.piezo_pre, knocks.piezo_hz, cfg)
+    imu = imu_features(imu_mg, imu_pre)
+    if piezo is None:
+        blank = np.full((len(imu["amp"]), geometry.PIEZOS), np.nan)
+        piezo_part = {
+            "onset_us": blank,
+            "xcorr_us": blank.copy(),
+            "piezo_peak": blank.copy(),
+            "piezo_clipped": np.zeros(blank.shape, dtype=bool),
+            "band_energy": blank.copy(),
+        }
+    else:
+        piezo_part = piezo_features(piezo, piezo_pre, piezo_hz, cfg)
     return Features(
         amp=imu["amp"] * gains,
         z_peak=imu["z_peak"] * gains,
         energy=imu["energy"] * gains**2,
         imu_saturated=imu["imu_saturated"],
-        **piezo,
+        **piezo_part,
     )
+
+
+def extract(knocks: KnockSet, cfg: FeatureConfig = FeatureConfig()) -> Features:
+    """All features of all knocks, from the raw windows."""
+    return extract_windows(knocks.imu_mg, knocks.piezo, knocks.imu_pre, knocks.piezo_pre, knocks.piezo_hz, cfg)
 
 
 def summary(features: Features) -> dict:
