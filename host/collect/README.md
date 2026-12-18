@@ -293,6 +293,7 @@ person = json.load(open("data/collect/<session>/session.json"))["person"]
 | `kc_sim.py` | The simulated firmware, and damage as on the serial link |
 | `kc_view.py` | Drawing of the window |
 | `kc_summary.py` | `summary` |
+| `kc_figures.py` | Not part of the recorder: a plot of one recorded knock (`kc_figures.py knock <session>`), and the figures of the step-by-step guide [`docs/app/benchmark2-guide.md`](../../docs/app/benchmark2-guide.md) |
 | `kc_paths.py` | Makes `host/live` and `host/bench` importable; where the data goes |
 
 The serial reader, the log format, the colours and status rows, the plate

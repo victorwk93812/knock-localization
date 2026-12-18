@@ -10,9 +10,9 @@ page that tells how to do it.
 |---|---|---|
 | M1 | Module preparation; breadboard bring-up (t00–t06, t09) | Done; results in [bench/STATUS.md](bench/STATUS.md) |
 | M2 | Plate assembly; tests on the plate | Assembled; t02, t09, t06, t05 and T7 ran on 16 December (T7 missed its symmetry criterion); t10 open |
-| M3 | Collection mode; record the dataset | Software written, **never run on the board**; no data yet |
+| M3 | Collection mode; record the dataset | Software written, **never run on the board**; no data yet. Step by step: [app/benchmark2-guide.md](app/benchmark2-guide.md) |
 | M4 | Benchmark 1 live with the avatar | Ran on the board on 16 December: 93.3 % of 90 knocks, target 95 %; the early RMS ran on 17 December and showed no clear advantage (86.7 % against 85.6 % in the same session) |
-| M5 | Benchmark 2 methods offline; best one live | Offline pipeline written, tested on synthetic data only; live part not started |
+| M5 | Benchmark 2 methods offline; best one live | Offline pipeline written, tested on synthetic data only; live part not started. Running the evaluation and reading its outputs: [app/benchmark2-guide.md](app/benchmark2-guide.md), section 7 |
 | M6 | Evaluation, report, rehearsal | Report and slides drafted; result slots empty |
 
 ## Order of work
@@ -79,8 +79,11 @@ Not needed for step 2. Needed before step 5 is trusted.
 
 ### 4. Collection mode, first run
 
+**Follow [app/benchmark2-guide.md](app/benchmark2-guide.md), section 2**: the
+flash command, the checklist with the expected values and what to do when
+one differs, and the short session. The references behind it are
 [app/collect.md](app/collect.md) (firmware) and `host/collect/README.md`
-(recorder).
+(recorder). In short:
 
 1. Flash `knock_collect`, on battery. Read the three `# status` lines against
    "First run: what to look at": no lost ADC samples, no FIFO overflows, the
@@ -97,6 +100,12 @@ Not needed for step 2. Needed before step 5 is trusted.
 
 Proposal §7.1. On battery, plate and wires as they will stay
 ([assembly.md](bench/assembly.md), "Keep fixed from now on").
+
+**Follow [app/benchmark2-guide.md](app/benchmark2-guide.md)**: section 3 has
+the plate with the 35 points and a 1:1 template to print, section 4 the
+sessions in order with the command for each and which are the minimum,
+sections 5 and 6 what to do during and after a session, section 8 what to
+keep.
 
 | Set | Content |
 |---|---|
