@@ -5,11 +5,14 @@ for every knock it sends the **raw accelerometer window of all nine sensors and
 the raw piezo window of all four discs, from the same knock**. Nothing is
 computed on the board.
 
-> **Not run on hardware.** It builds; the line formats, the window cutting, the
-> time alignment and the trigger's fast path are unit-tested on a PC. The loop
-> that runs both acquisitions at once has only been read and budgeted, not run.
-> The firmware reports the numbers the budget rests on; see
-> [First run](#first-run-what-to-look-at).
+> **This version has not run on hardware.** The first version ran on the
+> assembled plate on 18 December 2026 and triggered without a knock; see
+> [Why the sensor bus is silent](#why-the-sensor-bus-is-silent-while-armed).
+> What replaced it builds, and the line formats, the reading of an overflowed
+> FIFO, the placing of the window and the trigger's fast path are unit-tested
+> on a PC. How the BMI160 behaves when its FIFO overflows is taken from the
+> datasheet and has not been seen on these modules. The firmware reports the
+> numbers that decide it; see [First run](#first-run-what-to-look-at).
 
 **Collect on battery.** The piezo trigger does not reject the 50/60 Hz
 interference a laptop charger puts on the inputs (`docs/bench/STATUS.md`, notes
@@ -37,26 +40,127 @@ array should pass t02 and t04, and the front end t09, before the first run.
    armed, the stream is searched for the trigger: a channel more than **60
    counts** from its baseline for **3 samples in a row** (as t09 and t10). The
    last 11 ms are kept in memory all the time.
-2. Between two reads of the piezo stream (every 10.24 ms) **one**
-   accelerometer's FIFO is read into that sensor's history. The nine sensors
-   take turns; each is read about every 92 ms.
+2. While it waits, the firmware **does not talk to the accelerometers at
+   all**. They keep sampling into their FIFOs, which are full after 365 ms and
+   then overwrite their oldest samples: a FIFO always holds its sensor's last
+   365 ms.
 3. On a trigger: the piezo window (−1 ms … +10 ms, 1100 frames) is completed.
-   50 ms after the trigger all nine FIFOs are read in full, and each sensor's
-   window (4 samples before and 16 from the trigger time on, −10 ms … +37.5 ms)
-   is cut out of its history.
+   50 ms after the trigger the nine FIFOs are read, one after the other (about
+   0.3 s), and each sensor's window (4 samples before and 16 from the trigger
+   time on, −10 ms … +37.5 ms) is cut out of what its FIFO held.
 4. The knock is sent: `K`, 180 `I` rows, 1100 `P` rows, `E`. About 0.4 s.
-5. The FIFOs are emptied, the piezo stream is restarted and the baseline taken
-   again; when the inputs have been quiet for 50 ms and 300 ms have passed
-   since the trigger, the firmware arms and sends `# ready`.
+5. Sensors that failed are looked after, the piezo stream is restarted and
+   the baseline taken again; when the inputs have been quiet for 50 ms and
+   300 ms have passed since the trigger, the firmware arms and sends
+   `# ready`: about 0.85 s after the knock. From the restart of the stream to
+   the end of the next knock's piezo window there is no transfer on the
+   sensor bus.
 
-If an accelerometer sees more than **300 mg** while armed and the piezo trigger
-does not fire within 5 ms of that sample, the knock is sent all the same, with
-`I<k>` as its source and **no piezo rows** (flag `no_piezo`): the piezo samples
-of that moment are gone by the time the accelerometer is read. Such a knock
-tells that the piezo trigger missed one.
+A knock that the piezo trigger misses is not recorded. (The first version
+sent such a knock as `K:<n>,I<k>,…` without piezo rows when an accelerometer
+saw more than 300 mg. That needs the accelerometers read while armed, so it
+is gone; see below.)
 
 It runs until the board is reset. There is no button handling and it takes no
 commands.
+
+## Why the sensor bus is silent while armed
+
+On 18 December 2026 the first version ran on the assembled plate. It read one
+accelerometer FIFO every 10 ms while it waited for a knock, and with nobody
+at the plate it reported a knock every few seconds. The recorded windows show
+why: a piezo channel sits within ±2 counts of its baseline, then for several
+milliseconds (the length of one FIFO read at 400 kHz) carries a pattern that
+repeats every 3 samples, some tens of counts with single samples of 90 to
+190, and is quiet again at once. All four channels show it. t09 and t10, which
+run the ADC with no traffic on the bus, were clean on the same plate the same
+evening. So traffic on I2C1 disturbs the piezo samples. The cause on the
+hardware side is not known (wiring, ground, the bus edges meeting the ADC's
+sample time), and the hardware does not change before the final.
+
+Beyond the false triggers this had two more effects: every real knock's piezo
+window contained the burst of the FIFO read that happened to run, which
+corrupts onset times; and the trigger search took 4 ms per buffer instead of
+1 ms, because the bursts push it off its fast path.
+
+The firmware therefore keeps the bus silent from the restart of the piezo
+stream (from which the baseline is taken) until the piezo window of the next
+knock is complete, and gets the accelerometer samples of the knock out of the
+FIFOs afterwards.
+
+### Reading a FIFO that has overflowed
+
+While the firmware waits, the FIFOs overflow. The BMI160 datasheet
+(BST-BMI160-DS000-09, §2.5.2.1) says: "In the case of overflows the FIFO will
+overwrite the oldest data. A skip frame will be prepended at the next FIFO
+readout if the available FIFO space falls below the maximum size frame." So
+the newest samples are there. What the datasheet does not say is that the
+data left after an overwrite begin on a frame boundary, or what a read
+returns that is under way when the next sample arrives and needs room. In
+the headerless format the bench tests and `knock_live` use (6 bytes per
+sample, nothing else), a slip of one byte would turn every sample into
+nonsense, and nothing in the bytes would show it.
+
+`knock_collect` therefore switches each sensor's FIFO to **header mode**
+(FIFO_CONFIG_1 = 0x50) after the usual set-up. Every sample then begins with
+the byte `0x84`, a skip frame is `0x40` and a count, and reading past the end
+gives `0x80`. The firmware checks every frame, takes the newest run of frames
+with nothing between them, and finds the frames again after bytes that are no
+frame (`resyncs`). A frame costs 7 bytes, so a FIFO holds 146 samples (365 ms)
+instead of 170. The skip frame is only available in this mode.
+
+Each sensor is read twice in a row:
+
+1. the FIFO as it is: 1024 bytes when full, 23 ms on the bus. About 11 new
+   samples arrive meanwhile. If the chip does something odd when a sample
+   arrives during a read of a full FIFO, it does it at the old end of the
+   data, which is not needed;
+2. at once what arrived meanwhile (about 12 samples). The FIFO has room now,
+   so this is an ordinary read, as every bench test does it, and its time
+   stamp is the one that counts: the newest sample was taken at most 2.5 ms
+   before the FIFO level was read.
+
+If the second read is not frames from its first byte to its last, or the
+first ends in bytes that are no frame, the sensor has no rows for that knock
+(`imu_short` and `fifo_overflow`). A skip frame at the start of the second
+read is accepted and logged: a sample that arrives just as the first read
+begins still meets a full FIFO.
+
+### Placing the window, and each sensor's sample period
+
+FIFO frames carry no time stamps. As before, the newest frame of a readout is
+taken to have the time at which the FIFO level was read, and the window's
+sample 0 is the frame nearest to the trigger time, counted back from there.
+What changed is how far back that is. Earlier a FIFO was read every 92 ms and
+the trigger sample was 20 to 44 frames before the newest. Now the stamp is
+taken when the sensor's turn comes, about 80 ms after the trigger for I0 and
+330 ms for I8: 32 to 131 frames.
+
+Over that distance the module's own sample rate matters. The modules on the
+bench ran from 2.9 % slow to 1.2 % fast (t05), and 2.9 % of 131 frames is 3.8
+frames: with the nominal 2.5 ms the window of I8 could sit 4 samples early or
+2 late, and a window that is late has the knock in the 4 samples the host
+uses as the sensor's baseline.
+
+So the firmware measures each sensor's period, by counting: a FIFO that was
+read to its end at one moment is asked for its level 300 ms later, which
+tells how many samples arrived in those 300 ms, to one sample. That is done
+once before the firmware first arms (it adds 0.3 s to the start-up) and after
+every knock, while the piezo rows go out; the measurements are summed (with
+slow forgetting, so the estimate follows the temperature). One measurement is
+good to 0.35 % RMS, five to 0.15 %. The windows are placed with that period,
+and the `t_us` of a sensor's `I` rows are that period apart. `period_us` in
+the status line shows the nine values.
+
+| | First version | Now |
+|---|---|---|
+| Time stamp of the newest frame | 0 to 2.5 ms late | the same |
+| Frames from the stamp back to the trigger | 20 to 44 | 32 (I0) to 131 (I8) |
+| Error from a module 2.9 % off, with 2.5 ms | 0.6 to 1.3 samples | 0.9 to 3.8 samples |
+| The same with the measured period | not measured | 0.1 to 0.5 samples after one measurement, under 0.2 after five |
+
+The windows are thus aligned to the trigger and to each other to about ±1
+sample, as before; the piezos give the arrival times.
 
 ## Lines on the virtual COM port
 
@@ -66,8 +170,9 @@ Text lines ending in `\n`. The exact text is fixed by unit tests in
 ```text
 # knock_collect 0.2.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
 # status sensors=111111111 state=armed knocks=0 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
-# status acq adc_lost=0 adc_overruns=0 fifo_overflows=0 imu_short=0 visits_skipped=0 partial_reads=0 fifo_max=41
-# status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 visit_us=6890/7420 align_us=1498 copy_us=1004
+# status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2573,2548,2500,2470,2500,2500,2531,2500
+# status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,146 tail=12,12,13,12,12,12,12,13,12
+# status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 readout_us=268400/271900 align_us=1498 copy_us=1004
 # ready
 K:1,P2,81234
 I:0,-4,-10830,12,-31,1002
@@ -81,13 +186,13 @@ E:1,180,1100,ok
 | Line | Meaning |
 |---|---|
 | `# knock_collect <version> thr_counts=<u> thr_mg=<f> imu_pre=<u> imu_post=<u> imu_hz=400 piezo_pre=<u> piezo_post=<u> piezo_hz=100000` | The settings. `thr_mg` has one decimal. Sent at start-up, before the sensors are set up, and again every 5 s while no knock is being handled. |
-| `# status …` | Three lines after every settings line, see [Status lines](#status-lines). |
+| `# status …` | Four lines after every settings line, see [Status lines](#status-lines). Free text for the recorder; the fields changed with this version. |
 | `# ready` | The firmware is armed. Sent every time it arms: once at start-up, after every knock (after its `E` line), and after every pause. |
-| `K:<n>,<src>,<t_ms>` | Knock `n` (from 1) begins. `src` = `P0`…`P3` (the piezo channel that fired) or `I0`…`I8` (the accelerometer that saw it, when the piezo trigger did not fire). `t_ms` = MCU time of the trigger in ms since start. |
-| `I:<sensor>,<sample>,<t_us>,<x_mg>,<y_mg>,<z_mg>` | One accelerometer sample. `sensor` 0…8; `sample` −4…15, 0 = the sample nearest to the trigger time; `t_us` = the sample's reconstructed time relative to the trigger time in µs (signed); x, y, z in whole mg (rounded), gravity included. 20 rows per sensor, sensors in order. A sensor that is absent or has no complete window has no rows. |
+| `K:<n>,<src>,<t_ms>` | Knock `n` (from 1) begins. `src` = `P0`…`P3`, the piezo channel that fired. (`I0`…`I8` is still part of the format, for an accelerometer as the source; this version does not send it.) `t_ms` = MCU time of the trigger in ms since start. |
+| `I:<sensor>,<sample>,<t_us>,<x_mg>,<y_mg>,<z_mg>` | One accelerometer sample. `sensor` 0…8; `sample` −4…15, 0 = the sample nearest to the trigger time; `t_us` = the sample's reconstructed time relative to the trigger time in µs (signed), the rows of one sensor that sensor's measured period apart (about 2500); x, y, z in whole mg (rounded), gravity included. 20 rows per sensor, sensors in order. A sensor that is absent or has no complete window has no rows. |
 | `P:<sample>,<a0>,<a1>,<a2>,<a3>` | One piezo frame in ADC counts (0…4095). `sample` −100…999; sample 0 is the trigger frame (the first of the 3 samples). 10 µs per frame; channel k is sampled 2.5 µs × k after channel 0. Either all 1100 rows or none. |
 | `E:<n>,<imu_rows>,<piezo_rows>,<flags>` | Knock `n` is complete. The row counts are the rows that were sent. `flags`: `ok`, or words joined by `+`, see [Flags](#flags). |
-| `# paused <reason>` | The firmware left the armed state without a knock: `adc_lost` (piezo samples were lost), `sensor_init` (a sensor is being set up again, about 42 ms), `bus` (the sensor bus hung and is being recovered). Knocks are not recorded until the next `# ready`. |
+| `# paused <reason>` | The firmware left the armed state without a knock: `adc_lost` (piezo samples were lost). Knocks are not recorded until the next `# ready`. (`sensor_init` and `bus` no longer occur: the sensors are only talked to after a knock, when the firmware is not armed anyway.) |
 | `# waiting: …` | With the settings line, while the firmware has not been able to arm for 3 s: the piezo inputs are not quiet. |
 | `# restarted by the watchdog: …` | Once after a reset by the watchdog. |
 | `# error …` | The piezo acquisition did not start, or stopped. In the second case the watchdog resets the board. |
@@ -104,6 +209,8 @@ Rules the recorder can rely on:
 - A knock has **1100 piezo rows or none**. None means `no_piezo` (see the
   flags); a recorder that asks for the full window counts such a knock as
   damaged, which is right for the dataset.
+- The line formats of `K`, `I`, `P` and `E` and the flag words are those of
+  the first version.
 - Knock numbers start at 1 after every reset.
 - No line is longer than 191 characters plus the `\n` (checked at compile
   time).
@@ -116,14 +223,12 @@ Rules the recorder can rely on:
   is anchored when it is restarted).
 - Accelerometers: FIFO frames carry no time stamps. The newest frame of a
   readout is taken to have the time at which the FIFO level was read (it is up
-  to 2.5 ms older), and the others are spaced 2.5 ms apart. So the windows are
-  aligned to the trigger and to each other to about **±1 sample (±2.5 ms)**,
-  as in `knock_live` and t07; `t_us` says where sample 0 was placed (within
-  ±1250 µs of 0). A module that runs a few percent slow or fast adds up to
-  0.1 ms per sample of distance from the newest. Arrival times come from the
-  piezos.
-- For a knock with source `I<k>` the trigger time is the time of that sensor's
-  first sample over 300 mg.
+  to 2.5 ms older), and the others are spaced by that sensor's measured period,
+  counted back from it. So the windows are aligned to the trigger and to each
+  other to about **±1 sample (±2.5 ms)**, as in `knock_live` and t07; `t_us`
+  says where sample 0 was placed (within half a period of 0). See
+  [Placing the window](#placing-the-window-and-each-sensors-sample-period).
+  Arrival times come from the piezos.
 
 ### Flags
 
@@ -132,11 +237,11 @@ Always in this order.
 | Word | Meaning |
 |---|---|
 | `adc_lost` | Piezo samples were lost while armed (the firmware did not read the ADC buffer in time), at some time since the previous `E` line. If that was during this knock's piezo window, `no_piezo` is set as well; otherwise this knock's rows are complete and the flag only says that the firmware was not listening for a moment before it. |
-| `fifo_overflow` | An accelerometer FIFO was found full since the previous `E` line (this knock's readout included) and its contents were discarded. |
+| `fifo_overflow` | The FIFO contents of at least one accelerometer could not be used for this knock: the bytes were not frames where frames had to be, so the samples could not be placed in time (`imu_short` is set as well). The word is from the first version; a full FIFO is now the normal case and is not flagged. |
 | `imu_missing` | At least one accelerometer is out of the readout (not answering, or not usable): no rows for it. |
-| `imu_short` | At least one accelerometer that is in the readout has no complete window: no rows for it. |
+| `imu_short` | At least one accelerometer that is in the readout has no complete window: no rows for it (a transfer to it failed, its FIFO held nothing or not enough, or see `fifo_overflow`). |
 | `imu_clip` | An axis reached 15.5 g in a window that was sent. |
-| `no_piezo` | No piezo rows: the knock was triggered by an accelerometer, or piezo samples were lost during the window. |
+| `no_piezo` | No piezo rows: piezo samples were lost during the window. |
 | `piezo_clip` | A piezo sample is on an ADC rail (0 or 4095). |
 | `tx_error` | A line of this knock could not be sent. |
 
@@ -144,68 +249,81 @@ Always in this order.
 
 ```text
 # status sensors=<9 × 0/1> state=<armed|settling> knocks=<n> i2c_errors=<n> bus_recoveries=<n> reinits=<n> pauses=<n> tx_failed=<n>
-# status acq adc_lost=<n> adc_overruns=<n> fifo_overflows=<n> imu_short=<n> visits_skipped=<n> partial_reads=<n> fifo_max=<frames>
-# status timing late_us=<r>/<e> unread_us=<r>/<e> proc_us=<r>/<e> visit_us=<r>/<e> align_us=<n> copy_us=<n>
+# status acq adc_lost=<n> adc_overruns=<n> imu_short=<n> top_ups=<n> rate_rejected=<n> period_us=<9 values>
+# status fifo broken=<n> resyncs=<n> skips=<n> overreads=<n> frames=<9 values> tail=<9 values>
+# status timing late_us=<r>/<e> unread_us=<r>/<e> proc_us=<r>/<e> readout_us=<r>/<e> align_us=<n> copy_us=<n>
 ```
+
+The lists of nine values are per sensor, I0 first. `<r>/<e>` is the largest
+value since the previous status line / since start. The recorder stores these
+lines as text and does not look into them.
 
 | Field | Meaning | Expected |
 |---|---|---|
-| `sensors` | One character per sensor, I0 first: `1` = being read | `111111111` |
+| `sensors` | One character per sensor, I0 first: `1` = read out after a knock | `111111111` |
 | `state` | `armed`, or `settling` (waiting for quiet inputs) | `armed` |
 | `pauses` | `# paused` lines so far | 0 |
 | `adc_lost` | Times piezo samples were lost while armed or during a window | **0** |
 | `adc_overruns` | The same in any state (also while settling) | 0 |
-| `fifo_overflows` | Accelerometer FIFOs found full | **0** |
 | `imu_short` | Windows that were incomplete, over all knocks | 0 |
-| `visits_skipped` | Sensor readings put off because the piezo stream was behind | a few per second at most |
-| `partial_reads` | Sensor readings that left frames in the FIFO (it held more than 48) | 0 or rare |
-| `fifo_max` | Highest FIFO level seen, in frames (the FIFO holds 170) | about 40 |
-| `late_us` | How old the newest piezo sample of a buffer was when the buffer had been read. Largest value since the previous status line / since start | about 1500; **samples are lost at 10 240** |
-| `unread_us` | Longest time between two reads of the piezo stream | 10 240 to about 13 000; **far from 20 480** |
-| `proc_us` | Time to search one buffer for the trigger and store it | about 1100 |
-| `visit_us` | Time of one sensor reading (blocking) | about 6400; at most about 8200 |
+| `top_ups` | Extra reads of a sensor whose window was not complete after its readout | 0 |
+| `rate_rejected` | Period measurements that were not used (FIFO full, or more than 5 % from 2.5 ms) | 0 |
+| `period_us` | The sample period each sensor's window is placed with | 2430 to 2580, steady, the same modules slow and fast as in t05; exactly 2500 for a sensor = not measured |
+| `broken` | Sensor readouts that could not be placed in time | **0** |
+| `resyncs` | Times a readout held bytes that are no frame, and the frames were found again | 0 (if not: where, see the log) |
+| `skips` | Readouts that held a skip frame | 9 per knock (one per sensor, in its first read) |
+| `overreads` | Readouts that ended in the over-read marker | 0 |
+| `frames` | Frames in the first read of each sensor at the last knock | 146 (a full FIFO); 0 before the first knock |
+| `tail` | Frames in the second read | 11 to 13 |
+| `late_us` | How old the newest piezo sample of a buffer was when the buffer had been read | about 1700 (2300 on 18 December); **samples are lost at 10 240** |
+| `unread_us` | Longest time between two reads of the piezo stream | 10 240 to about 11 000; **far from 20 480** |
+| `proc_us` | Time to search one buffer for the trigger and store it | about 1100 (it was 3953 with the bus traffic) |
+| `readout_us` | Time to read the FIFOs of all sensors after a knock | about 290 000; the compile-time check allows 9 × 32 500 |
 | `align_us` | `late_us` of the first read after the stream was last restarted | about 500 + `copy_us` |
-| `copy_us` | Time of one read when the data is already there, measured at start-up | about 1000 (an estimate) |
+| `copy_us` | Time of one read when the data is already there, measured at start-up | about 1200 (1199 on 18 December) |
 
 ## The timing budget
 
-The sensor bus uses blocking transfers: while one runs, nothing else does. The
-ADC's buffer holds 20.48 ms and is read in halves of 10.24 ms. Per half, while
-armed and quiet:
+While armed the processor reads the ADC buffer (20.48 ms, in halves of
+10.24 ms) and nothing else. Per half:
 
 | Step | Time | Where the number is from |
 |---|---|---|
-| Read: the HAL copies 4096 samples out of the ADC buffer | about 1.0 ms | Estimate: 4096 × about 20 cycles at 80 MHz. Measured at start-up (`copy_us`) |
+| Read: the HAL copies 4096 samples out of the ADC buffer | about 1.2 ms | `copy_us` = 1199 on 18 December 2026 |
 | Trigger and baseline in one pass (`Trigger::scan`) | about 1.0 ms | 56 machine instructions per quiet frame, counted in the disassembly of the release build; taken as 80 cycles × 1024 frames |
 | Copy into the window memory | under 0.1 ms | One 8 kB copy |
-| One sensor reading: 37 frames + addressing = 232 bytes | about 6.4 ms | 5.2 ms at 400 kHz, times 1.23: t04's rounds (2026-12-05) took 14.4 ms on average where the byte count gives 11.7 ms |
-| **Total** | **about 8.5 ms of 10.24 ms** | |
+| **Total** | **about 2.3 ms of 10.24 ms** | |
 
-That is 83 % of the processor, 62 % of it in the sensor bus. **The margin is
-17 %, on estimates.** The design does not depend on the margin for the piezo
-data:
+The first version spent another 6.4 ms of each half in the sensor bus and had
+17 % to spare; that budget, and the rules that protected the piezo stream from
+the sensor readings (`visits_skipped`, `partial_reads`, `fifo_max`), are gone
+with the readings. `proc_us` was 3953 on 18 December because the trigger
+search leaves its fast path for every frame with a sample beyond the
+threshold, and during a burst most frames had one; on a quiet plate it should
+be near the 1.1 ms of the table. It has not been measured without the bursts.
 
-- **The piezo stream comes first.** A sensor is read only when the stream is
-  at most 2 ms further behind than it always is; otherwise the reading is put
-  off by one half (`visits_skipped`). The FIFOs hold 425 ms against the 92 ms
-  between readings.
-- **One reading is bounded** at 48 frames (about 8.2 ms). A FIFO that holds
-  more keeps the rest for the next reading (`partial_reads`); nothing is lost
-  by that.
-- With both, the oldest unread piezo sample is at most about 3.5 ms (behind) +
-  1.1 ms (processing) + 8.2 ms (reading) = 12.8 ms old when the next read
-  starts, against the 20.48 ms the ADC buffer holds. The compile-time check in
-  `main.rs` allows the processing 4 ms and the reading 25 % over nominal and
-  still asks for a quarter of the buffer to spare.
-- If the processor is short all the same, what gives is the accelerometer
-  side, and it says so: `visits_skipped` and `fifo_max` grow, then
-  `fifo_overflows`, and knocks get `fifo_overflow` and `imu_short`.
+After a knock (times after the trigger; the bus taken as 1.25 times its
+nominal speed, t04 measured 1.23):
 
-After the piezo window is complete (10 ms after the trigger) the ADC is not
-needed until the firmware arms again, so the full FIFO readout and the 0.4 s
-of lines do not compete with it.
+| Step | Until |
+|---|---|
+| Piezo window complete | 10 to 21 ms |
+| Wait for the post-trigger samples of the accelerometers | 50 ms |
+| Nine sensors × (1024 + about 84 bytes and addressing): 9 × 32 ms | about 340 ms |
+| `K`, 180 `I` rows, 1100 `P` rows, `E`: about 36 kB at 921600 baud | about 0.73 s |
+| Restart of the piezo stream (up to 31 ms), 6 quiet buffers, `# ready` | about 0.83 s |
 
-One detail the budget rests on: the HAL wakes the reader only when the ADC
+The first version was ready after about 0.6 s. Nothing in the 0.8 s competes
+with the ADC: the piezo window is complete before the first transfer.
+
+One limit sits in the readout: I8 is read last, 310 ms after the trigger, and
+needs its samples from 12.5 ms before the trigger. For a module that runs 4 %
+fast that is 337 ms of samples, of the 365 ms its FIFO holds. A compile-time
+check in `main.rs` keeps that true for the settings; on the board,
+`readout_us` shows the real duration. If the bus is slower than assumed, the
+last sensors lose their windows first (`imu_short`).
+
+One detail of the piezo stream: the HAL wakes the reader only when the ADC
 buffer is half full or full. A stream that is restarted just after such a
 moment would be read 10 ms late every time. The firmware therefore restarts
 the stream 0.5 ms *before* one (it finds the moment by reading one half first)
@@ -222,29 +340,41 @@ source. The accelerometer trigger and window and the fault handling are
 |---|---|---|
 | `PIEZO_TRIGGER_COUNTS` | 60 counts, 3 samples in a row | t09, t10 |
 | `PIEZO_PRE`, `PIEZO_POST` | 100, 1000 frames | t10; proposal §4.2 |
-| `TRIGGER_MG` | 300 mg | `knock_live` (t06) |
+| `TRIGGER_MG` | 300 mg | `knock_live` (t06); printed in the settings line only, nothing triggers on it |
 | `PRE`, `POST` | 4, 16 samples | `knock_live`, t07; proposal §4.2 |
 | `REFRACTORY` | 300 ms | `knock_live` (T11) |
 | `SETTLE_QUIET_CHUNKS` | 5 (about 50 ms) | as t09 and t10 before each knock |
 | `IMU_POST_WAIT` | 50 ms | 16 samples of a sensor 4 % slow + 2 samples of alignment + 3.4 ms |
-| `COLLECT_TIMEOUT` | 200 ms | `knock_live`, t07 |
-| `IDLE_READ_MAX_FRAMES` | 48 | the budget above; not measured |
-| `VISIT_SLACK`, `ALIGN_LEAD`, `ALIGN_TOLERANCE` | 2 ms, 0.5 ms, 2 ms | the budget above; not measured |
-| `IMU_GRACE` | 5 ms | not from a test |
+| `COLLECT_RETRY`, `TOP_UP_LIMIT` | 5 ms, 20 ms | extra reads of a sensor whose window is not complete; not from a test |
+| `HISTORY` | 192 samples | a full FIFO (146) and what arrives while it is read |
+| `RATE_SPAN` | 300 ms | 120 samples per measurement; under the 351 ms a fast module's FIFO holds |
+| `LATE_SLACK`, `ALIGN_LEAD`, `ALIGN_TOLERANCE` | 2 ms, 0.5 ms, 2 ms | not measured |
 | `HISTORY_MIN` | 25 ms | twice the pre-trigger part with its alignment |
 | fault handling, watchdog (2 s) | | `knock_live` (t05, t13) |
 
 ## When something fails
 
-As in `knock_live` (see `docs/app/benchmark1.md`, "When a sensor fails"): a
-missing sensor is left out and probed every 500 ms, a failing one is retried
-and then taken out, a stuck bus is recovered, a sensor that answers but sends
-nothing for 1 s is set up again, and the watchdog (2 s) resets a hung program.
+The firmware does not talk to the sensors while it waits, so it finds a
+sensor that failed when it reads it for the next knock, and repairs it after
+that knock has been sent, before it arms again:
 
-The difference: setting a sensor up again takes about 42 ms and a stuck
-transfer 100 ms, both longer than the ADC buffer holds. So these **pause**
-collection: `# paused <reason>`, then `# ready` when the firmware is armed
-again. A knock in between is not recorded.
+- A transfer that fails: that sensor has no rows for the knock (`imu_short`).
+  After three failures in a row, or at once if the transfer hung, the sensor
+  leaves the readout (`sensors=` shows `0`, knocks get `imu_missing`); a hung
+  bus is recovered.
+- A sensor outside the readout is probed each time before the firmware arms
+  (not more often than every 500 ms) and set up again when it answers.
+  **There is no probe while armed.** A sensor that is plugged back in comes
+  back with the next knock; until then the status line keeps showing `0`.
+- A sensor that answers but whose FIFO was empty at a readout (it has usually
+  reset itself after a supply dip) is set up again, at most every 5 s; its
+  registers are logged first (`DIAG` line).
+- Setting a sensor up takes about 42 ms and happens while the firmware is not
+  armed anyway, so there is no `# paused` line for it; `# ready` comes that
+  much later.
+- The watchdog (2 s) resets a hung program; it is fed after every buffer of
+  the piezo stream, before each sensor is read or set up, and while a knock
+  is sent.
 
 Not handled here: the limits of `knock_live` apply (multiplexer absent at
 start-up, a module that switched to SPI, 100 kHz builds but is too slow).
@@ -253,45 +383,76 @@ start-up, a module that switched to SPI, 100 kHz builds but is too slow).
 
 Features computed on the board, `HIT` / `FEAT` lines, Wi-Fi, table-bump
 rejection, a trigger that rejects 50/60 Hz interference, commands from the
-host, BMI160 sensor-time stamps.
+host, BMI160 sensor-time stamps, a knock from the accelerometers alone, a
+probe of missing sensors while armed.
 
 ## First run: what to look at
 
-None of this could be checked without the board. On battery.
+None of this could be checked without the board. On battery. Keep the RTT log
+(the terminal of `cargo run`) and the serial port both.
 
-1. **The log after flashing:** `=== knock_collect 0.2.0 ===`, one line per
-   sensor, `9 of 9 sensors ready`, then `one read of the piezo stream takes
-   <n> us; collecting: …`. That `<n>` is `copy_us`: the estimate is 1000. If
-   it is above about 2500, the budget does not hold as written.
-2. **The serial port without knocking, for a minute:** the settings line and
-   the three status lines every 5 s, `# ready` once, LED2 on. Then compare
-   with the "Expected" column above. In particular:
-   - `adc_lost=0`, `adc_overruns=0`, `fifo_overflows=0`;
-   - `late_us` well under 10 240 and `unread_us` well under 20 480;
-   - `align_us` about 500 + `copy_us` (a value near 10 000 means the stream
-     restart missed, and the log has `piezo stream restart landed … late`);
-   - `visit_us` about 6400 and `fifo_max` about 40. If `visits_skipped`
-     grows by more than a few per second or `fifo_max` climbs, the
-     processor is short: the first thing to try is the sum `copy_us` +
-     `proc_us` + `visit_us` against 10 240.
-3. **No `K` without a knock.** `K:…,P<k>` without a knock: the piezo trigger
-   fires on something (on a charger? spikes three samples wide?). `K:…,I<k>`
-   without a knock: 300 mg is too low for that sensor (t06).
+1. **The log after flashing:** `=== knock_collect 0.2.0 ===`, `I2C1 at 400000
+   Hz, silent while armed; …`, one line per sensor, `9 of 9 sensors ready`,
+   then `one read of the piezo stream takes <n> us; measuring the sensors'
+   sample periods (0.3 s), then collecting: …`. No `header mode not set` and
+   no `period measurement not used` line.
+2. **No knock, for a few minutes: no `K` line.** This is what the change is
+   for. On the serial port: the settings line and four status lines every
+   5 s, `# ready` once, LED2 on. If `K:…,P<k>` still comes without a knock,
+   look at that knock's `P` rows: a burst that repeats every 3 samples would
+   mean bus traffic after all (there should be none); 50/60 Hz means a
+   charger. A `K` that comes every 5 s, right after the status lines, would
+   point at the serial port: those lines are still sent while armed.
+3. **The first status lines, before any knock:** `state=armed`,
+   `adc_lost=0`, `adc_overruns=0`; `period_us` with nine values between 2430
+   and 2580 that are **not all 2500** (2500 exactly = that sensor's
+   measurement before arming was rejected, `rate_rejected` counts it) and
+   that agree with t05's rates for the same modules (period = 1 000 000 /
+   rate); `proc_us` about 1100 and `late_us` about 1700, both far below the
+   3953 and 6540 of 18 December.
 4. **A knock:** `K:<n>,P<k>,…` with the nearest disc as `k`, 180 `I` rows,
-   1100 `P` rows, `E:<n>,180,1100,ok`, then `# ready` about half a second
-   after the knock; LED2 off in between. In the rows: the piezo onset at
-   sample 0 of the triggering channel, quiet before it; the accelerometer
-   peak within a few samples after sample 0.
-5. **Every knock has source `P`.** A knock with source `I` means the piezo
-   trigger missed it (too soft for 60 counts) while an accelerometer saw it.
-   If that happens with ordinary knocks, the piezo threshold or the 5 ms of
-   `IMU_GRACE` need another look.
-6. **One knock, one `K`.** Two for one knock: the plate rings longer than the
+   1100 `P` rows, `E:<n>,180,1100,ok`, then `# ready` about 0.85 s after the
+   knock; LED2 off in between. The log line of the knock says how long the
+   accelerometers took (`accelerometers read in <n> ms`, about 290).
+5. **The status lines after it, which decide whether reading an overflowed
+   FIFO works as the datasheet says:**
+   - `frames=146,…` for all nine: a full FIFO in header mode. 145 is as
+     good. A much smaller number means frames were dropped in front of the
+     run (a skip frame or a resync in the middle), or the FIFO was not full.
+   - `skips` grows by 9 per knock: every first read began with a skip frame.
+     If it stays 0 the chip does not send skip frames as described; that
+     alone does no harm. If it grows by more than 9, a second read had one
+     too (the log has `skip frame (… frames) in a read after the first`);
+     note how often.
+   - `resyncs=0`, `broken=0`, `overreads=0`. `resyncs` above 0 with
+     `broken=0` means the start of a readout was damaged and the frames were
+     found again: the design allows for that, but note it. `broken` above 0
+     costs windows; the log says for which sensor and how the read ended.
+   - `tail=` 11 to 13 everywhere: the frames that arrived during the first
+     read. 0 would mean the second read found nothing.
+   - `readout_us` about 290 000. Above about 330 000 the last sensors come
+     close to the limit of their FIFOs.
+   - `imu_short=0`, `top_ups=0`.
+6. **The `I` rows of a knock, all nine sensors:** quiet in samples −4 … −1,
+   the knock's first movement at sample 0 or 1, at about the same sample on
+   every sensor (sensors far from the knock a sample later). A sensor whose
+   onset sits at −2 or at +4 is misplaced: compare its `period_us` with t05,
+   and whether it is always the same sensor and always a late one (I6 … I8
+   are counted back furthest). This is the check of the window placement;
+   nothing else shows it.
+7. **Ten knocks, then `period_us` again:** the values should have moved by
+   less than 10 from those before the first knock and stay there.
+8. **The `P` rows of a knock:** quiet before sample 0, no burst pattern
+   anywhere in the 11 ms (the bus is silent until the window is complete).
+9. **One knock, one `K`.** Two for one knock: the plate rings longer than the
    re-arm takes (`REFRACTORY`, T11).
-7. **Flags other than `ok`** on ordinary knocks, and which: `imu_short` on the
-   same sensor every time points at that module's rate or at `IMU_POST_WAIT`.
-8. **Unplug a sensor and plug it back in:** its character in `sensors=` goes
-   to `0`, knocks get `imu_missing`; on plugging in, `# paused sensor_init`,
-   then `# ready`, and its character is `1` again.
-9. **Stopping the log terminal (Ctrl-C)** while it runs must not stop it (as
-   for `knock_live`; not tried).
+10. **Soft knocks:** a knock that gives no `K` at all was below the piezo
+    threshold. There is no second trigger any more; if ordinary knocks are
+    missed, the threshold of 60 counts needs another look.
+11. **Unplug a sensor, knock, plug it back in, knock twice:** the first knock
+    has `imu_short`, then (after three failures, or at once if the bus hung)
+    `imu_missing` and `0` in `sensors=`; after plugging in, the next knock
+    still lacks it, and from the one after it is back (`1`, and `reinits`
+    one higher).
+12. **Stopping the log terminal (Ctrl-C)** while it runs must not stop it (as
+    for `knock_live`; not tried).

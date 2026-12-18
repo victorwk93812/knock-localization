@@ -19,12 +19,14 @@
 //!
 //! - [`Banner`], [`Ready`], [`Knock`], [`ImuRow`], [`PiezoRow`], [`End`]: the
 //!   lines; [`Source`] and [`Flags`] are fields of them.
-//! - [`Status`], [`Acquisition`], [`Timing`]: the three `# status` lines.
+//! - [`Status`], [`Acquisition`], [`Fifos`], [`Timing`]: the four
+//!   `# status` lines.
 //! - [`StreamClock`]: MCU time of a piezo frame, and how late a buffer of
 //!   the stream was read.
 //! - [`imu_window`]: cut one sensor's window around a trigger time out of
-//!   its sample history.
-//! - [`newest_read_us`]: time stamp of a FIFO readout that left frames behind.
+//!   its sample history, with that sensor's sample period.
+//! - [`RateEstimate`]: a sensor's sample period, from frames counted
+//!   between two readouts.
 //! - [`raw_to_mg`]: accelerometer LSB to whole mg.
 
 use core::fmt;
@@ -139,7 +141,9 @@ impl fmt::Display for Ready {
 pub enum Source {
     /// Piezo channel 0…3: printed `P0`…`P3`.
     Piezo(u8),
-    /// Accelerometer 0…8: printed `I0`…`I8`.
+    /// Accelerometer 0…8: printed `I0`…`I8`. Part of the line format;
+    /// `knock_collect` does not send it any more (it does not read the
+    /// accelerometers while it waits for a knock).
     Imu(u8),
 }
 
@@ -194,10 +198,12 @@ impl ImuRow {
     /// Row `index` (from 0) of a window cut by [`imu_window`].
     pub const fn new(sensor: u8, window: &ImuWindow, index: usize, raw: Accel) -> Self {
         let sample = index as i32 - window.pre as i32;
+        // Rounded to the nearest µs.
+        let offset_ns = sample as i64 * window.period_ns as i64;
         Self {
             sensor,
             sample,
-            t_us: window.t0_us + sample as i64 * knock::SAMPLE_PERIOD_US as i64,
+            t_us: window.t0_us + (offset_ns + 500).div_euclid(1000),
             mg: [raw_to_mg(raw.x), raw_to_mg(raw.y), raw_to_mg(raw.z)],
         }
     }
@@ -265,8 +271,11 @@ impl Flags {
     /// line, or during this knock's piezo window. In the second case
     /// `no_piezo` is set as well.
     pub const ADC_LOST: Flags = Flags(1 << 0);
-    /// `fifo_overflow`: an accelerometer FIFO was found full since the
-    /// previous knock's `E` line; its contents were discarded.
+    /// `fifo_overflow`: the FIFO contents of at least one accelerometer
+    /// could not be used for this knock: their framing was broken, so the
+    /// frames could not be placed in time. (The word is from the time when
+    /// a full FIFO was discarded; a full FIFO is now the normal case and is
+    /// not flagged.)
     pub const FIFO_OVERFLOW: Flags = Flags(1 << 1);
     /// `imu_missing`: at least one accelerometer is out of the readout (not
     /// answering, or not usable) and has no rows.
@@ -276,9 +285,8 @@ impl Flags {
     pub const IMU_SHORT: Flags = Flags(1 << 3);
     /// `imu_clip`: an axis reached 15.5 g in a window that was sent.
     pub const IMU_CLIP: Flags = Flags(1 << 4);
-    /// `no_piezo`: there are no piezo rows. The knock was triggered by an
-    /// accelerometer (the piezo trigger did not fire), or piezo samples were
-    /// lost during the window.
+    /// `no_piezo`: there are no piezo rows: piezo samples were lost during
+    /// the window.
     pub const NO_PIEZO: Flags = Flags(1 << 5);
     /// `piezo_clip`: a piezo sample is on an ADC rail (0 or 4095).
     pub const PIEZO_CLIP: Flags = Flags(1 << 6);
@@ -414,7 +422,7 @@ pub struct Status {
     pub tx_failed: u32,
 }
 
-/// Longest status line of any of the three kinds, in bytes, without the
+/// Longest status line of any of the four kinds, in bytes, without the
 /// terminator.
 pub const STATUS_LINE_MAX: usize = 180;
 
@@ -438,47 +446,123 @@ impl fmt::Display for Status {
     }
 }
 
-/// Second status line: what the two acquisitions lost or nearly lost.
+/// Second status line: what the two acquisitions lost, and the sample
+/// period of each accelerometer. The counts are since start.
 ///
 /// ```text
-/// # status acq adc_lost=0 adc_overruns=0 fifo_overflows=0 imu_short=0 visits_skipped=4 partial_reads=0 fifo_max=41
+/// # status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2573,2548,2500,2470,2500,2500,2531,2500
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Acquisition {
     /// ADC buffer overruns while armed or during a knock's piezo window.
     pub adc_lost: u32,
     /// ADC buffer overruns in any state (while armed, during a window, and
     /// while waiting for the inputs to settle).
     pub adc_overruns: u32,
-    /// Accelerometer FIFOs found full and discarded while armed or while a
-    /// knock was collected.
-    pub fifo_overflows: u32,
     /// Windows of sensors in the readout that were incomplete, over all
     /// knocks.
     pub imu_short: u32,
-    /// Sensor visits put off because the piezo stream was behind.
-    pub visits_skipped: u32,
-    /// Sensor visits that left frames in the FIFO because it held more than
-    /// one visit may read.
-    pub partial_reads: u32,
-    /// Highest FIFO level seen at a visit while armed, in frames (the FIFO
-    /// holds 170).
-    pub fifo_max: u16,
+    /// Extra reads of a sensor whose window was not complete after its
+    /// readout.
+    pub top_ups: u32,
+    /// Measurements of a sensor's sample period that were not used (FIFO
+    /// full, or the result too far from 2.5 ms).
+    pub rate_rejected: u32,
+    /// Per sensor I0…I8: the sample period the windows are placed with, in
+    /// ns ([`RateEstimate::period_ns`]); printed in whole µs.
+    pub period_ns: [u32; SENSORS],
+}
+
+impl Acquisition {
+    /// Nothing lost, every sensor at the nominal period.
+    pub const fn new() -> Self {
+        Self {
+            adc_lost: 0,
+            adc_overruns: 0,
+            imu_short: 0,
+            top_ups: 0,
+            rate_rejected: 0,
+            period_ns: [NOMINAL_PERIOD_NS; SENSORS],
+        }
+    }
+}
+
+impl Default for Acquisition {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// Write `values` separated by commas.
+fn comma_list(f: &mut fmt::Formatter<'_>, values: impl Iterator<Item = u32>) -> fmt::Result {
+    for (i, value) in values.enumerate() {
+        if i > 0 {
+            f.write_str(",")?;
+        }
+        write!(f, "{value}")?;
+    }
+    Ok(())
 }
 
 impl fmt::Display for Acquisition {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "# status acq adc_lost={} adc_overruns={} fifo_overflows={} imu_short={} visits_skipped={} partial_reads={} fifo_max={}",
-            self.adc_lost,
-            self.adc_overruns,
-            self.fifo_overflows,
-            self.imu_short,
-            self.visits_skipped,
-            self.partial_reads,
-            self.fifo_max
+            "# status acq adc_lost={} adc_overruns={} imu_short={} top_ups={} rate_rejected={} period_us=",
+            self.adc_lost, self.adc_overruns, self.imu_short, self.top_ups, self.rate_rejected
+        )?;
+        // Capped so that the line keeps its length whatever is in it.
+        comma_list(
+            f,
+            self.period_ns
+                .iter()
+                .map(|&ns| (ns.saturating_add(500) / 1000).min(9999)),
         )
+    }
+}
+
+/// Third status line: what the accelerometer readouts after the knocks
+/// found in the FIFOs. The counts are since start; `frames` and `tail` are
+/// those of the last knock, per sensor I0…I8.
+///
+/// ```text
+/// # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,146 tail=12,12,13,12,12,12,12,13,12
+/// ```
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Fifos {
+    /// Sensor readouts whose frames could not be placed in time: the bytes
+    /// ended in something that is no frame, or a read after the first was
+    /// not plain frames.
+    pub broken: u32,
+    /// Times a readout held bytes that are no frame and the frames were
+    /// found again after them.
+    pub resyncs: u32,
+    /// Readouts that held a skip frame (the FIFO had overflowed: the
+    /// normal case for the first read of a sensor after a knock).
+    pub skips: u32,
+    /// Readouts that ended in the over-read marker (the FIFO held less
+    /// than its level said).
+    pub overreads: u32,
+    /// Frames in the newest run of the first read (the FIFO as the knock
+    /// left it; a full FIFO holds 146). 0 before the first knock, and for
+    /// a sensor that was not read.
+    pub frames: [u16; SENSORS],
+    /// Frames of the second read (those that arrived during the first).
+    pub tail: [u16; SENSORS],
+}
+
+impl fmt::Display for Fifos {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(
+            f,
+            "# status fifo broken={} resyncs={} skips={} overreads={} frames=",
+            self.broken, self.resyncs, self.skips, self.overreads
+        )?;
+        // A FIFO holds 146 frames; capped at three digits for the length
+        // of the line.
+        comma_list(f, self.frames.iter().map(|&n| u32::from(n.min(999))))?;
+        f.write_str(" tail=")?;
+        comma_list(f, self.tail.iter().map(|&n| u32::from(n.min(999))))
     }
 }
 
@@ -525,11 +609,12 @@ impl fmt::Display for Peak {
     }
 }
 
-/// Third status line: the largest times of the armed loop, each as
-/// `<since the previous status line>/<since start>` in µs.
+/// Fourth status line: the largest times of the armed loop and of the
+/// readout after a knock, each as `<since the previous status line>/<since
+/// start>` in µs.
 ///
 /// ```text
-/// # status timing late_us=1612/3950 unread_us=10480/13100 proc_us=610/830 visit_us=6890/7420 align_us=1498 copy_us=1004
+/// # status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 readout_us=268400/271900 align_us=1498 copy_us=1004
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Timing {
@@ -544,8 +629,9 @@ pub struct Timing {
     /// Time to look through one buffer for the trigger and store it, after
     /// it has been read.
     pub proc: Peak,
-    /// Time of one sensor visit (blocking I2C).
-    pub visit: Peak,
+    /// Time to read the accelerometer FIFOs of all sensors after a knock
+    /// (blocking I2C, while the firmware is not armed).
+    pub readout: Peak,
     /// Age of the newest piezo sample at the first read after the stream
     /// was last restarted: the part of `late` that is always there.
     pub align_us: u32,
@@ -560,7 +646,7 @@ impl Timing {
         self.late.restart();
         self.unread.restart();
         self.proc.restart();
-        self.visit.restart();
+        self.readout.restart();
     }
 }
 
@@ -568,9 +654,99 @@ impl fmt::Display for Timing {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "# status timing late_us={} unread_us={} proc_us={} visit_us={} align_us={} copy_us={}",
-            self.late, self.unread, self.proc, self.visit, self.align_us, self.copy_us
+            "# status timing late_us={} unread_us={} proc_us={} readout_us={} align_us={} copy_us={}",
+            self.late, self.unread, self.proc, self.readout, self.align_us, self.copy_us
         )
+    }
+}
+
+/// Nominal sample period of the accelerometers (400 Hz), in ns.
+pub const NOMINAL_PERIOD_NS: u32 = (knock::SAMPLE_PERIOD_US * 1000) as u32;
+
+/// A measurement of a sensor's sample period is used only if it is within
+/// this many percent of the nominal period (and one frame, for the frame
+/// that may fall on either side of each end). The modules on the bench ran
+/// between 2.9 % slow and 1.2 % fast, and t04 and t05 accept 4 %.
+pub const RATE_ACCEPT_PERCENT: u64 = 5;
+
+/// A measurement over fewer frames than this is not used: one frame more
+/// or less would change it by more than 2.5 %.
+pub const RATE_MIN_FRAMES: u32 = 40;
+
+/// Once more frames than this have been counted, the counts are halved, so
+/// the estimate follows a slow change (temperature) and the newest
+/// measurements keep some weight. 4000 frames are 10 s of measuring.
+pub const RATE_MEMORY_FRAMES: u32 = 4000;
+
+/// One sensor's sample period, measured against the MCU's clock.
+///
+/// FIFO frames carry no time stamps and each module's oscillator runs up
+/// to a few percent off 400 Hz. A frame that is `n` frames older than the
+/// newest one is therefore not `n × 2.5 ms` older, and `knock_collect`
+/// counts back more than a hundred frames from a readout to the knock.
+///
+/// The period comes from counting: a FIFO that was emptied (or read to its
+/// end) at one moment and holds `frames` frames `span_us` later has received
+/// that many in that time, give or take one, as long as it did not
+/// overflow. [`RateEstimate::add`] sums such measurements; the error of the
+/// sum is that of its ends, about 0.4 frames RMS per measurement, so 0.35 %
+/// after one measurement of 300 ms and 0.15 % after five.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct RateEstimate {
+    frames: u32,
+    span_us: u64,
+}
+
+impl RateEstimate {
+    /// No measurement yet: the nominal period.
+    pub const fn new() -> Self {
+        Self {
+            frames: 0,
+            span_us: 0,
+        }
+    }
+
+    /// Add a measurement: `frames` frames arrived in `span_us`. Returns
+    /// false, and changes nothing, if it has fewer than
+    /// [`RATE_MIN_FRAMES`] frames or is further than
+    /// [`RATE_ACCEPT_PERCENT`] and one frame from the nominal rate.
+    pub const fn add(&mut self, frames: u32, span_us: u64) -> bool {
+        if frames < RATE_MIN_FRAMES {
+            return false;
+        }
+        let nominal_us = frames as u64 * knock::SAMPLE_PERIOD_US;
+        let allowed_us = nominal_us * RATE_ACCEPT_PERCENT / 100 + knock::SAMPLE_PERIOD_US;
+        if span_us.abs_diff(nominal_us) > allowed_us {
+            return false;
+        }
+        self.frames += frames;
+        self.span_us += span_us;
+        if self.frames > RATE_MEMORY_FRAMES {
+            self.frames /= 2;
+            self.span_us /= 2;
+        }
+        true
+    }
+
+    /// True once a measurement has been taken.
+    pub const fn is_measured(&self) -> bool {
+        self.frames != 0
+    }
+
+    /// Frames the estimate rests on (halved now and then, see
+    /// [`RATE_MEMORY_FRAMES`]).
+    pub const fn frames(&self) -> u32 {
+        self.frames
+    }
+
+    /// The sample period in ns: measured, or [`NOMINAL_PERIOD_NS`] before
+    /// the first measurement.
+    pub const fn period_ns(&self) -> u32 {
+        if self.frames == 0 {
+            NOMINAL_PERIOD_NS
+        } else {
+            (self.span_us * 1000 / self.frames as u64) as u32
+        }
     }
 }
 
@@ -646,17 +822,24 @@ pub struct ImuWindow {
     /// Samples before sample 0.
     pub pre: usize,
     /// Reconstructed time of sample 0 relative to the trigger time, in µs
-    /// (within half a sample period of 0 unless the history ends early).
+    /// (within half a sample period of 0).
     pub t0_us: i64,
+    /// The sample period the window was placed with, in ns.
+    pub period_ns: u32,
 }
 
 /// Cut one sensor's knock window out of its sample history.
 ///
-/// Sample 0 is the sample whose reconstructed time is nearest to
-/// `trigger_us`; `out` receives `pre` samples before it and `out.len() −
-/// pre` from it on. The times are those of [`SampleRing::time_of`]: the
-/// newest sample at the ring's last stamp, the others one output period
-/// apart.
+/// The newest sample of the ring is taken to have the time of the ring's
+/// last stamp ([`SampleRing::stamp`]: when the FIFO level of the readout
+/// that brought it was read), and the others are `period_ns` apart, counted
+/// back from it. Sample 0 is the sample whose time is nearest to
+/// `trigger_us` (the earlier one if two are equally near); `out` receives
+/// `pre` samples before it and `out.len() − pre` from it on.
+///
+/// `period_ns` is that sensor's sample period ([`RateEstimate::period_ns`]).
+/// It matters: the trigger sample lies up to 130 samples before the newest,
+/// and a period that is 3 % off would put the window 4 samples away.
 ///
 /// Errors: [`WindowError::NotYet`] if the window reaches past the newest
 /// sample (read the FIFO again), [`WindowError::TooOld`] if it starts
@@ -665,28 +848,29 @@ pub fn imu_window<const N: usize>(
     ring: &SampleRing<N>,
     trigger_us: u64,
     pre: usize,
+    period_ns: u32,
     out: &mut [Accel],
 ) -> Result<ImuWindow, WindowError> {
-    let center = ring.seq_at(trigger_us).ok_or(WindowError::TooOld)?;
+    let newest = ring.total().checked_sub(1).ok_or(WindowError::TooOld)?;
+    let anchor_us = ring.time_of(newest).ok_or(WindowError::TooOld)?;
+    let period = i64::from(period_ns.max(1));
+    // How far the trigger lies before the newest sample (negative: after).
+    let back_ns = (anchor_us as i64 - trigger_us as i64) * 1000;
+    let steps = (back_ns + period / 2).div_euclid(period);
+    let center = if steps >= 0 {
+        newest
+            .checked_sub(steps as u64)
+            .ok_or(WindowError::TooOld)?
+    } else {
+        newest + steps.unsigned_abs()
+    };
     knock::extract_window(ring, center, pre, out)?;
-    let at_us = ring.time_of(center).ok_or(WindowError::TooOld)?;
     Ok(ImuWindow {
         center,
         pre,
-        t0_us: at_us as i64 - trigger_us as i64,
+        t0_us: (back_ns - steps * period + 500).div_euclid(1000),
+        period_ns,
     })
-}
-
-/// Time stamp for a FIFO readout that took only the oldest frames.
-///
-/// `at_us` is the MCU time at which FIFO_LENGTH (`level_bytes`) was read;
-/// the newest frame in the FIFO is taken to have that time. If only
-/// `read_frames` of them were read, the newest frame *read* is older by one
-/// output period for every frame left behind.
-pub const fn newest_read_us(at_us: u64, level_bytes: u16, read_frames: usize) -> u64 {
-    let level_frames = level_bytes as u64 / crate::fifo::FRAME_LEN as u64;
-    let left = level_frames.saturating_sub(read_frames as u64);
-    at_us.saturating_sub(left * knock::SAMPLE_PERIOD_US)
 }
 
 // One row per channel in a piezo line.
@@ -796,6 +980,7 @@ mod tests {
             center: 40,
             pre: 4,
             t0_us: -830,
+            period_ns: NOMINAL_PERIOD_NS,
         };
         let first = ImuRow::new(0, &window, 0, Accel::new(25, -64, 2052));
         assert_eq!(first.to_string(), "I:0,-4,-10830,12,-31,1002");
@@ -811,6 +996,23 @@ mod tests {
             mg: [-16_000; 3],
         };
         assert!(longest.to_string().len() <= IMU_ROW_LINE_MAX);
+
+        // A module 3 % slow: the rows are 2575 µs apart.
+        let slow = ImuWindow {
+            period_ns: 2_575_000,
+            ..window
+        };
+        assert_eq!(ImuRow::new(0, &slow, 0, Accel::default()).t_us, -11_130);
+        assert_eq!(ImuRow::new(0, &slow, 19, Accel::default()).t_us, 37_795);
+        // Rounded to the nearest µs on both sides of sample 0.
+        let odd = ImuWindow {
+            period_ns: 2_500_400,
+            t0_us: 0,
+            ..window
+        };
+        assert_eq!(ImuRow::new(0, &odd, 3, Accel::default()).t_us, -2_500);
+        assert_eq!(ImuRow::new(0, &odd, 2, Accel::default()).t_us, -5_001);
+        assert_eq!(ImuRow::new(0, &odd, 6, Accel::default()).t_us, 5_001);
     }
 
     #[test]
@@ -917,30 +1119,53 @@ mod tests {
             status.to_string(),
             "# status sensors=111101111 state=armed knocks=12 i2c_errors=3 bus_recoveries=0 reinits=1 pauses=1 tx_failed=0"
         );
-        let acq = Acquisition {
-            visits_skipped: 4,
-            fifo_max: 41,
+        assert_eq!(
+            Acquisition::new().to_string(),
+            "# status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2500,2500,2500,2500,2500,2500,2500,2500"
+        );
+        let mut acq = Acquisition {
+            imu_short: 2,
+            top_ups: 1,
             ..Acquisition::default()
         };
+        // Rounded to whole µs.
+        acq.period_ns[1] = 2_573_499;
+        acq.period_ns[4] = 2_469_500;
         assert_eq!(
             acq.to_string(),
-            "# status acq adc_lost=0 adc_overruns=0 fifo_overflows=0 imu_short=0 visits_skipped=4 partial_reads=0 fifo_max=41"
+            "# status acq adc_lost=0 adc_overruns=0 imu_short=2 top_ups=1 rate_rejected=0 period_us=2500,2573,2500,2500,2470,2500,2500,2500,2500"
+        );
+        assert_eq!(
+            Fifos::default().to_string(),
+            "# status fifo broken=0 resyncs=0 skips=0 overreads=0 frames=0,0,0,0,0,0,0,0,0 tail=0,0,0,0,0,0,0,0,0"
+        );
+        let mut fifos = Fifos {
+            skips: 27,
+            frames: [146; SENSORS],
+            tail: [12; SENSORS],
+            ..Fifos::default()
+        };
+        fifos.frames[8] = 145;
+        fifos.tail[2] = 13;
+        assert_eq!(
+            fifos.to_string(),
+            "# status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,145 tail=12,12,13,12,12,12,12,12,12"
         );
         let mut timing = Timing::default();
         timing.late.record(3950);
         timing.unread.record(13_100);
-        timing.proc.record(830);
-        timing.visit.record(7420);
+        timing.proc.record(1330);
+        timing.readout.record(271_900);
         timing.restart();
         timing.late.record(1612);
         timing.unread.record(10_480);
-        timing.proc.record(610);
-        timing.visit.record(6890);
+        timing.proc.record(1110);
+        timing.readout.record(268_400);
         timing.align_us = 1498;
         timing.copy_us = 1004;
         assert_eq!(
             timing.to_string(),
-            "# status timing late_us=1612/3950 unread_us=10480/13100 proc_us=610/830 visit_us=6890/7420 align_us=1498 copy_us=1004"
+            "# status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 readout_us=268400/271900 align_us=1498 copy_us=1004"
         );
     }
 
@@ -960,19 +1185,31 @@ mod tests {
         let acq = Acquisition {
             adc_lost: u32::MAX,
             adc_overruns: u32::MAX,
-            fifo_overflows: u32::MAX,
             imu_short: u32::MAX,
-            visits_skipped: u32::MAX,
-            partial_reads: u32::MAX,
-            fifo_max: u16::MAX,
+            top_ups: u32::MAX,
+            rate_rejected: u32::MAX,
+            period_ns: [u32::MAX; SENSORS],
         };
         assert!(acq.to_string().len() <= STATUS_LINE_MAX);
+        assert!(
+            acq.to_string()
+                .ends_with("period_us=9999,9999,9999,9999,9999,9999,9999,9999,9999")
+        );
+        let fifos = Fifos {
+            broken: u32::MAX,
+            resyncs: u32::MAX,
+            skips: u32::MAX,
+            overreads: u32::MAX,
+            frames: [u16::MAX; SENSORS],
+            tail: [u16::MAX; SENSORS],
+        };
+        assert!(fifos.to_string().len() <= STATUS_LINE_MAX);
         let mut timing = Timing::default();
         for peak in [
             &mut timing.late,
             &mut timing.unread,
             &mut timing.proc,
-            &mut timing.visit,
+            &mut timing.readout,
         ] {
             peak.record(u64::MAX);
         }
@@ -1025,7 +1262,7 @@ mod tests {
         let mut out = [Accel::default(); 20];
 
         // Trigger at 51 000 µs: nearest is sample 19 (50 000), 1000 early.
-        let w = imu_window(&ring, 51_000, 4, &mut out).unwrap();
+        let w = imu_window(&ring, 51_000, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
         assert_eq!(w.center, 19);
         assert_eq!(w.pre, 4);
         assert_eq!(w.t0_us, -1000);
@@ -1045,9 +1282,9 @@ mod tests {
         assert_eq!(rows[19].t_us, 36_500);
 
         // Exactly between two samples: the earlier one (as `seq_at` rounds).
-        let w = imu_window(&ring, 51_250, 4, &mut out).unwrap();
+        let w = imu_window(&ring, 51_250, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
         assert_eq!((w.center, w.t0_us), (19, -1250));
-        let w = imu_window(&ring, 51_251, 4, &mut out).unwrap();
+        let w = imu_window(&ring, 51_251, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
         assert_eq!((w.center, w.t0_us), (20, 1249));
     }
 
@@ -1057,27 +1294,30 @@ mod tests {
         let mut out = [Accel::default(); 20];
         // Post-trigger samples not there yet: sample 24 is the last centre
         // with 16 samples from it on.
-        assert!(imu_window(&ring, 62_500, 4, &mut out).is_ok());
+        assert!(imu_window(&ring, 62_500, 4, NOMINAL_PERIOD_NS, &mut out).is_ok());
         assert_eq!(
-            imu_window(&ring, 65_000, 4, &mut out),
+            imu_window(&ring, 65_000, 4, NOMINAL_PERIOD_NS, &mut out),
             Err(WindowError::NotYet)
         );
         // A trigger after the newest sample.
         assert_eq!(
-            imu_window(&ring, 150_000, 4, &mut out),
+            imu_window(&ring, 150_000, 4, NOMINAL_PERIOD_NS, &mut out),
             Err(WindowError::NotYet)
         );
         // Pre-trigger samples from before the history began.
         assert_eq!(
-            imu_window(&ring, 7_500, 4, &mut out),
+            imu_window(&ring, 7_500, 4, NOMINAL_PERIOD_NS, &mut out),
             Err(WindowError::TooOld)
         );
-        assert!(imu_window(&ring, 12_500, 4, &mut out).is_ok());
+        assert!(imu_window(&ring, 12_500, 4, NOMINAL_PERIOD_NS, &mut out).is_ok());
         // A trigger before sample 0, and an empty ring.
-        assert_eq!(imu_window(&ring, 0, 4, &mut out), Err(WindowError::TooOld));
+        assert_eq!(
+            imu_window(&ring, 0, 4, NOMINAL_PERIOD_NS, &mut out),
+            Err(WindowError::TooOld)
+        );
         let empty: SampleRing<64> = SampleRing::new();
         assert_eq!(
-            imu_window(&empty, 50_000, 4, &mut out),
+            imu_window(&empty, 50_000, 4, NOMINAL_PERIOD_NS, &mut out),
             Err(WindowError::TooOld)
         );
 
@@ -1086,10 +1326,10 @@ mod tests {
         // Oldest held is sample 36; sample 39 is at 100 000 µs, and a
         // window around it would start at sample 35, which is gone.
         assert_eq!(
-            imu_window(&ring, 100_000, 4, &mut out),
+            imu_window(&ring, 100_000, 4, NOMINAL_PERIOD_NS, &mut out),
             Err(WindowError::TooOld)
         );
-        assert!(imu_window(&ring, 102_500, 4, &mut out).is_ok());
+        assert!(imu_window(&ring, 102_500, 4, NOMINAL_PERIOD_NS, &mut out).is_ok());
     }
 
     #[test]
@@ -1099,28 +1339,164 @@ mod tests {
         let mut ring = ring_with(30, 75_000);
         let mut out = [Accel::default(); 20];
         assert_eq!(
-            imu_window(&ring, 51_000, 4, &mut out),
+            imu_window(&ring, 51_000, 4, NOMINAL_PERIOD_NS, &mut out),
             Err(WindowError::NotYet)
         );
         for seq in 30..45 {
             ring.push(Accel::new(seq, 0, 2048));
         }
         ring.stamp(112_500);
-        let w = imu_window(&ring, 51_000, 4, &mut out).unwrap();
+        let w = imu_window(&ring, 51_000, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
         assert_eq!((w.center, w.t0_us), (19, -1000));
         assert_eq!(out[4].x, 19);
     }
 
+    /// What `knock_collect` does after a knock, for one sensor: a ring
+    /// filled from a FIFO readout whose newest frame is stamped, the
+    /// trigger far back. Sample `seq` was really taken at
+    /// `first_us + seq × true_period_ns`.
+    fn readout_ring(n: u64, first_us: u64, true_period_ns: u64) -> (SampleRing<192>, u64) {
+        let mut ring = SampleRing::new();
+        for seq in 0..n {
+            ring.push(Accel::new(seq as i16, 0, 2048));
+        }
+        let newest_us = first_us + (n - 1) * true_period_ns / 1000;
+        ring.stamp(newest_us);
+        (ring, newest_us)
+    }
+
     #[test]
-    fn partial_readout_is_stamped_older() {
-        // 60 frames in the FIFO (360 bytes), all read: the stamp is `at`.
-        assert_eq!(newest_read_us(1_000_000, 360, 60), 1_000_000);
-        // Only 48 read: the newest read frame is 12 periods older.
-        assert_eq!(newest_read_us(1_000_000, 360, 48), 970_000);
-        // A partial frame in the level does not count.
-        assert_eq!(newest_read_us(1_000_000, 365, 48), 970_000);
-        // More read than the level said (a frame arrived in between).
-        assert_eq!(newest_read_us(1_000_000, 360, 61), 1_000_000);
-        assert_eq!(newest_read_us(1000, 360, 0), 0);
+    fn a_window_far_back_needs_the_sensors_own_period() {
+        // A module 2.9 % slow (2575 µs), 158 frames read, the newest at the
+        // stamp. The knock was at the time of sample 27: 131 samples back.
+        let true_period_ns = 2_575_000;
+        let (ring, _) = readout_ring(158, 1_000_000, true_period_ns);
+        let trigger_us = 1_000_000 + 27 * 2575;
+        let mut out = [Accel::default(); 20];
+
+        // With the nominal period the window lands 4 samples early.
+        let w = imu_window(&ring, trigger_us, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
+        assert_eq!(w.center, 23);
+        // With the measured one it is where the knock was.
+        let w = imu_window(&ring, trigger_us, 4, 2_575_000, &mut out).unwrap();
+        assert_eq!((w.center, w.t0_us, w.period_ns), (27, 0, 2_575_000));
+        assert_eq!(out[0].x, 23);
+        assert_eq!(out[19].x, 42);
+        // A period measured 0.35 % off (one measurement) is still within
+        // half a sample over that distance.
+        let w = imu_window(&ring, trigger_us, 4, 2_584_000, &mut out).unwrap();
+        assert_eq!(w.center, 27);
+        assert!(w.t0_us.abs() <= 1250, "{}", w.t0_us);
+
+        // A fast module (1.2 %), the same distance: nominal is 2 late.
+        let (ring, _) = readout_ring(158, 1_000_000, 2_470_000);
+        let trigger_us = 1_000_000 + 27 * 2470;
+        let w = imu_window(&ring, trigger_us, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
+        assert_eq!(w.center, 29);
+        let w = imu_window(&ring, trigger_us, 4, 2_470_000, &mut out).unwrap();
+        assert_eq!((w.center, w.t0_us), (27, 0));
+    }
+
+    #[test]
+    fn a_window_is_placed_from_the_newest_frame_of_a_readout() {
+        // The first read of an overflowed FIFO (146 frames) and the second
+        // (12 frames) in one ring; the stamp belongs to the newest of them.
+        let (mut ring, _) = readout_ring(146, 2_000_000, 2_500_000);
+        let mut out = [Accel::default(); 20];
+        // The trigger at sample 10: its window is within the first read.
+        assert!(imu_window(&ring, 2_025_000, 4, NOMINAL_PERIOD_NS, &mut out).is_ok());
+        for seq in 146..158 {
+            ring.push(Accel::new(seq, 0, 2048));
+        }
+        ring.stamp(2_000_000 + 157 * 2500);
+        let w = imu_window(&ring, 2_025_000, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
+        assert_eq!((w.center, w.t0_us), (10, 0));
+        // The stamp is up to one period late (the newest frame is older
+        // than the level read): the window moves by at most one sample.
+        ring.stamp(2_000_000 + 157 * 2500 + 2499);
+        let w = imu_window(&ring, 2_025_000, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
+        assert_eq!((w.center, w.t0_us), (9, -1));
+        // A trigger whose pre-trigger samples the FIFO had already
+        // overwritten: sample 3 would need sample −1.
+        assert_eq!(
+            imu_window(&ring, 2_007_500, 4, NOMINAL_PERIOD_NS, &mut out),
+            Err(WindowError::TooOld)
+        );
+        // A trigger whose last samples have not been read yet.
+        assert_eq!(
+            imu_window(
+                &ring,
+                2_000_000 + 145 * 2500,
+                4,
+                NOMINAL_PERIOD_NS,
+                &mut out
+            ),
+            Err(WindowError::NotYet)
+        );
+    }
+
+    #[test]
+    fn rate_estimate_starts_nominal_and_sums_measurements() {
+        let mut rate = RateEstimate::new();
+        assert!(!rate.is_measured());
+        assert_eq!(rate.period_ns(), NOMINAL_PERIOD_NS);
+        assert_eq!(RateEstimate::default(), rate);
+
+        // 300 ms on a module 2.9 % slow: 116 or 117 frames.
+        assert!(rate.add(116, 300_000));
+        assert!(rate.is_measured());
+        assert_eq!(rate.period_ns(), 2_586_206);
+        assert!(rate.add(117, 300_000));
+        assert_eq!(rate.frames(), 233);
+        assert_eq!(rate.period_ns(), 2_575_107);
+        // The error of the sum is that of its ends.
+        for _ in 0..4 {
+            assert!(rate.add(116, 299_000));
+            assert!(rate.add(117, 301_000));
+        }
+        assert!(rate.period_ns().abs_diff(2_575_000) < 500);
+    }
+
+    #[test]
+    fn rate_estimate_rejects_what_cannot_be_a_rate() {
+        let mut rate = RateEstimate::new();
+        // Too few frames.
+        assert!(!rate.add(RATE_MIN_FRAMES - 1, 97_500));
+        assert!(rate.add(RATE_MIN_FRAMES, 100_000));
+        let before = rate;
+        // A FIFO that was full, read as if it had counted: 146 frames in
+        // 600 ms.
+        assert!(!rate.add(146, 600_000));
+        // A sensor that stopped: 40 frames in 300 ms.
+        assert!(!rate.add(40, 300_000));
+        // 6 % fast and 6 % slow.
+        assert!(!rate.add(120, 282_000));
+        assert!(!rate.add(120, 321_000));
+        assert_eq!(rate, before);
+        // 4 % either way is a module.
+        assert!(rate.add(120, 288_000));
+        assert!(rate.add(120, 312_000));
+        // One frame either way at 5 %: the ends.
+        assert!(rate.add(120, 300_000 + 15_000 + 2_500));
+        assert!(!rate.add(120, 300_000 + 15_000 + 2_501));
+    }
+
+    #[test]
+    fn rate_estimate_forgets_slowly() {
+        let mut rate = RateEstimate::new();
+        for _ in 0..33 {
+            assert!(rate.add(120, 300_000));
+        }
+        assert_eq!(rate.frames(), 3960);
+        assert!(rate.add(120, 300_000));
+        // Halved: the period stays.
+        assert_eq!(rate.frames(), 2040);
+        assert_eq!(rate.period_ns(), NOMINAL_PERIOD_NS);
+        // The module warms up and runs 1 % slower: the estimate follows.
+        for _ in 0..40 {
+            assert!(rate.add(120, 303_000));
+        }
+        assert!(rate.frames() <= RATE_MEMORY_FRAMES);
+        assert!(rate.period_ns() > 2_517_000, "{}", rate.period_ns());
     }
 }

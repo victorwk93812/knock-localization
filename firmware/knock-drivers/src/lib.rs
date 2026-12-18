@@ -25,6 +25,8 @@
 //! - [`tca9548a`]: TCA9548A 8-channel I2C multiplexer.
 //! - [`lsm6dsl`]: minimal LSM6DSL accelerometer (onboard table reference).
 //! - [`fifo`]: parser for headerless 6-byte accelerometer FIFO frames.
+//! - [`fifo_header`]: parser for header-mode FIFO data, for a FIFO that has
+//!   overflowed (collection mode).
 //! - [`stats`]: mean / RMS / peak / onset helpers (pure functions, no alloc).
 //! - [`recovery`]: pin-level I2C bus recovery (9 SCL pulses + STOP).
 //! - [`scan`]: address probing, bus scan and the [`scan::AddressSet`] result type.
@@ -35,7 +37,8 @@
 //! - [`zone`]: Benchmark 1 zone decision (gains, argmax, crosstalk guard) and
 //!   the `HIT` / `FEAT` lines of the live protocol.
 //! - [`collect`]: collection mode: the `K` / `I` / `P` / `E` lines of the
-//!   raw-window protocol, piezo stream timing, accelerometer window cutting.
+//!   raw-window protocol, piezo stream timing, accelerometer window cutting,
+//!   per-sensor sample period.
 
 #![cfg_attr(not(test), no_std)]
 #![warn(missing_docs)]
@@ -43,6 +46,7 @@
 pub mod bmi160;
 pub mod collect;
 pub mod fifo;
+pub mod fifo_header;
 pub mod lsm6dsl;
 pub mod piezo;
 pub mod recovery;
