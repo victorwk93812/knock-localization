@@ -8,16 +8,18 @@
 //! and the piezo front end on A0…A3. **Run on battery:** the piezo trigger
 //! does not reject 50/60 Hz interference from a charger. LED2 on = armed.
 //!
-//! **Not run on hardware.** Everything under "Timing budget" is arithmetic;
-//! the `# status` lines report the numbers that decide whether it holds.
+//! **This version has not run on hardware.** Everything under "Timing
+//! budget" and "The accelerometer window" is arithmetic and datasheet; the
+//! `# status` lines report the numbers that decide whether it holds.
 //!
 //! # Output on the virtual COM port (921600 8N1)
 //!
 //! ```text
 //! # knock_collect 0.2.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
-//! # status sensors=111111111 state=armed knocks=0 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
-//! # status acq adc_lost=0 adc_overruns=0 fifo_overflows=0 imu_short=0 visits_skipped=0 partial_reads=0 fifo_max=41
-//! # status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 visit_us=6890/7420 align_us=1498 copy_us=1004
+//! # status sensors=111111111 state=armed knocks=3 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
+//! # status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2573,2548,2500,2470,2500,2500,2531,2500
+//! # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,146 tail=12,12,13,12,12,12,12,13,12
+//! # status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 readout_us=268400/271900 align_us=1498 copy_us=1004
 //! # ready
 //! K:1,P2,81234
 //! I:0,-4,-10830,12,-31,1002        20 rows per sensor, sensors in order
@@ -30,37 +32,118 @@
 //! `knock_drivers::collect`; `docs/app/collect.md` describes them for the
 //! host side.
 //!
-//! # How the two acquisitions share the processor
+//! # The sensor bus is silent while the firmware waits for a knock
 //!
-//! The piezo trigger is the master and the accelerometer FIFOs are the
-//! accelerometers' history.
+//! The first run on the assembled plate (18 December 2026) showed that
+//! traffic on I2C1 disturbs the piezo samples: for the few milliseconds of
+//! a FIFO read a quiet channel carried a pattern of some tens of counts,
+//! with single samples of 90 to 190, and the trigger fired on it every few
+//! seconds with nobody at the plate. With the ADC alone (t09, t10) the same
+//! plate was clean. The cause on the hardware side is not known.
+//!
+//! So this program makes **no transfer on I2C1** from the moment the piezo
+//! stream is restarted (the baseline is taken from then on) until the
+//! piezo window of the next knock is complete. In the code: the bus is
+//! used by `Collector::knock` and `Collector::rearm` and by nothing else,
+//! and `# ready` is sent after `rearm` has returned and the inputs have
+//! been quiet since.
 //!
 //! - The ADC free-runs into a DMA buffer of 20.48 ms, read in halves
 //!   (10.24 ms, `Piezo::read_chunk`). While armed, each half is searched
 //!   for the trigger (`Trigger::scan`) and copied into the window recorder,
-//!   which so always holds the last 11 ms.
-//! - I2C1 transfers block the processor. So after each half **one** sensor
-//!   is visited: at most 48 frames of its FIFO are read into that sensor's
-//!   history ring. Nine sensors take turns, each every 92 ms; a FIFO holds
-//!   425 ms. A visit is put off when the piezo stream is behind, and a
-//!   FIFO that holds more than one visit reads keeps the rest: the piezo
-//!   stream never waits for the accelerometers.
-//! - On a piezo trigger the visits stop until the piezo window is complete
-//!   (10 ms after the trigger). From then on the ADC is not needed. 50 ms
-//!   after the trigger all FIFOs are read out in full, and each sensor's
-//!   window (−4…+15 samples around the trigger time) is cut out of its
-//!   history. Then the lines are sent (about 0.4 s).
-//! - Before `# ready`: FIFOs emptied, histories restarted, the piezo stream
-//!   restarted, the inputs quiet for 50 ms (the baseline is taken again),
-//!   and at least 300 ms since the trigger.
+//!   which so always holds the last 11 ms. Nothing else runs.
+//! - The accelerometers keep sampling into their FIFOs, which are full
+//!   after 365 ms and from then on overwrite their oldest frames: at any
+//!   moment a FIFO holds that sensor's last 365 ms.
+//! - On a piezo trigger the piezo window is completed (10 ms after the
+//!   trigger). From then on the ADC is not needed. 50 ms after the trigger
+//!   the FIFOs are read, one sensor after the other, each sensor's window
+//!   (−4…+15 samples around the trigger time) is cut out of what its FIFO
+//!   held, and the lines are sent (about 0.4 s).
+//! - Then the bus work that is due is done (`Collector::service`), the
+//!   piezo stream is restarted, and when the inputs have been quiet for
+//!   50 ms and 300 ms have passed since the trigger: `# ready`.
 //!
-//! An accelerometer over the threshold while armed, with no piezo trigger
-//! up to 5 ms after that sample, also gives a knock (`K:<n>,I<k>,…`),
-//! without piezo rows (`no_piezo`): by the time a visit sees it the piezo
-//! samples are gone. It shows that the piezo trigger missed a knock.
+//! What this gives up: a knock that the piezo trigger misses is not seen
+//! at all. The earlier version sent it as `K:<n>,I<k>,…` with the flag
+//! `no_piezo`, from an accelerometer over 300 mg; that needs the
+//! accelerometers read while armed, which is what disturbs the piezos. It
+//! is removed, not kept behind a switch: a switch would bring back the
+//! false triggers together with the knocks it is for. `no_piezo` remains
+//! for a knock whose piezo window lost samples.
 //!
 //! Between a knock's `K` and `E` lines nothing else is sent, and `# ready`
 //! follows every knock once the firmware is armed again.
+//!
+//! # The accelerometer window
+//!
+//! ## Reading a FIFO that has overflowed
+//!
+//! The datasheet (BST-BMI160-DS000-09, §2.5.2.1): "In the case of overflows
+//! the FIFO will overwrite the oldest data. A skip frame will be prepended
+//! at the next FIFO readout if the available FIFO space falls below the
+//! maximum size frame." Skip frames exist in header mode only (§2.5.1.5).
+//! It does not say that the data left after an overwrite begin on a frame
+//! boundary, nor what a read returns that is under way when the next frame
+//! arrives and needs room. In the headerless mode the rest of the firmware
+//! uses, a slip of a byte would turn every sample into nonsense with
+//! nothing to show it.
+//!
+//! So `Collector::service` switches each sensor's FIFO to **header mode**
+//! after `ImuArray::init_sensor` has set it up: every frame then begins
+//! with the byte `0x84`, and `knock_drivers::fifo_header::scan` checks each
+//! one. It takes the newest run of frames with nothing between them, counts
+//! a skip frame, and finds the frames again after bytes that are no frame.
+//! A frame costs 7 bytes instead of 6: 146 frames (365 ms) instead of 170.
+//!
+//! Each sensor is read twice in a row:
+//!
+//! 1. FIFO_LENGTH, then a burst of that many bytes (1024 when full, 23 ms
+//!    on the bus). During it about 11 new frames arrive; the first of them
+//!    meets a full FIFO. Whatever the chip does then happens at the old end
+//!    of the data, which is not needed.
+//! 2. At once FIFO_LENGTH again, then those bytes (about 12 frames). The
+//!    FIFO has room now, so this is an ordinary read of a FIFO that is not
+//!    full, as every bench test does it: the newest frame was sampled at
+//!    most one period before FIFO_LENGTH was read. That moment stamps the
+//!    newest frame, and the frames of both reads are counted back from it.
+//!
+//! The second read must be frames from its first byte to its last (a skip
+//! frame in front of them is accepted: a frame that arrived just as the
+//! first read began met a full FIFO, and the chip reports that with the
+//! next read; it is logged). If it is not, or the first read ends in bytes
+//! that are no frame, the sensor has no rows for that knock (`imu_short`
+//! and `fifo_overflow`, `broken` in the status line).
+//!
+//! ## Placing the window
+//!
+//! As before, the newest frame is taken to have the time of its stamp (it
+//! is up to 2.5 ms older) and the window's sample 0 is the frame nearest to
+//! the trigger time. What is new is the distance: the stamp is taken when
+//! the sensor is read, 80 ms after the trigger for I0 and 330 ms for I8, so
+//! the trigger sample lies 32 to 131 frames back (it was 20 to 44). Over
+//! that distance the module's own rate matters: the modules on the bench
+//! ran from 2.9 % slow to 1.2 % fast, and 2.9 % of 131 frames is 3.8
+//! frames.
+//!
+//! So each sensor's period is measured (`knock_drivers::collect::
+//! RateEstimate`): a FIFO that was read to its end at one moment is asked
+//! for its level 300 ms later, which counts the frames of those 300 ms to
+//! one frame. That is done once before the firmware first arms (after the
+//! switch to header mode, which empties the FIFO) and again after every
+//! knock while the piezo rows go out, and the measurements are summed.
+//! The windows are placed, and the `t_us` of the `I` rows computed, with
+//! that period; `period_us` in the status line shows it.
+//!
+//! | | Earlier (FIFOs read every 92 ms) | Now |
+//! |---|---|---|
+//! | Stamp of the newest frame | 0 to 2.5 ms late | the same |
+//! | Frames from the stamp back to the trigger | 20 to 44 | 32 (I0) to 131 (I8) |
+//! | Error from a module 2.9 % off, nominal period | 0.6 to 1.3 samples | 0.9 to 3.8 samples |
+//! | The same with the measured period | (not measured) | 0.1 to 0.5 samples after one measurement (0.35 % RMS), under 0.2 after five |
+//!
+//! Until a sensor's first measurement the nominal 2.5 ms is used; that can
+//! only be the case if the measurement before arming was rejected.
 //!
 //! # Timing budget
 //!
@@ -68,73 +151,87 @@
 //!
 //! | Step | Cost | From |
 //! |---|---|---|
-//! | Read: the HAL copies 4096 samples out of the DMA buffer | about 1.0 ms | 4096 × about 20 cycles (it takes a modulo per sample); an estimate. Measured at start-up: `copy_us` |
+//! | Read: the HAL copies 4096 samples out of the DMA buffer | about 1.2 ms | measured at start-up on 18 December 2026: `copy_us` = 1199 |
 //! | `Trigger::scan`: trigger and baseline in one pass | about 1.0 ms | 1024 frames × 56 machine instructions (counted in the release build), taken as 80 cycles |
 //! | Copy into the recorder | under 0.1 ms | one 8 kB copy |
-//! | One sensor visit: 37 frames + addressing = 232 bytes | 5.2 ms nominal, about 6.4 ms real | 400 kHz; t04's rounds took 23 % longer than nominal |
-//! | **Total** | **about 8.5 ms of 10.24 ms** | |
+//! | **Total** | **about 2.3 ms of 10.24 ms** | |
 //!
-//! So about 83 % of the processor while waiting for a knock, 62 % of it
-//! blocked in I2C. The margin is 17 % on numbers that are estimates.
+//! `proc_us` (the second and third row) should be about 1100. The 3953 of
+//! the first run came from the bursts themselves: a frame with a sample
+//! beyond the threshold takes the slow path of `Trigger::scan`, and during
+//! a burst most frames did. The one-sample spikes of the inputs (about 1500
+//! per second over the four channels) cost two slow frames each, under 1 %.
 //!
 //! What decides whether piezo samples are lost is how old the oldest
 //! *unread* sample gets: the DMA buffer holds 20.48 ms. When a read
-//! returns, that age is `late_us` (normally `ALIGN_LEAD` + the copy, about
-//! 1.5 ms). A visit starts only if it is at most 2 ms more than that
-//! (`VISIT_SLACK`), so 3.5 ms; then come the processing (1.1 ms) and the
-//! visit, bounded at 48 frames (8.2 ms real): 12.8 ms at the next read,
-//! against 20.48 ms. After such a longest visit the next read is 12.8 −
-//! 10.24 = 2.6 ms late plus its copy, and the visit after it is put off.
-//! In the terms of the status line: `late_us` stays far below 10 240,
-//! `unread_us` below about 13 000.
+//! returns, the newest sample of its half is `late_us` old (normally
+//! `ALIGN_LEAD` + the copy, about 1.7 ms; the first run had 2.3 ms). The
+//! only other thing the loop does is send the five periodic lines every
+//! 5 s (about 6 ms, and the task sleeps while the UART sends).
 //!
-//! The one-sample spikes of the piezo inputs (about 1500 per second over
-//! the four channels, a few of them over the threshold) cost
-//! `Trigger::scan` two `push` calls each; that is under 1 % of the
-//! processor.
+//! After a knock (times after the trigger, at 400 kHz, the bus taken as
+//! 1.25 times nominal as t04 measured 1.23):
+//!
+//! | Step | Time |
+//! |---|---|
+//! | Piezo window complete | 10 to 21 ms |
+//! | Wait for the post-trigger samples | until 50 ms |
+//! | Nine sensors × (1024 + 84 bytes + addressing) | 9 × 32 ms: until about 340 ms |
+//! | `K`, 180 `I` rows, 1100 `P` rows, `E` (about 36 kB at 921600 baud) | until about 0.73 s |
+//! | Stream restart (up to 31 ms), 6 quiet buffers | `# ready` at about 0.83 s |
+//!
+//! The earlier version was ready after about 0.6 s. The readout must finish
+//! before the FIFO of the last sensor has overwritten the samples from
+//! before the trigger: I8 is read 310 ms after the trigger and needs the
+//! samples from 12.5 ms before it, 337 ms of frames for a module that runs
+//! 4 % fast, of the 365 ms a FIFO holds. A compile-time check keeps that.
 //!
 //! What is assumed and not measured, each visible in the first run:
 //!
-//! - the HAL's copy time, the processing time and the real duration of a
-//!   visit: `copy_us`, `proc_us`, `visit_us`;
+//! - that header mode works on these modules as the datasheet says, that a
+//!   full FIFO reads as a skip frame and 146 frames, and that the frames
+//!   are whole: `frames`, `skips`, `resyncs`, `broken`, `overreads`;
+//! - that the second read brings the frames of the first read's duration
+//!   and connects to it: `tail` (about 12), and the knock's onset in the
+//!   `I` rows at sample 0 or 1 on every sensor;
+//! - the duration of the readout: `readout_us` (about 290 000);
+//! - the period measurement: `period_us` against the rates t05 measured,
+//!   `rate_rejected` = 0;
+//! - the processing time now that the bursts are gone: `proc_us`;
 //! - that the stream restart lands where it is aimed (`align_us` about
 //!   500 + `copy_us`): the HAL wakes the reader only at the DMA half and
 //!   full interrupts, so a stream restarted just *after* one would always
-//!   be read 10 ms late (the firmware restarts again if it sees that);
-//! - that nothing else holds the processor: `late_us`, `unread_us`,
-//!   `adc_overruns`, `visits_skipped`, `partial_reads`, `fifo_max`.
-//!
-//! If the budget does not hold, the piezo stream still comes first: visits
-//! are skipped, the FIFOs fill (`fifo_max`), and a FIFO found full is
-//! discarded (`fifo_overflows`, flag `fifo_overflow`; that sensor then has
-//! no rows for a knock in the next 12 ms, flag `imu_short`).
+//!   be read 10 ms late (the firmware restarts again if it sees that).
 //!
 //! # Faults
 //!
-//! As `knock_live`, with one difference: anything that blocks longer than
-//! the ADC buffer holds (a sensor re-initialisation, about 42 ms; a bus
-//! recovery) *pauses* collection. The firmware sends `# paused <reason>`,
-//! does the work, and arms again with `# ready`.
+//! With no traffic while armed, a sensor that fails is found at the next
+//! readout, and the work that follows is done in `Collector::service`,
+//! after that knock has been sent and before the firmware arms again:
 //!
 //! - A transfer that times out: the bus is recovered and that sensor leaves
-//!   the readout. A readout that fails otherwise is retried at the sensor's
-//!   next turn; after `FAIL_ROUNDS` failures in a row it leaves the readout.
-//! - A sensor outside the readout is probed every 500 ms and
-//!   re-initialised when it answers.
-//! - A sensor that answers but has delivered no frames for 1 s is
+//!   the readout. A readout that fails otherwise is retried at the next
+//!   knock; after `FAIL_ROUNDS` failures in a row it leaves the readout.
+//!   The knock is sent without that sensor's rows.
+//! - A sensor outside the readout is probed before each arming (at most
+//!   every 500 ms) and re-initialised when it answers. There is no probe
+//!   while armed: a sensor that is plugged back in returns with the next
+//!   knock or pause.
+//! - A sensor that answers but whose FIFO was empty at a readout is
 //!   re-initialised; its registers are logged first (`DIAG` line).
 //! - Piezo samples lost (the reader fell behind): counted, flagged on the
-//!   next `E` line, and the stream is restarted.
+//!   next `E` line, `# paused adc_lost`, and the stream is restarted.
 //! - The ADC stops delivering: `# error …`, and the watchdog resets the
 //!   board.
 //! - The independent watchdog (2 s) is fed after every buffer half, before
-//!   a re-initialisation, after a bus recovery, and while a knock is read
-//!   out and sent.
+//!   each sensor is read or set up, and while a knock is sent.
 
 #![no_std]
 #![no_main]
 
+// `knock_live`'s per-sensor state is not used here (`Imu` takes its place).
 #[path = "../common.rs"]
+#[allow(dead_code)]
 mod common;
 mod config;
 
@@ -148,25 +245,27 @@ use embassy_time::{Duration, Instant, Timer};
 use embedded_io_async::Write;
 use knock_bench::board::{self, BlockingI2c1, Board};
 use knock_bench::bus::{self, TimeoutI2c};
-use knock_bench::imu::{self, Drain, Fault, ImuArray, SENSORS, Secs};
+use knock_bench::imu::{self, Fault, ImuArray, SENSORS, Secs};
 use knock_bench::note;
 use knock_bench::piezo::{self, Piezo, PiezoError};
 use knock_bench::report::CSV_LINE_CAP;
 use knock_drivers::collect::{
-    self, Acquisition, Banner, End, Flags, ImuRow, Knock, PiezoRow, Ready, Source, State, Status,
-    StreamClock, Timing,
+    self, Acquisition, Banner, End, Fifos, Flags, ImuRow, Knock, PiezoRow, RateEstimate, Ready,
+    Source, State, Status, StreamClock, Timing,
 };
-use knock_drivers::knock::{self, SampleRing};
+use knock_drivers::fifo_header::{self, Scan};
+use knock_drivers::health::OutageTracker;
+use knock_drivers::knock::{self, SampleRing, WindowError};
 use knock_drivers::piezo::{self as sig, CHANNELS, IdleStats, Recorder, Trigger};
-use knock_drivers::{Accel, bmi160, rate, zone};
+use knock_drivers::{Accel, bmi160, zone};
 
-use crate::common::{Link, RING, Sensor, retry_after};
+use crate::common::{Link, retry_after};
 use crate::config::{
     ALIGN_LEAD, ALIGN_RETRIES, ALIGN_TOLERANCE, BANNER_EVERY, BANNER_OVERDUE, COLLECT_RETRY,
-    COLLECT_TIMEOUT, FAIL_ROUNDS, FRONT_END_SETTLE, HISTORY_MIN, IDLE_READ_MAX_FRAMES, IMU_GRACE,
-    IMU_POST_WAIT, NOT_QUIET_NOTE, PIEZO_POST, PIEZO_PRE, PIEZO_TRIGGER_COUNTS, POST, PRE,
-    PROBE_BACKOFF, PROBE_INTERVAL, RECOVERIES_LOGGED, REFRACTORY, SETTLE_QUIET_CHUNKS, TRIGGER_MG,
-    VISIT_SLACK, WATCHDOG_TIMEOUT,
+    FAIL_ROUNDS, FRONT_END_SETTLE, HISTORY, HISTORY_MIN, IMU_POST_WAIT, LATE_SLACK, NOT_QUIET_NOTE,
+    PIEZO_POST, PIEZO_PRE, PIEZO_TRIGGER_COUNTS, POST, PRE, PROBE_BACKOFF, PROBE_INTERVAL,
+    RATE_SPAN, RECOVERIES_LOGGED, REFRACTORY, REINIT_RETRY, SETTLE, SETTLE_QUIET_CHUNKS,
+    TOP_UP_LIMIT, TRIGGER_MG, WATCHDOG_TIMEOUT,
 };
 
 /// Version printed in the settings line.
@@ -209,36 +308,63 @@ const _: () = assert!(collect::END_LINE_MAX < CSV_LINE_CAP);
 const _: () = assert!(
     SETTLE_QUIET_CHUNKS as usize * piezo::CHUNK_FRAMES >= PIEZO_PRE + sig::TRIGGER_RUN as usize
 );
-// A history ring still holds a window when it is cut: at the latest one
-// collect timeout and 60 ms of reading after the trigger sample, and the
-// window starts `PRE` samples before it.
-const _: () = assert!(
-    (COLLECT_TIMEOUT.as_micros() + 60_000) / knock::SAMPLE_PERIOD_US + (PRE as u64) < RING as u64
-);
 // The post-trigger wait covers the window.
 const _: () = assert!(IMU_POST_WAIT.as_micros() > POST as u64 * knock::SAMPLE_PERIOD_US);
 
-/// Nominal bus time of the longest sensor visit while armed: the mux write
-/// (2 bytes), FIFO_LENGTH (5) and the burst (3 + 6 per frame).
-const VISIT_NOMINAL: Duration =
-    bus::transfer_time(IDLE_READ_MAX_FRAMES as u32 * 6 + 10, board::I2C1_HZ);
-/// Time allowed for reading and looking through one buffer half (the
-/// HAL's copy, the trigger, the recorder): 2.5 times the estimate.
-const PROC_ALLOWED: Duration = Duration::from_millis(4);
-// The DMA buffer (two halves) never holds more unread data than it has
-// room for. When a visit starts, the oldest unread sample is at most
-// `ALIGN_LEAD` + the read and processing time + `VISIT_SLACK` old; that and
-// a visit 25 % slower than nominal stay within three quarters of the
-// buffer. (At 100 kHz the bus is too slow for this program, as for
-// `knock_live`; it still builds.)
+/// A sensor may run this much faster or slower than 400 Hz, in percent
+/// (as t04 and t05 accept).
+const RATE_TOLERANCE_PERCENT: u64 = 4;
+/// Frames that arrive while a full FIFO is read, with some to spare: the
+/// length assumed for the second read of a sensor.
+const TAIL_FRAMES: u32 = 16;
+/// Nominal bus time of one sensor's readout after a knock: the mux write
+/// (2 bytes), FIFO_LENGTH (5) and the burst of a full FIFO (3 + 1024), then
+/// FIFO_LENGTH and the burst of what arrived meanwhile. 26 ms at 400 kHz.
+const SENSOR_READ_NOMINAL: Duration = bus::transfer_time(
+    2 + 5 + 3 + bmi160::FIFO_CAPACITY as u32 + 5 + 3 + TAIL_FRAMES * fifo_header::FRAME_LEN as u32,
+    board::I2C1_HZ,
+);
+/// The same on the real bus: a quarter more (t04's rounds took 23 % longer
+/// than nominal).
+const SENSOR_READ: Duration = Duration::from_micros(SENSOR_READ_NOMINAL.as_micros() * 5 / 4);
+/// From the oldest sample of a window to the trigger: the pre-trigger
+/// samples, and two more for the stamp (up to one sample late) and the
+/// rounding to the nearest sample.
+const WINDOW_LEAD: Duration = Duration::from_micros((PRE as u64 + 2) * knock::SAMPLE_PERIOD_US);
+// When the last sensor is read, its FIFO still holds the samples from
+// before the trigger: the time from the oldest sample of the window to that
+// read, in frames of a sensor that runs fast, is less than a FIFO holds.
+// (At 100 kHz the bus is too slow for this program, as for `knock_live`;
+// it still builds.)
 const _: () = assert!(
     board::I2C1_HZ < 400_000
-        || ALIGN_LEAD.as_micros()
-            + VISIT_SLACK.as_micros()
-            + PROC_ALLOWED.as_micros()
-            + VISIT_NOMINAL.as_micros() * 5 / 4
-            <= 2 * CHUNK.as_micros() * 3 / 4
+        || (WINDOW_LEAD.as_micros()
+            + IMU_POST_WAIT.as_micros()
+            + (SENSORS as u64 - 1) * SENSOR_READ.as_micros())
+            * (100 + RATE_TOLERANCE_PERCENT)
+            / 100
+            <= fifo_header::CAPACITY_FRAMES as u64 * knock::SAMPLE_PERIOD_US
 );
+// A sensor's history takes a full FIFO and what arrives while it is read
+// and topped up.
+const _: () = assert!(
+    board::I2C1_HZ < 400_000
+        || fifo_header::CAPACITY_FRAMES as u64
+            + (SENSOR_READ.as_micros() + TOP_UP_LIMIT.as_micros() + 2 * COLLECT_RETRY.as_micros())
+                * (100 + RATE_TOLERANCE_PERCENT)
+                / 100
+                / knock::SAMPLE_PERIOD_US
+            < HISTORY as u64
+);
+// A period measurement ends before the FIFO of a fast sensor is full, with
+// the time between two looks at the clock while the piezo rows go out.
+const _: () = assert!(
+    (RATE_SPAN.as_micros() + LINES_BUDGET.as_micros()) * (100 + RATE_TOLERANCE_PERCENT) / 100
+        < fifo_header::FULL_LEVEL_BYTES as u64 / fifo_header::FRAME_LEN as u64
+            * knock::SAMPLE_PERIOD_US
+);
+// A read never asks for more than the buffer of one FIFO.
+const _: () = assert!(bmi160::FIFO_CAPACITY <= u16::MAX as usize);
 
 /// Time allowed between two `watchdog.pet()` calls for the lines on the
 /// virtual COM port: at most `PIEZO_ROWS_PER_PET` piezo rows, the 20
@@ -246,24 +372,26 @@ const _: () = assert!(
 /// bytes, 20 ms at 921600 baud.
 const LINES_BUDGET: Duration = Duration::from_millis(20);
 
-/// Upper bound of the time between two `watchdog.pet()` calls, as in
-/// `knock_live` (and `t13_recovery`, whose `WORST_ROUND` has the
-/// derivation). With T = `board::I2C1_TIMEOUT`:
+/// Upper bound of the time between two `watchdog.pet()` calls. With T =
+/// `board::I2C1_TIMEOUT` (a transfer that works takes at most T/2, see
+/// `knock_bench::imu::LONGEST_TRANSFER`):
 ///
 /// ```text
-///   9 x T/2    reading nine full FIFOs after a knock, none hangs
-/// + 20 ms      lines
-/// + 50 ms      probe and re-initialisation of one sensor, or the wait
-///              for the post-trigger samples
+///   300 ms     the wait of a period measurement (`RATE_SPAN`); or 50 ms,
+///              the re-initialisation of one sensor
+/// + T          the transfers to one sensor that works (two bursts)
 /// + 2 x T      the last transfer hangs
-/// = 6.5 T + 70 ms = 720 ms at 400 kHz, 1695 ms at 100 kHz
+/// + 20 ms      lines
+/// = 3 T + 320 ms = 620 ms at 400 kHz, 1070 ms at 100 kHz
 /// ```
 const WORST_GAP: Duration = Duration::from_micros(
-    13 * board::I2C1_TIMEOUT.as_micros() / 2 + 50_000 + LINES_BUDGET.as_micros(),
+    RATE_SPAN.as_micros() + 3 * board::I2C1_TIMEOUT.as_micros() + LINES_BUDGET.as_micros(),
 );
 // The IWDG runs from the LSI oscillator, which may be several percent fast.
 const _: () = assert!(WORST_GAP.as_micros() * 100 <= WATCHDOG_TIMEOUT.as_micros() * 85);
-const _: () = assert!(IMU_POST_WAIT.as_micros() <= 50_000);
+// The wait for the post-trigger samples is not longer than that of a
+// period measurement.
+const _: () = assert!(IMU_POST_WAIT.as_micros() <= RATE_SPAN.as_micros());
 
 /// The sensor bus as this program uses it.
 type Bus<'d> = TimeoutI2c<BlockingI2c1<'d>>;
@@ -499,97 +627,73 @@ impl Stream {
     }
 }
 
-/// What one FIFO readout added to a sensor's history.
-enum Absorbed {
-    /// The FIFO was full: its contents cannot be placed in time.
-    Overflow,
-    /// Frames were taken (or none were there, or the sensor is still
-    /// starting up). `crossing` is the time of the first sample over the
-    /// trigger threshold, in µs; `left` the frames still in the FIFO.
-    Taken { crossing: Option<u64>, left: u16 },
+/// What is kept per accelerometer.
+struct Imu {
+    /// The frames of the last readout, oldest first; the newest has the
+    /// time of the ring's stamp.
+    ring: SampleRing<HISTORY>,
+    /// Out of the readout (not answering, or not usable) since when.
+    outage: OutageTracker,
+    /// Earliest time of the next probe (while the sensor is out) or of the
+    /// next re-initialisation (while it delivers nothing).
+    next_probe: Instant,
+    /// Readouts in a row that failed.
+    fail_rounds: u8,
+    /// The sensor's FIFO is in header mode: it can be read out.
+    header: bool,
+    /// The last readout found the FIFO empty: the sensor answers and
+    /// delivers nothing.
+    silent: bool,
+    /// The sample period, measured.
+    rate: RateEstimate,
+    /// A period measurement is under way: the FIFO was emptied, or read to
+    /// its end, at this time and has not been read since.
+    gauge: Option<Instant>,
 }
 
-/// Take one FIFO readout into the sensor's history ring.
-fn absorb(sensor: &mut Sensor, drain: &Drain<'_>, threshold_lsb: f32) -> Absorbed {
-    sensor.fail_rounds = 0;
-    if drain.level_bytes >= rate::FULL_LEVEL_BYTES {
-        return Absorbed::Overflow;
-    }
-    let read = drain.frames.len();
-    let left = (drain.level_bytes / bmi160_frame_len()).saturating_sub(read as u16);
-    // An answer with an empty FIFO is not data.
-    if read == 0 {
-        sensor.quiet_rounds = sensor.quiet_rounds.saturating_add(1);
-        return Absorbed::Taken {
-            crossing: None,
-            left,
-        };
-    }
-    sensor.quiet_rounds = 0;
-    let at_us = drain.at.as_micros();
-    sensor.silence.frames(at_us);
-    // Start-up samples after a re-initialisation.
-    if drain.at < sensor.settle_until {
-        return Absorbed::Taken {
-            crossing: None,
-            left,
-        };
-    }
-    let mut first = None;
-    for sample in drain.frames.clone() {
-        let seq = sensor.ring.push(sample);
-        if sensor.baseline.track(sample, threshold_lsb) > threshold_lsb && first.is_none() {
-            first = Some(seq);
+impl Imu {
+    const fn new() -> Self {
+        Self {
+            ring: SampleRing::new(),
+            outage: OutageTracker::new(),
+            next_probe: Instant::MIN,
+            fail_rounds: 0,
+            header: false,
+            silent: false,
+            rate: RateEstimate::new(),
+            gauge: None,
         }
     }
-    sensor
-        .ring
-        .stamp(collect::newest_read_us(at_us, drain.level_bytes, read));
-    Absorbed::Taken {
-        crossing: first.and_then(|seq| sensor.ring.time_of(seq)),
-        left,
+
+    /// The sensor leaves the readout at `now`; the next probe is due after
+    /// `wait`. Returns true if this starts a new outage.
+    fn take_out(&mut self, now: Instant, wait: Duration) -> bool {
+        self.next_probe = now + wait;
+        self.header = false;
+        self.silent = false;
+        self.gauge = None;
+        self.outage.fail(now.as_micros())
     }
 }
 
-/// Bytes per FIFO frame, as `u16`.
-const fn bmi160_frame_len() -> u16 {
-    knock_drivers::fifo::FRAME_LEN as u16
-}
-
-/// What a sensor visit while armed led to.
-enum Visit {
-    /// Nothing to act on.
-    Done,
-    /// A sample over the accelerometer threshold, at this MCU time in µs.
-    Crossing(u64),
-    /// A transfer timed out: the bus must be recovered.
-    Hung,
-}
-
-/// What the fault handling did in one turn.
-enum Upkeep {
-    /// Nothing was due.
-    Nothing,
-    /// A short probe; the piezo stream goes on.
-    Quick,
-    /// A re-initialisation: the piezo stream must be restarted.
-    Disturbed,
-    /// A transfer timed out: the bus must be recovered.
-    Hung,
+/// Add what one readout found to the counters of the status line.
+fn tally(fifos: &mut Fifos, scan: &Scan<'_>) {
+    fifos.resyncs = fifos.resyncs.saturating_add(u32::from(scan.resyncs));
+    fifos.skips = fifos.skips.saturating_add(u32::from(scan.skip_frames > 0));
+    fifos.overreads = fifos
+        .overreads
+        .saturating_add(u32::from(scan.end == fifo_header::End::Overread));
 }
 
 /// Everything but the piezo stream and the bus.
 struct Collector<W: Write> {
     array: ImuArray,
-    sensors: [Sensor; SENSORS],
+    imus: [Imu; SENSORS],
+    /// One FIFO readout, as bytes.
+    fifo: [u8; bmi160::FIFO_CAPACITY],
     link: Link<W>,
     watchdog: IndependentWatchdog<'static, peripherals::IWDG>,
     led: Output<'static>,
-    /// Start of the run in µs (stands in for "last frames" of a sensor that
-    /// has not delivered any).
-    started_us: u64,
-    /// Accelerometer trigger threshold in LSB.
-    threshold_lsb: f32,
     /// Armed: a knock now is recorded.
     armed: bool,
     /// Since when (armed), or since when not (not armed).
@@ -601,19 +705,17 @@ struct Collector<W: Write> {
     reinits: u32,
     pauses: u32,
     acq: Acquisition,
+    fifos: Fifos,
     timing: Timing,
     /// For the next `E` line: piezo samples were lost while armed.
     adc_lost: bool,
-    /// For the next `E` line: a FIFO was found full.
-    fifo_overflow: bool,
+    /// For the next `E` line: a readout could not be placed in time.
+    fifo_broken: bool,
     /// No arming before this: the refractory time after a trigger.
     hold_off: Instant,
     /// No arming before this: the FIFOs must hold a pre-trigger history.
     history_from: Instant,
     next_banner: Instant,
-    next_sensor: usize,
-    probe_cursor: usize,
-    reinit_cursor: usize,
     reported_link_failures: u32,
 }
 
@@ -663,17 +765,24 @@ impl<W: Write> Collector<W> {
         }
     }
 
+    /// True if sensor `k` is read out after a knock.
+    fn readable(&self, k: usize) -> bool {
+        self.array.is_ready(k) && self.imus[k].header
+    }
+
     /// A transfer to sensor `k` failed. A timeout takes the sensor out at
     /// once (the bus hung on it); other errors do after `FAIL_ROUNDS` in a
     /// row. Returns true if the bus must be recovered.
     fn sensor_fault(&mut self, k: usize, fault: Fault) -> bool {
         let now = Instant::now();
-        let sensor = &mut self.sensors[k];
-        sensor.fail_rounds = sensor.fail_rounds.saturating_add(1);
+        let imu = &mut self.imus[k];
+        imu.fail_rounds = imu.fail_rounds.saturating_add(1);
+        imu.ring = SampleRing::new();
+        imu.gauge = None;
         self.i2c_errors = self.i2c_errors.saturating_add(1);
-        if fault.is_timeout() || sensor.fail_rounds >= FAIL_ROUNDS {
+        if fault.is_timeout() || imu.fail_rounds >= FAIL_ROUNDS {
             self.array.set_ready(k, false);
-            if sensor.take_out(now, PROBE_INTERVAL) {
+            if imu.take_out(now, PROBE_INTERVAL) {
                 defmt::warn!(
                     "I{=usize} ({=str}) stopped answering ({}); the others keep running",
                     k,
@@ -685,199 +794,284 @@ impl<W: Write> Collector<W> {
         fault.is_timeout()
     }
 
-    /// Sensor `k`'s FIFO was found full: discard it and start its history
-    /// anew. Returns true if the bus must be recovered.
-    async fn discard_fifo(&mut self, i2c: &mut Bus<'_>, k: usize) -> bool {
-        self.acq.fifo_overflows = self.acq.fifo_overflows.saturating_add(1);
-        self.fifo_overflow = true;
-        self.sensors[k].ring = SampleRing::new();
-        defmt::warn!("I{=usize}: FIFO full, contents discarded", k);
-        match self.array.flush(i2c, k).await {
-            Ok(()) => false,
-            Err(fault) => self.sensor_fault(k, fault),
+    /// Set sensor `k` up again (about 42 ms). Returns true if the bus must
+    /// be recovered.
+    async fn reinit(&mut self, i2c: &mut Bus<'_>, k: usize) -> bool {
+        self.watchdog.pet();
+        match self.array.init_sensor(i2c, k).await {
+            Ok(()) => {
+                let back = Instant::now();
+                let imu = &mut self.imus[k];
+                let out_us = imu.outage.recover(back.as_micros());
+                imu.ring = SampleRing::new();
+                imu.fail_rounds = 0;
+                imu.silent = false;
+                // `init_sensor` leaves the FIFO headerless.
+                imu.header = false;
+                imu.gauge = None;
+                // If it comes back and delivers nothing, not at once again.
+                imu.next_probe = back + REINIT_RETRY;
+                self.reinits = self.reinits.saturating_add(1);
+                // The chip starts up again: no knock from those samples.
+                self.history_from = self.history_from.max(back + SETTLE + HISTORY_MIN);
+                match out_us {
+                    Some(out_us) => note!(
+                        "I{} ({}) answers again and is back in service after {} s",
+                        k,
+                        imu::place(&self.array, k),
+                        Secs(out_us)
+                    ),
+                    None => note!("I{}: back in service", k),
+                }
+                false
+            }
+            Err(fault) => {
+                let now = Instant::now();
+                self.array.set_ready(k, false);
+                self.imus[k].take_out(now, retry_after(fault));
+                defmt::warn!(
+                    "I{=usize}: not re-initialised ({}); out of the readout, next attempt in {=u64} ms",
+                    k,
+                    defmt::Debug2Format(&fault),
+                    retry_after(fault).as_millis()
+                );
+                fault.is_timeout()
+            }
         }
     }
 
-    /// Get ready to arm: empty the FIFOs, start the histories anew and
-    /// restart the piezo stream. Returns true if the bus must be recovered.
+    /// The bus work that is due, all of it, done while the firmware is not
+    /// armed and before the piezo stream is restarted: probe the sensors
+    /// that are out, set up again those that came back or delivered nothing
+    /// at the last readout, and put every sensor's FIFO into header mode.
+    /// Returns true if the bus must be recovered.
+    async fn service(&mut self, i2c: &mut Bus<'_>) -> bool {
+        for k in 0..SENSORS {
+            let now = Instant::now();
+            if now < self.imus[k].next_probe {
+                continue;
+            }
+            if self.imus[k].outage.is_down() {
+                // A sensor that is out: does it answer again?
+                self.watchdog.pet();
+                self.imus[k].next_probe = now + PROBE_INTERVAL;
+                match self.array.probe(i2c, k).await {
+                    Ok(()) => {
+                        if self.reinit(i2c, k).await {
+                            return true;
+                        }
+                    }
+                    // Still unplugged: stay quiet.
+                    Err(fault) => {
+                        if fault.is_timeout() {
+                            self.imus[k].next_probe = now + PROBE_BACKOFF;
+                            return true;
+                        }
+                    }
+                }
+            } else if self.array.is_ready(k) && self.imus[k].silent {
+                // A sensor that answers and delivers nothing: it has
+                // usually reset itself after a supply dip. What the chip
+                // says before it is reset:
+                self.watchdog.pet();
+                self.imus[k].silent = false;
+                note!(
+                    "I{} ({}): no frames at the last readout, re-initialising",
+                    k,
+                    imu::place(&self.array, k)
+                );
+                let hung = match self.array.log_diagnostics(i2c, k).await {
+                    Ok(()) => self.reinit(i2c, k).await,
+                    Err(fault) => self.sensor_fault(k, fault),
+                };
+                if hung {
+                    return true;
+                }
+            }
+        }
+        // After the re-initialisations, so that the FIFOs are emptied
+        // within a few milliseconds of each other (the period measurement
+        // of `rearm` waits for the last of them).
+        for k in 0..SENSORS {
+            if !self.array.is_ready(k) || self.imus[k].header {
+                continue;
+            }
+            self.watchdog.pet();
+            match self.array.set_header_mode(i2c, k).await {
+                Ok(emptied) => {
+                    let imu = &mut self.imus[k];
+                    imu.header = true;
+                    imu.ring = SampleRing::new();
+                    imu.gauge = Some(emptied);
+                    self.history_from = self.history_from.max(emptied + HISTORY_MIN);
+                }
+                Err(fault) => {
+                    note!("I{}: header mode not set: {:?}", k, fault);
+                    if self.sensor_fault(k, fault) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// Finish the period measurements that are due: read the FIFO level of
+    /// each sensor whose FIFO was read to its end `RATE_SPAN` ago. Returns
+    /// true if the bus must be recovered.
+    async fn rate_probes(&mut self, i2c: &mut Bus<'_>) -> bool {
+        for k in 0..SENSORS {
+            let Some(mark) = self.imus[k].gauge else {
+                continue;
+            };
+            if Instant::now() < mark + RATE_SPAN {
+                continue;
+            }
+            self.imus[k].gauge = None;
+            if !self.readable(k) {
+                continue;
+            }
+            match self.array.fifo_level(i2c, k).await {
+                Ok((level_bytes, at)) => {
+                    let frames = u32::from(level_bytes) / fifo_header::FRAME_LEN as u32;
+                    let span_us = at.duration_since(mark).as_micros();
+                    // A FIFO that is full has stopped counting.
+                    let counted = level_bytes < fifo_header::FULL_LEVEL_BYTES;
+                    if !(counted && self.imus[k].rate.add(frames, span_us)) {
+                        self.acq.rate_rejected = self.acq.rate_rejected.saturating_add(1);
+                        defmt::warn!(
+                            "I{=usize}: period measurement not used: {=u32} frames in {=u64} us",
+                            k,
+                            frames,
+                            span_us
+                        );
+                    }
+                }
+                Err(fault) => {
+                    if self.sensor_fault(k, fault) {
+                        return true;
+                    }
+                }
+            }
+        }
+        false
+    }
+
+    /// Get ready to arm: do the bus work that is due, then restart the
+    /// piezo stream. From the restart on the bus is silent until the next
+    /// knock has been captured. Returns true if the bus must be recovered.
     async fn rearm(&mut self, stream: &mut Stream, i2c: &mut Bus<'_>) -> bool {
         self.disarm();
         self.watchdog.pet();
-        if let Err((k, fault)) = self.array.flush_all(i2c).await {
-            note!("I{}: FIFO flush failed: {:?}", k, fault);
-            if self.sensor_fault(k, fault) {
-                return true;
-            }
+        if self.service(i2c).await {
+            return true;
         }
-        for sensor in &mut self.sensors {
-            sensor.ring = SampleRing::new();
+        // A sensor whose period has not been measured yet gets the time
+        // for it (once after start-up and after a sensor was set up; a
+        // knock's own measurements are long finished here).
+        let wait_until = (0..SENSORS)
+            .filter(|&k| !self.imus[k].rate.is_measured())
+            .filter_map(|k| self.imus[k].gauge)
+            .map(|mark| mark + RATE_SPAN)
+            .max();
+        if let Some(due) = wait_until {
+            self.watchdog.pet();
+            Timer::at(due).await;
         }
-        self.history_from = Instant::now() + HISTORY_MIN;
+        if self.rate_probes(i2c).await {
+            return true;
+        }
+        for imu in &mut self.imus {
+            imu.gauge = None;
+        }
+        self.watchdog.pet();
         match stream.restart().await {
             Ok(()) => false,
             Err(e) => self.adc_dead(e).await,
         }
     }
 
-    /// One sensor's turn while armed or settling: read at most
-    /// `IDLE_READ_MAX_FRAMES` frames into its history.
-    async fn visit(&mut self, i2c: &mut Bus<'_>, k: usize) -> Visit {
-        let absorbed = match self.array.drain_up_to(i2c, k, IDLE_READ_MAX_FRAMES).await {
-            Ok(drain) => {
-                let level = drain.level_bytes / bmi160_frame_len();
-                self.acq.fifo_max = self.acq.fifo_max.max(level);
-                absorb(&mut self.sensors[k], &drain, self.threshold_lsb)
-            }
-            Err(fault) => {
-                return if self.sensor_fault(k, fault) {
-                    Visit::Hung
-                } else {
-                    Visit::Done
-                };
-            }
-        };
-        match absorbed {
-            Absorbed::Overflow => {
-                if self.discard_fifo(i2c, k).await {
-                    Visit::Hung
-                } else {
-                    Visit::Done
-                }
-            }
-            Absorbed::Taken { crossing, left } => {
-                if left > 0 {
-                    self.acq.partial_reads = self.acq.partial_reads.saturating_add(1);
-                }
-                crossing.map_or(Visit::Done, Visit::Crossing)
-            }
-        }
-    }
-
-    /// Probe or re-initialise at most one sensor (as `knock_live` does
-    /// between rounds).
-    async fn upkeep(&mut self, i2c: &mut Bus<'_>, now: Instant) -> Upkeep {
-        let down = (0..SENSORS)
-            .map(|i| (self.probe_cursor + i) % SENSORS)
-            .find(|&k| self.sensors[k].outage.is_down() && now >= self.sensors[k].next_probe);
-        // In the readout, answering, and no frames for more than
-        // `imu::SILENT_LIMIT`.
-        let silent = (0..SENSORS)
-            .map(|i| (self.reinit_cursor + i) % SENSORS)
-            .find(|&k| self.array.is_ready(k) && self.sensors[k].silence.due(now, self.started_us));
-
-        if let Some(k) = down {
-            // A sensor that is out: does it answer again?
-            self.probe_cursor = (k + 1) % SENSORS;
-            self.sensors[k].next_probe = now + PROBE_INTERVAL;
-            match self.array.probe(i2c, k).await {
-                Ok(()) => {
-                    // About 42 ms, far longer than the ADC buffer holds.
-                    self.pause("sensor_init").await;
-                    self.watchdog.pet();
-                    match self.array.init_sensor(i2c, k).await {
-                        Ok(()) => {
-                            let back = Instant::now();
-                            let sensor = &mut self.sensors[k];
-                            let out_us = sensor.outage.recover(back.as_micros()).unwrap_or(0);
-                            // `init_sensor` has just seen the FIFO fill.
-                            sensor.silence.frames(back.as_micros());
-                            sensor.restart(back);
-                            self.reinits = self.reinits.saturating_add(1);
-                            note!(
-                                "I{} ({}) answers again and is back in service after {} s",
-                                k,
-                                imu::place(&self.array, k),
-                                Secs(out_us)
-                            );
-                            Upkeep::Disturbed
-                        }
-                        Err(fault) => {
-                            self.sensors[k].next_probe = now + retry_after(fault);
-                            defmt::warn!(
-                                "I{=usize} answers but re-initialisation failed ({}); next attempt in {=u64} ms",
-                                k,
-                                defmt::Debug2Format(&fault),
-                                retry_after(fault).as_millis()
-                            );
-                            if fault.is_timeout() {
-                                Upkeep::Hung
-                            } else {
-                                Upkeep::Disturbed
-                            }
-                        }
-                    }
-                }
-                // Still unplugged: stay quiet.
-                Err(fault) => {
-                    if fault.is_timeout() {
-                        self.sensors[k].next_probe = now + PROBE_BACKOFF;
-                        self.pause("bus").await;
-                        Upkeep::Hung
-                    } else {
-                        Upkeep::Quick
-                    }
-                }
-            }
-        } else if let Some(k) = silent {
-            // A sensor that answers but delivers nothing: it has usually
-            // reset itself after a supply dip.
-            self.reinit_cursor = (k + 1) % SENSORS;
-            self.sensors[k].silence.schedule(now, self.started_us);
-            let (silent_us, _) = self.sensors[k].silence.attempt(now.as_micros());
-            self.pause("sensor_init").await;
-            // What the chip says before it is reset.
-            let result = match self.array.log_diagnostics(i2c, k).await {
-                Ok(()) => {
-                    note!(
-                        "I{} ({}): silent {} s, re-initialising",
-                        k,
-                        imu::place(&self.array, k),
-                        Secs(silent_us)
-                    );
-                    self.watchdog.pet();
-                    self.array.init_sensor(i2c, k).await
-                }
-                Err(fault) => Err(fault),
-            };
-            match result {
-                Ok(()) => {
-                    let back = Instant::now();
-                    let sensor = &mut self.sensors[k];
-                    sensor.silence.reinitialised(back.as_micros());
-                    sensor.restart(back);
-                    self.reinits = self.reinits.saturating_add(1);
-                    note!("I{}: back in service", k);
-                    Upkeep::Disturbed
-                }
-                // From here on it is out of the readout and the probe above
-                // brings it back.
-                Err(fault) => {
-                    self.array.set_ready(k, false);
-                    self.sensors[k].take_out(now, retry_after(fault));
-                    defmt::warn!(
-                        "I{=usize}: silent and not re-initialised ({}); out of the readout, next attempt in {=u64} ms",
-                        k,
-                        defmt::Debug2Format(&fault),
-                        retry_after(fault).as_millis()
-                    );
-                    if fault.is_timeout() {
-                        Upkeep::Hung
-                    } else {
-                        Upkeep::Disturbed
-                    }
-                }
-            }
+    /// One read of sensor `k`'s FIFO into its history. `first` is the read
+    /// that meets the FIFO as the knock left it (overflowed); every later
+    /// one must be frames that go on where the one before ended.
+    /// Returns the frames added, or the fault.
+    async fn read_fifo(&mut self, i2c: &mut Bus<'_>, k: usize, first: bool) -> Result<u16, Fault> {
+        let read = self.array.read_fifo_raw(i2c, k, &mut self.fifo).await?;
+        let scan = fifo_header::scan(&self.fifo[..read.len]);
+        tally(&mut self.fifos, &scan);
+        let imu = &mut self.imus[k];
+        let usable = if first {
+            scan.continues()
         } else {
-            Upkeep::Nothing
+            scan.follows_on()
+        };
+        if !first && scan.skip_frames > 0 {
+            // The FIFO overflowed once more as the read before began (see
+            // `Scan::follows_on`). Not a fault; the first run should show
+            // how often it happens.
+            note!(
+                "I{}: skip frame ({} frames) in a read after the first",
+                k,
+                scan.skipped
+            );
         }
+        if !usable {
+            // What was read cannot be placed in time, and neither can what
+            // follows it.
+            self.fifos.broken = self.fifos.broken.saturating_add(1);
+            self.fifo_broken = true;
+            imu.ring = SampleRing::new();
+            imu.gauge = None;
+            defmt::warn!(
+                "I{=usize}: FIFO readout not usable ({} after {=usize} frames, {=u16} resyncs)",
+                k,
+                scan.end,
+                scan.len(),
+                scan.resyncs
+            );
+            return Ok(0);
+        }
+        if first {
+            imu.ring = SampleRing::new();
+        }
+        for sample in scan.frames() {
+            imu.ring.push(sample);
+        }
+        if !scan.is_empty() {
+            // The newest frame is at most one period older than this.
+            imu.ring.stamp(read.at.as_micros());
+            // Read to its end, on a frame boundary: the frames in the FIFO
+            // from now on are those that arrive from now on.
+            imu.gauge = (!first && scan.end == fifo_header::End::Whole).then_some(read.at);
+        }
+        Ok(scan.len() as u16)
     }
 
-    /// The settings line and the three status lines.
+    /// Read sensor `k` out after a knock: the FIFO as it is (full, and
+    /// overflowing while it is read), then at once what arrived meanwhile.
+    /// The second read is an ordinary one, and its time stamp is the one
+    /// that places the frames. Returns true if the bus must be recovered.
+    async fn read_sensor(&mut self, i2c: &mut Bus<'_>, k: usize) -> bool {
+        for first in [true, false] {
+            match self.read_fifo(i2c, k, first).await {
+                Ok(frames) if first => self.fifos.frames[k] = frames,
+                Ok(frames) => self.fifos.tail[k] = frames,
+                Err(fault) => return self.sensor_fault(k, fault),
+            }
+        }
+        let imu = &mut self.imus[k];
+        imu.fail_rounds = 0;
+        // Answers, and no frame in either read: no data.
+        imu.silent = self.fifos.frames[k] == 0 && self.fifos.tail[k] == 0;
+        false
+    }
+
+    /// The settings line and the four status lines.
     async fn periodic(&mut self, stream: &Stream, now: Instant) {
         self.next_banner = now + BANNER_EVERY;
         self.link.line(format_args!("{}", BANNER)).await;
         let status = Status {
-            in_readout: core::array::from_fn(|k| self.array.is_ready(k)),
+            in_readout: core::array::from_fn(|k| self.readable(k)),
             state: if self.armed {
                 State::Armed
             } else {
@@ -891,7 +1085,9 @@ impl<W: Write> Collector<W> {
             tx_failed: self.link.failed,
         };
         self.link.line(format_args!("{}", status)).await;
+        self.acq.period_ns = core::array::from_fn(|k| self.imus[k].rate.period_ns());
         self.link.line(format_args!("{}", self.acq)).await;
+        self.link.line(format_args!("{}", self.fifos)).await;
         self.link.line(format_args!("{}", self.timing)).await;
         self.timing.restart();
         if !self.armed && !stream.settled() && now.duration_since(self.since) > NOT_QUIET_NOTE {
@@ -913,75 +1109,69 @@ impl<W: Write> Collector<W> {
         }
     }
 
-    /// Read out the accelerometers for the knock triggered at `t_us` and
-    /// send the knock. `window` is its piezo window, if there is one.
-    /// Returns true if the bus must be recovered.
+    /// Read out the accelerometers for the knock triggered at `t_us` on
+    /// piezo channel `channel` and send the knock. `window` is its piezo
+    /// window, if there is one. Returns true if the bus must be recovered.
     async fn knock(
         &mut self,
         i2c: &mut Bus<'_>,
         window: Option<sig::Window<'_>>,
-        src: Source,
+        channel: u8,
         t_us: u64,
     ) -> bool {
         self.disarm();
         let trigger = Instant::from_micros(t_us);
         self.hold_off = trigger + REFRACTORY;
 
-        // 1. Wait for the post-trigger samples, then read every FIFO in
-        //    full until each sensor that delivers has its window.
+        // 1. Wait for the post-trigger samples, then read every FIFO.
         self.watchdog.pet();
         Timer::at(trigger + IMU_POST_WAIT).await;
-        let deadline = trigger + COLLECT_TIMEOUT;
+        let started = Instant::now();
+        self.fifos.frames = [0; SENSORS];
+        self.fifos.tail = [0; SENSORS];
         let mut hung = false;
-        loop {
+        for k in 0..SENSORS {
             self.watchdog.pet();
-            let mut failed: [Option<Fault>; SENSORS] = [None; SENSORS];
-            let mut overflowed = [false; SENSORS];
-            let sensors = &mut self.sensors;
-            let threshold_lsb = self.threshold_lsb;
-            let round = self
-                .array
-                .drain_round(i2c, |k, result| match result {
-                    Ok(drain) => {
-                        if matches!(
-                            absorb(&mut sensors[k], &drain, threshold_lsb),
-                            Absorbed::Overflow
-                        ) {
-                            overflowed[k] = true;
-                        }
-                    }
-                    Err(fault) => failed[k] = Some(fault),
-                })
-                .await;
-            for k in 0..SENSORS {
-                if let Some(fault) = failed[k] {
-                    self.sensor_fault(k, fault);
-                }
-                if overflowed[k] && !hung {
-                    hung = self.discard_fifo(i2c, k).await;
-                }
-            }
-            if round.aborted.is_some() || hung {
+            if self.readable(k) && self.read_sensor(i2c, k).await {
                 hung = true;
                 break;
             }
-            let complete = (0..SENSORS).all(|k| {
-                let sensor = &self.sensors[k];
-                !(self.array.is_ready(k) && sensor.delivering())
-                    || sensor
-                        .ring
-                        .seq_at(t_us)
-                        .is_none_or(|center| knock::window_complete(&sensor.ring, center, POST))
+        }
+        // A window whose last samples had not arrived yet (a sensor that
+        // runs slower than `IMU_POST_WAIT` allows for): read that sensor
+        // again, a few times.
+        let mut samples = [Accel::new(0, 0, 0); IMU_WINDOW];
+        let give_up = Instant::now() + TOP_UP_LIMIT;
+        while !hung {
+            let waiting: [bool; SENSORS] = core::array::from_fn(|k| {
+                let imu = &self.imus[k];
+                self.readable(k)
+                    && imu.fail_rounds == 0
+                    && collect::imu_window(&imu.ring, t_us, PRE, imu.rate.period_ns(), &mut samples)
+                        == Err(WindowError::NotYet)
             });
-            if complete || Instant::now() >= deadline {
+            if !waiting.contains(&true) || Instant::now() >= give_up {
                 break;
             }
             Timer::after(COLLECT_RETRY).await;
+            self.watchdog.pet();
+            for k in (0..SENSORS).filter(|&k| waiting[k]) {
+                self.acq.top_ups = self.acq.top_ups.saturating_add(1);
+                if let Err(fault) = self.read_fifo(i2c, k, false).await
+                    && self.sensor_fault(k, fault)
+                {
+                    hung = true;
+                    break;
+                }
+            }
         }
+        let readout_us = started.elapsed().as_micros();
+        self.timing.readout.record(readout_us);
 
         // 2. The lines.
         self.knocks = self.knocks.saturating_add(1);
         let n = self.knocks;
+        let src = Source::Piezo(channel);
         let failed_before = self.link.failed;
         let mut flags = Flags::OK;
         flags.insert_if(core::mem::take(&mut self.adc_lost), Flags::ADC_LOST);
@@ -997,13 +1187,13 @@ impl<W: Write> Collector<W> {
             .await;
 
         let mut imu_rows = 0u32;
-        let mut samples = [Accel::new(0, 0, 0); IMU_WINDOW];
         for k in 0..SENSORS {
-            if !self.array.is_ready(k) {
+            if !self.readable(k) {
                 flags.insert(Flags::IMU_MISSING);
                 continue;
             }
-            match collect::imu_window(&self.sensors[k].ring, t_us, PRE, &mut samples) {
+            let imu = &self.imus[k];
+            match collect::imu_window(&imu.ring, t_us, PRE, imu.rate.period_ns(), &mut samples) {
                 Ok(cut) => {
                     flags.insert_if(zone::saturated(&samples), Flags::IMU_CLIP);
                     for (i, sample) in samples.iter().enumerate() {
@@ -1029,17 +1219,19 @@ impl<W: Write> Collector<W> {
                     piezo_rows += self.row(format_args!("{}", row)).await;
                     if i % PIEZO_ROWS_PER_PET == PIEZO_ROWS_PER_PET - 1 {
                         self.watchdog.pet();
+                        // The period measurements fall due while these rows
+                        // go out (one short transfer per sensor).
+                        if !hung {
+                            hung = self.rate_probes(i2c).await;
+                        }
                     }
                 }
             }
             None => flags.insert(Flags::NO_PIEZO),
         }
 
-        // A FIFO found full since the previous knock, this readout included.
-        flags.insert_if(
-            core::mem::take(&mut self.fifo_overflow),
-            Flags::FIFO_OVERFLOW,
-        );
+        // A readout that could not be placed, since the previous knock.
+        flags.insert_if(core::mem::take(&mut self.fifo_broken), Flags::FIFO_OVERFLOW);
         flags.insert_if(self.link.failed != failed_before, Flags::TX_ERROR);
         let end = End {
             n,
@@ -1050,10 +1242,11 @@ impl<W: Write> Collector<W> {
         self.link.line(format_args!("{}", end)).await;
         self.watchdog.pet();
         note!(
-            "knock {}: triggered by {} at {} ms; {}",
+            "knock {}: triggered by {} at {} ms; accelerometers read in {} ms; {}",
             n,
             src,
             t_us / 1000,
+            readout_us / 1000,
             end
         );
         hung
@@ -1064,15 +1257,17 @@ impl<W: Write> Collector<W> {
         if self.rearm(stream, i2c).await {
             return;
         }
-        // The knock whose piezo window is still being recorded.
-        let mut pending: Option<(Source, u64)> = None;
-        // An accelerometer sample over the threshold (sensor, MCU time in
-        // µs) for which the piezo trigger may still fire.
-        let mut crossing: Option<(u8, u64)> = None;
+        // The knock whose piezo window is still being recorded: the
+        // channel that fired and the MCU time of the trigger in µs.
+        let mut pending: Option<(u8, u64)> = None;
         // The previous read of the stream, while it is continuous.
         let mut last_read: Option<Instant> = None;
         // Stream restarts in a row that landed in the wrong place.
         let mut misaligned = 0u8;
+        // From here to the end of the loop body the bus is used in two
+        // places only, both while the firmware is not armed: `knock` (after
+        // the piezo window is complete) and `rearm` (before the stream is
+        // restarted).
         loop {
             let step = match stream.next().await {
                 Ok(step) => step,
@@ -1085,11 +1280,8 @@ impl<W: Write> Collector<W> {
                     }
                     // A knock under way goes out without its piezo window
                     // (which is broken); the accelerometers are not affected.
-                    let knock = pending
-                        .take()
-                        .or(crossing.take().map(|(k, t_us)| (Source::Imu(k), t_us)));
-                    let hung = match knock {
-                        Some((src, t_us)) => self.knock(i2c, None, src, t_us).await,
+                    let hung = match pending.take() {
+                        Some((channel, t_us)) => self.knock(i2c, None, channel, t_us).await,
                         None => {
                             self.pause("adc_lost").await;
                             false
@@ -1140,34 +1332,19 @@ impl<W: Write> Collector<W> {
                     complete,
                 } => {
                     self.disarm();
-                    pending = Some((Source::Piezo(channel), t_us));
-                    crossing = None;
+                    pending = Some((channel, t_us));
                     complete
                 }
                 Event::Complete => true,
                 Event::Idle => false,
             };
-            if let Some((src, t_us)) = pending {
+            if let Some((channel, t_us)) = pending {
                 // Nothing else while the piezo window is being recorded.
                 if !complete {
                     continue;
                 }
                 pending = None;
-                let hung = self.knock(i2c, stream.window(), src, t_us).await;
-                if hung || self.rearm(stream, i2c).await {
-                    return;
-                }
-                last_read = None;
-                continue;
-            }
-            // An accelerometer saw a knock and the piezo stream has now been
-            // looked through to `IMU_GRACE` past that sample without a
-            // trigger: the piezo trigger missed it.
-            if let Some((k, t_us)) = crossing
-                && now.as_micros().saturating_sub(step.late_us) >= t_us + IMU_GRACE.as_micros()
-            {
-                crossing = None;
-                let hung = self.knock(i2c, None, Source::Imu(k), t_us).await;
+                let hung = self.knock(i2c, stream.window(), channel, t_us).await;
                 if hung || self.rearm(stream, i2c).await {
                     return;
                 }
@@ -1185,57 +1362,11 @@ impl<W: Write> Collector<W> {
                 self.link.line(format_args!("{}", Ready)).await;
             }
 
-            // 3. One piece of work for the rest of this buffer half, and
-            //    none while the piezo stream is behind. The periodic lines
-            //    are sent all the same once they are long overdue.
-            let behind = step.late_us > (stream.aimed_late() + VISIT_SLACK).as_micros();
+            // 3. The periodic lines, unless the piezo stream is behind;
+            //    they are sent all the same once they are long overdue.
+            let behind = step.late_us > (stream.aimed_late() + LATE_SLACK).as_micros();
             if now >= self.next_banner && (!behind || now >= self.next_banner + BANNER_OVERDUE) {
                 self.periodic(stream, now).await;
-                continue;
-            }
-            if behind {
-                self.acq.visits_skipped = self.acq.visits_skipped.saturating_add(1);
-                continue;
-            }
-            match self.upkeep(i2c, now).await {
-                Upkeep::Nothing => {}
-                Upkeep::Quick => continue,
-                Upkeep::Disturbed => {
-                    crossing = None;
-                    if self.rearm(stream, i2c).await {
-                        return;
-                    }
-                    last_read = None;
-                    continue;
-                }
-                Upkeep::Hung => return,
-            }
-            let Some(k) = (0..SENSORS)
-                .map(|i| (self.next_sensor + i) % SENSORS)
-                .find(|&k| self.array.is_ready(k))
-            else {
-                continue;
-            };
-            self.next_sensor = (k + 1) % SENSORS;
-            let started = Instant::now();
-            let visit = self.visit(i2c, k).await;
-            self.timing.visit.record(started.elapsed().as_micros());
-            match visit {
-                Visit::Done => {}
-                Visit::Hung => {
-                    self.pause("bus").await;
-                    return;
-                }
-                // Samples from before the firmware armed do not count, and
-                // the earliest sensor of a knock stands for it.
-                Visit::Crossing(t_us) => {
-                    if self.armed
-                        && t_us >= self.since.as_micros()
-                        && crossing.is_none_or(|(_, earliest)| t_us < earliest)
-                    {
-                        crossing = Some((k as u8, t_us));
-                    }
-                }
             }
         }
     }
@@ -1257,12 +1388,11 @@ async fn main(_spawner: Spawner) {
 
     defmt::info!("=== knock_collect {=str} ===", VERSION);
     note!(
-        "I2C1 at {} Hz; piezo trigger {} counts, window -{}..+{} frames; accelerometer trigger {} mg, window -{}..+{} samples; refractory {} ms, watchdog {} ms",
+        "I2C1 at {} Hz, silent while armed; piezo trigger {} counts, window -{}..+{} frames; accelerometer window -{}..+{} samples, read from the FIFOs after the knock; refractory {} ms, watchdog {} ms",
         board::I2C1_HZ,
         PIEZO_TRIGGER_COUNTS,
         PIEZO_PRE,
         PIEZO_POST - 1,
-        TRIGGER_MG,
         PRE,
         POST - 1,
         REFRACTORY.as_millis(),
@@ -1320,12 +1450,11 @@ async fn main(_spawner: Spawner) {
     let started = Instant::now();
     let mut collector = Collector {
         array,
-        sensors: [const { Sensor::new() }; SENSORS],
+        imus: [const { Imu::new() }; SENSORS],
+        fifo: [0; bmi160::FIFO_CAPACITY],
         link,
         watchdog,
         led: led2,
-        started_us: started.as_micros(),
-        threshold_lsb: TRIGGER_MG * bmi160::LSB_PER_G_16G as f32 / 1000.0,
         armed: false,
         since: started,
         knocks: 0,
@@ -1333,25 +1462,23 @@ async fn main(_spawner: Spawner) {
         bus_recoveries: 0,
         reinits: 0,
         pauses: 0,
-        acq: Acquisition::default(),
+        acq: Acquisition::new(),
+        fifos: Fifos::default(),
         timing: Timing::default(),
         adc_lost: false,
-        fifo_overflow: false,
+        fifo_broken: false,
         hold_off: started,
         history_from: started,
         // The settings line has just been sent; the status lines follow
         // with the first turn.
         next_banner: started,
-        next_sensor: 0,
-        probe_cursor: 0,
-        reinit_cursor: 0,
         reported_link_failures: 0,
     };
     // Sensors missing at the start are out of the readout from the
     // beginning, so plugging one in later is handled like any recovery.
-    for (k, sensor) in collector.sensors.iter_mut().enumerate() {
+    for (k, imu) in collector.imus.iter_mut().enumerate() {
         if !collector.array.is_ready(k) {
-            sensor.outage.fail(collector.started_us);
+            imu.outage.fail(started.as_micros());
         }
     }
 
@@ -1362,7 +1489,7 @@ async fn main(_spawner: Spawner) {
     collector.watchdog.pet();
     collector.timing.copy_us = u32::try_from(stream.copy.as_micros()).unwrap_or(u32::MAX);
     note!(
-        "one read of the piezo stream takes {} us; collecting: knock on the plate when LED2 is on",
+        "one read of the piezo stream takes {} us; measuring the sensors' sample periods (0.3 s), then collecting: knock on the plate when LED2 is on",
         collector.timing.copy_us
     );
 
