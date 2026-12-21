@@ -27,7 +27,7 @@
 //! One text line per item, terminated by `\n`:
 //!
 //! ```text
-//! # knock_live 0.2.0 thr_mg=300.0 ratio=1.05 gains=1.0890,…,1.2120 feature=peak
+//! # knock_live 0.3.0 thr_mg=300.0 ratio=1.05 gains=1.0890,…,1.2120 feature=peak
 //! # status sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0
 //! HIT:3
 //! FEAT:1,101.2,80.4,512.9,1630.5,498.0,77.3,64.0,95.1,240.6,nan,nan,nan,nan,nan,nan,nan,nan

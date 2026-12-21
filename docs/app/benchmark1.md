@@ -61,7 +61,7 @@ One text line per item, each ending in `\n`. The exact text is fixed by unit
 tests in `firmware/knock-drivers/src/zone.rs`.
 
 ```text
-# knock_live 0.2.0 thr_mg=300.0 ratio=1.05 gains=1.0890,1.0780,1.1250,0.9800,1.0050,0.9960,0.8780,0.9550,1.2120 feature=peak
+# knock_live 0.3.0 thr_mg=300.0 ratio=1.05 gains=1.0890,1.0780,1.1250,0.9800,1.0050,0.9960,0.8780,0.9550,1.2120 feature=peak
 # status sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0
 HIT:3
 FEAT:1,101.2,80.4,512.9,1630.5,498.0,77.3,64.0,95.1,240.6,nan,nan,nan,nan,nan,nan,nan,nan
@@ -72,7 +72,7 @@ FEAT:2,90.0,85.5,700.3,812.4,301.9,66.6,nan,70.2,410.0,nan,nan,nan,nan,nan,nan,n
 
 | Line | Meaning |
 |---|---|
-| `# knock_live <version> thr_mg=<f> ratio=<f> gains=<c0>,…,<c8> feature=<name>` | The settings in use. `thr_mg` has one decimal, `ratio` two, each gain four. The last field says what A_i is: `feature=peak`, or `feature=early_rms samples=<N>` (N = number of samples from the trigger on). Built with `--features early-rms`, the line is `# knock_live 0.2.0 thr_mg=300.0 ratio=1.10 gains=1.0000,…,1.0000 feature=early_rms samples=4`. A line that ends after the gains comes from firmware before 17 December 2026, which used the peak; the host programs still read it. Sent at start-up, before the sensors are set up, and **again every 5 s** while no knock is being collected, so a host program attached late learns the settings within 5 s. |
+| `# knock_live <version> thr_mg=<f> ratio=<f> gains=<c0>,…,<c8> feature=<name>` | The settings in use. `thr_mg` has one decimal, `ratio` two, each gain four. The last field says what A_i is: `feature=peak`, or `feature=early_rms samples=<N>` (N = number of samples from the trigger on). Built with `--features early-rms`, the line is `# knock_live 0.3.0 thr_mg=300.0 ratio=1.10 gains=1.0000,…,1.0000 feature=early_rms samples=4`. A line that ends after the gains comes from firmware before 17 December 2026, which used the peak; the host programs still read it. Sent at start-up, before the sensors are set up, and **again every 5 s** while no knock is being collected, so a host program attached late learns the settings within 5 s. |
 | `HIT:<zone>` | `0`…`8`, or `?` when no zone was chosen: the guard rejected the knock, or no sensor delivered a window. Sent first, as soon as the decision exists. |
 | `FEAT:<n>,<A0>,…,<A8>,<t0>,<t1>,<t2>,<t3>,<P0>,<P1>,<P2>,<P3>` | `n` = knock number, from 1. `A_i` = c_i · A_i in mg with one decimal, peak or early RMS as the settings line says; `nan` for a sensor that is absent or has no complete window. The eight piezo fields are always `nan` in this version. 17 values after the number. |
 | `# knock <n> saturated on I<k>` | An axis of that sensor reached 15.5 g in the window (full scale is 16 g), so its A_i is too small. The knock is classified all the same. Several sensors are listed with spaces: `# knock 3 saturated on I3 I4`. Sent after the knock's `FEAT` line. |
@@ -327,7 +327,7 @@ sensor-time stamps.
 
 Written before the first run on the board; it applies to either feature.
 
-1. **The log after flashing:** `=== knock_live 0.2.0 ===`, one line per sensor
+1. **The log after flashing:** `=== knock_live 0.3.0 ===`, one line per sensor
    (`ready` / `MISSING` / `NOT READY`), `9 of 9 sensors ready`, then
    `ready: knock on the plate`.
 2. **The serial port:** the `# knock_live` line right after a reset, then
