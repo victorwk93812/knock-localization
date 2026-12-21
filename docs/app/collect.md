@@ -167,8 +167,15 @@ sample, as before; the piezos give the arrival times.
 Text lines ending in `\n`. The exact text is fixed by unit tests in
 `firmware/knock-drivers/src/collect.rs`.
 
+The version in the settings line tells the two schemes of `knock_collect`
+apart. A recording that says 0.2.0 is from 18–21 December 2026: either the
+first scheme, which read the accelerometers while it waited (its status lines
+have `visits_skipped`), or the first check sessions of the present one (its
+status lines have `frames=`). From 0.3.0 on it is always the present scheme.
+`knock_live` shares the version number; nothing in it changed with 0.3.0.
+
 ```text
-# knock_collect 0.2.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
+# knock_collect 0.3.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
 # status sensors=111111111 state=armed knocks=0 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
 # status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2573,2548,2500,2470,2500,2500,2531,2500
 # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,146 tail=12,12,13,12,12,12,12,13,12
@@ -391,7 +398,7 @@ probe of missing sensors while armed.
 None of this could be checked without the board. On battery. Keep the RTT log
 (the terminal of `cargo run`) and the serial port both.
 
-1. **The log after flashing:** `=== knock_collect 0.2.0 ===`, `I2C1 at 400000
+1. **The log after flashing:** `=== knock_collect 0.3.0 ===`, `I2C1 at 400000
    Hz, silent while armed; …`, one line per sensor, `9 of 9 sensors ready`,
    then `one read of the piezo stream takes <n> us; measuring the sensors'
    sample periods (0.3 s), then collecting: …`. No `header mode not set` and

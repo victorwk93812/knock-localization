@@ -15,7 +15,7 @@
 //! # Output on the virtual COM port (921600 8N1)
 //!
 //! ```text
-//! # knock_collect 0.2.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
+//! # knock_collect 0.3.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
 //! # status sensors=111111111 state=armed knocks=3 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
 //! # status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2573,2548,2500,2470,2500,2500,2531,2500
 //! # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,146 tail=12,12,13,12,12,12,12,13,12

@@ -32,7 +32,7 @@ To check what is on the board, look at the first line it sends after a reset
 (the black button); `evaluate.py` stores it under `settings` in its JSON file:
 
 ```text
-# knock_live 0.2.0 thr_mg=300.0 ratio=1.05 gains=1.0890,...,1.2120 feature=peak
+# knock_live 0.3.0 thr_mg=300.0 ratio=1.05 gains=1.0890,...,1.2120 feature=peak
 ```
 
 ## The laptop side
