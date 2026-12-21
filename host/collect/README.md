@@ -20,8 +20,9 @@ uv run collect/knock_collect.py --sim                  # a window; Space knocks 
 ## A session
 
 ```sh
-uv run collect/knock_collect.py --port /dev/ttyACM0 --person A                    # the main set: 35 points x 15 knocks
-uv run collect/knock_collect.py --port /dev/ttyACM0 --person B --tool knuckle
+uv run collect/knock_collect.py --port /dev/ttyACM0 --person A --tool fingertip   # the main set: 35 points x 15 knocks
+uv run collect/knock_collect.py --port /dev/ttyACM0 --person B --tool fingertip   # the main set, second person: same tool and force
+uv run collect/knock_collect.py --port /dev/ttyACM0 --person A --set knuckle --tool knuckle --per-point 5
 uv run collect/knock_collect.py --port /dev/ttyACM0 --person A --set soft --force soft --per-point 5
 uv run collect/knock_collect.py --port /dev/ttyACM0 --person A --set object --note "a mug on the plate at (8, 4)"
 uv run collect/knock_collect.py --port /dev/ttyACM0 --resume ../data/collect/20261215-141500_main
@@ -29,6 +30,13 @@ uv run collect/knock_collect.py --port /dev/ttyACM0 --resume ../data/collect/202
 
 Only one program can have the serial port: close `capture.py`, `knock_live.py`
 and other serial monitors first.
+
+Every person of the main set knocks with the same tool and force (the
+defaults, `fingertip` and `medium`); otherwise the evaluation learns the
+tool as a property of the person. Another tool is a robustness set of its
+own, as in the third line. The order of the sessions, the time each takes
+and the checks before the first one:
+[`docs/app/benchmark2-guide.md`](../../docs/app/benchmark2-guide.md).
 
 | Option | Meaning |
 |---|---|
@@ -144,7 +152,10 @@ uv run collect/knock_collect.py --replay ../data/collect/<session>/raw.log --exi
 
 The simulated windows are plausible, not physical: accelerometer peaks that
 fall with the distance from the knock, piezo bursts that start
-distance / 300 m/s after it. `--replay` plays the lines with their recorded
+distance / 300 m/s after it. The simulator sends no `# status` lines, and it
+is ready for the next knock 0.3 s after one, where the firmware needs about
+0.85 s ([`docs/app/collect.md`](../../docs/app/collect.md)), so a rehearsal
+runs faster than a session at the plate. `--replay` plays the lines with their recorded
 timing into a **new** session; the labels of that session are the points this
 run asks for, so it is a rehearsal of the program, not a way to label an old
 recording (for that there is `rebuild`).
@@ -157,10 +168,14 @@ Serial, 921 600 baud, text lines ending in `\n` (`kc_protocol.py`):
 # knock_collect <version> thr_counts=<u> thr_mg=<f> imu_pre=<u> imu_post=<u> imu_hz=400 piezo_pre=<u> piezo_post=<u> piezo_hz=100000
         Settings. At start-up and again every 5 s while idle.
 # status <free text>
+        Four lines after every settings line (the firmware's counters and
+        times); stored, not interpreted.
 # ready
         The firmware is armed again.
 K:<n>,<src>,<t_ms>
-        Knock n (from 1) begins. src = P0..P3 or I0..I8. t_ms = MCU time.
+        Knock n (from 1) begins. src = P0..P3, the piezo channel that fired.
+        t_ms = MCU time. (I0..I8, an accelerometer as the source, is part of
+        the format and still parsed; the present firmware does not send it.)
 I:<sensor>,<sample>,<t_us>,<x_mg>,<y_mg>,<z_mg>
         sensor 0..8; sample -imu_pre .. imu_post-1; t_us = sample time relative
         to the trigger in microseconds (signed); x/y/z in mg, integers, gravity
@@ -198,7 +213,7 @@ W = piezo_pre + piezo_post):
 | `point_id` | (N,) int16 | Index into the session's point list (`session.json`, `points[i].index`); −1 = free position (not produced by this program yet) |
 | `knock_n` | (N,) int32 | The firmware's knock number |
 | `t_ms` | (N,) int64 | MCU time of the trigger |
-| `src` | (N,) `<U2` | `P0`…`P3`, `I0`…`I8` |
+| `src` | (N,) `<U2` | `P0`…`P3`. (A knock with an accelerometer as its source, `I0`…`I8`, which only the first firmware version sent, has no piezo rows and is never stored) |
 | `imu_mg` | (N, 9, S, 3) float32 | Raw samples; NaN for a missing sensor |
 | `imu_t_us` | (N, 9, S) float32 | Sample times relative to the trigger; NaN if missing |
 | `piezo` | (N, W, 4) int16 | ADC counts |

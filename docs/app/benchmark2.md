@@ -4,12 +4,18 @@
 report needs for Benchmark 2 of `Final_Proposal_v2_EN.md` (§6 methods, §7
 evaluation): where on the plate did the knock land, in cm.
 
-> **Status: the code has only seen synthetic data.** The plate was not
-> assembled and the recorder not finished when this was written. Every number
+> **Status on 21 December 2026: the code has only seen synthetic data.** The
+> plate is assembled and t10 has run on it (18 December: a wave speed of
+> 278–380 m/s, median 334 m/s, at (−8, 4) cm;
+> [STATUS.md](../bench/STATUS.md), notes on t10). The first version of
+> `knock_collect` triggered without a knock; the present one (sensor bus
+> silent while armed, pull request #49) ran in two short check sessions on 21
+> December. No session of the dataset has been recorded yet, so every number
 > on this page that comes from a run is from the synthetic generator, which
-> is built from the same models the methods assume. Such results show that the
-> code does what it says. They say nothing about how well any method works on
-> the real plate. See [What is unverified](#what-is-unverified).
+> is built from the same models the methods assume. Such results show that
+> the code does what it says. They say nothing about how well any method
+> works on the real plate. See [What is unverified](#what-is-unverified).
+> Recording step by step: [benchmark2-guide.md](benchmark2-guide.md).
 
 > **The live part** (store a fitted method, show the knock position in a
 > window, measure the error at known points) is on its own page:
@@ -47,7 +53,7 @@ uv run python -m locate evaluate ../data/collect-synthetic --out ../data/locate/
 | `--band LOW HIGH` | Band-pass (Hz) before the onset search | off (raw samples) |
 | `--times onset\|xcorr` | Arrival times for 2c and 2d: threshold onsets or cross-correlation | `onset` |
 | `--onset-k-sigma`, `--onset-min-counts` | Onset threshold: max(k·σ, minimum) | 8, 6 (as t10) |
-| `--onset-guard` | Pre-trigger samples in which an onset may already lie | 50 |
+| `--onset-guard` | Pre-trigger samples in which an onset may already lie. At most half of the pre-trigger samples: with the 100 that `knock_collect` records, a larger value acts as 50 | 50 |
 | `--main-set` | `set` of the sessions to train on | `main` |
 | `--folds`, `--seed` | Folds of the random and leave-points-out splits; seed of folds and models | 5, 0 |
 | `--methods` | Comma-separated subset of `floor,b1,2a,2b,2b+gains,2c,2d-knn,2d-gp,2d-mlp` | all |

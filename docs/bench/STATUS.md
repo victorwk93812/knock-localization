@@ -11,6 +11,13 @@ and the tests without a binary (T8, T11, T12, T14).
 16 December 2026; see the first note below. The list above is otherwise as it
 was on 10 December.
 
+**Added 2026-12-21:** t10 ran on the assembled plate on 18 December 2026
+(notes on t10). `knock_collect` ran on the plate: its first version on 18
+December, which triggered without a knock, and the present version (sensor
+bus silent while armed) in two short check sessions on 21 December; see
+[Notes on knock_collect](#notes-on-knock_collect). T11 (the long window of
+t10), t13 and the tests without a binary have still not run.
+
 ## Notes on t07 (knock capture)
 
 - **T7 of 16 December 2026 did not meet its criterion, and its gains are not a
@@ -55,6 +62,17 @@ was on 10 December.
 - **At least 300 ms between knocks.** Faster knocks are merged.
 
 ## Notes on t09 (piezo front end)
+
+- **2026-12-16, on the assembled plate** (log
+  `results/2026-12-16_111424_t09_glued.log`): the one-sample spikes are
+  there on the plate too, fewer and larger than on the breadboard: 232, 221
+  and 227 per second on A0, A1 and A3, the largest 67, 83 and 90 counts; A2
+  had 2 in 5 s. No trigger in the 11 s before the first knock. In that log
+  A2 already rests at 1800.5 counts, 94 below the others, and passes: the
+  signature of the loose jumper wire found by t10 on 18 December (notes on
+  t10). **t09's idle checks did not find that loose wire** (mean, RMS and
+  response all passed); t10 did (the disc was never first). t09 alone does
+  not clear an input.
 
 - **2026-12-10: the piezo inputs carry one-sample spikes; the trigger now asks
   for three samples in a row.** Changed in the firmware and tested on the
@@ -212,6 +230,28 @@ was on 10 December.
 
 ## Notes on t10 (arrival times)
 
+- **2026-12-18: first runs on the assembled plate.** The CSV files are in
+  `data/bench/` (not in git); the numbers below are from
+  `uv run bench/capture.py --replay <file> --known-pos=-8,4`.
+  - The first three runs (`…-134044`, `…-134157`, `…-134557`) showed
+    channel 2 faulty: P2 was first in none of 32 knocks and last in 29; it
+    rested at 1802–1813 counts against 1893–1920 on the others (mean of the
+    samples before −500 µs), with small rectangular steps. Cause: a loose
+    jumper wire on that input. After it was reconnected P2 rested at
+    1897–1915 like the others. t09 had passed on it (see the note of 16
+    December under t09).
+  - After the wire was reconnected, ten knocks at (−8, 4) cm (file
+    `t10_piezo_time-20261218-140313.csv`): P2 first in 8 of 10, wave speed
+    187–631 m/s (median 375 m/s), fit residuals 26–169 µs.
+  - In the evening, ten knocks at the same point
+    (`t10_piezo_time-20261218-222655.csv`): P2 first and P3 second in 10 of
+    10, 278–380 m/s (median 334 m/s), residuals 24–99 µs. The first
+    channel's onsets lay 54 to 86 µs before the trigger, far from the guard
+    at −500 µs.
+  - Hard knocks reach the ADC limits on the near discs, as t09 showed.
+  - T11 (the long window, ring-down) has not been run; `REFRACTORY` stays
+    at 300 ms.
+
 - **2026-12-10: sensors and discs renumbered**, before anything was glued
   (proposal §2). The positions did not move. I0 is now the middle of the row
   nearest the breadboard, (0, −6.67), and I1 to I7 follow counter-clockwise
@@ -237,6 +277,12 @@ was on 10 December.
   yet, because not run; the t10 page says what it would look like.
 
 ## Notes on the sensor bus (I2C1)
+
+- **Seen once on the assembled plate: only two of the nine sensors found at
+  a start-up.** One press of the black reset button cured it; the date and
+  the program are not recorded, and the cause is not known (the
+  multiplexer's RESET pin is not wired, see "Known limits"). The
+  troubleshooting table of `docs/app/benchmark2-guide.md` has the steps.
 
 - **Changed after the first run of t01 on the board.** The sensor bus now uses
   blocking transfers (no DMA, no interrupts) and takes its clock from the 16 MHz
@@ -277,6 +323,70 @@ was on 10 December.
 - **The onboard sensor bus (I2C2) has the same clock change**, for the same
   reason. It still uses DMA transfers. It passed t00 before the change; t00 has
   not been re-run since.
+
+## Notes on knock_collect
+
+`knock_collect` is the firmware of the Benchmark 2 dataset
+([`docs/app/collect.md`](../app/collect.md)). The session directories named
+here are in `data/` and not in git.
+
+- **2026-12-18, first version, on the plate: knocks without a knock.** It
+  read one accelerometer FIFO every 10 ms while it waited, and it reported a
+  knock every few seconds without one being made, mostly from P2. An idle
+  session of the recorder (`data/collect/20261218-223500_idle`, 82 s, nobody
+  knocking: 17 knocks, 15 from P2 and 2 from P3) shows why: during every accelerometer read all four piezo channels carry
+  a burst, a pattern that repeats every 3 samples with single samples 90 to
+  190 counts off; between the reads they stay within ±2 counts of their
+  baseline. Its status lines: `proc_us` about 4000 (3995 to 4119; the design
+  assumed 1100), `late_us` up to 6657, `visits_skipped` 1216,
+  `partial_reads` 2855, `fifo_max` up to 166, and one lost ADC buffer
+  (`adc_lost=1`, `pauses=1`). t09 and t10, which run the ADC with no traffic
+  on the sensor bus, were clean on the same plate the same evening. **How the
+  bus traffic reaches the piezo inputs has not been measured** (wiring,
+  ground, the bus edges meeting the ADC's sample time); the hardware does not
+  change before the final.
+- **Fixed by pull request #49:** no transfer on the sensor bus from the
+  restart of the piezo stream until the piezo window of the next knock is
+  complete; the accelerometer windows are read from the overflowed FIFOs
+  after it, in header mode. The accelerometer-only knock (source `I<k>`) is
+  gone with it. Reasoning and budget: `collect.md`, "Why the sensor bus is
+  silent while armed".
+- **2026-12-21, present version, first runs.** It was flashed during a check
+  session; after that, P2 was quiet (observed at the plate). Two short check
+  sessions with the recorder, `data/collect-check/20261221-183229_main` and
+  `…-223157_main` (2 and 6 accepted knocks, flags `ok` and `piezo_clip`),
+  about four hours apart with the board running in between. No knock was
+  recorded that nobody made; in the second session the first 31 s, without a
+  knock, gave no `K` line. What the status lines showed:
+  - `copy_us` 1198; `proc_us` 1120 to 1124 while waiting (up to 2796 in a
+    5 s period that held a knock); `late_us` up to 2617; `unread_us` up to
+    11 119; `align_us` 1681 to 2617. All far from the limits (10 240 and
+    20 480).
+  - `readout_us` 271 056 to 271 444; `imu_short=0`, `top_ups=0`,
+    `rate_rejected=0`.
+  - `skips` 9 per knock; `resyncs=0`, `broken=0`, `overreads=0`; `tail` 10
+    to 12.
+  - **`frames=143` on all nine sensors at every knock, not the 146
+    `collect.md` expects.** A likely explanation, not checked: 143 frames of
+    7 bytes and the 2-byte skip frame are 1003 bytes, 21 bytes short of
+    1024, and 21 bytes is the largest frame header mode can hold (header,
+    magnetometer, gyroscope, accelerometer); the datasheet says the skip
+    frame comes when the free space falls below the maximum size frame. A
+    full FIFO then holds 143 samples (357 ms), and the compile-time check in
+    `main.rs` counts with 146. At the measured `readout_us` the last sensor
+    still has its window (no `imu_short`).
+  - `period_us` before the first knock (one measurement) 2479 to 2589; after
+    ten knocks 2472 to 2575. Changes of up to 15 µs, where `collect.md`
+    expects less than 10.
+  - `adc_lost=1`, `adc_overruns=1`, `pauses=1` at some moment in the four
+    hours between the sessions; not during a session.
+  - `# ready` about 0.48 s after each `K` line (the `K` line is sent after
+    the readout).
+
+  The board was not power-cycled in between (`t_ms` 14.4 million, four
+  hours, at the second session), so whether it starts `knock_collect` by
+  itself after a power-up is still to be seen
+  ([benchmark2-guide.md](../app/benchmark2-guide.md), section 2.3).
 
 ## Reading a DIAG line
 
@@ -418,8 +528,8 @@ In the sources these places are marked `UNVERIFIED`.
   longer than 2 s resets the board.
 - **100 kHz fallback:** t04 and t13 cannot pass at 100 kHz (the bus is too slow
   to drain nine sensors every 20 ms).
-- **The test points (±12, ±4) cm are almost above a piezo disc.** The discs
-  are under the plate at (±13, ±5) cm, 1.4 cm from these points, and a disc's
-  radius is 1.35 cm. Knock them where they are drawn, like every other point,
+- **The test points (±12, ±4) cm (points 7, 13, 21 and 27 of the grid) lie
+  on the edge of a piezo disc.** The discs are under the plate at (±13, ±5)
+  cm, 1.4 cm from these points, and a disc's radius is 1.35 cm. Knock them where they are drawn, like every other point,
   and expect the largest piezo signals there (a hard knock may reach the ADC
   limits on that channel).

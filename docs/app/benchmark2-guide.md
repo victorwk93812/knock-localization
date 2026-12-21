@@ -2,21 +2,28 @@
 
 One page to follow at the plate. It tells in which order to do things, which
 command to type, what should come out, and what to do when it does not. The
-details are on three other pages; this page links to them and does not
+details are on four other pages; this page links to them and does not
 replace them:
 
 - [collect.md](collect.md): the firmware `knock_collect`;
 - [`host/collect/README.md`](../../host/collect/README.md): the recorder on
   the laptop and the dataset format;
-- [benchmark2.md](benchmark2.md): the offline evaluation `host/locate`.
+- [benchmark2.md](benchmark2.md): the offline evaluation `host/locate`;
+- [benchmark2-live.md](benchmark2-live.md): the live part, which trains on
+  the sessions recorded with this page.
 
-> **State on 17 December 2026: none of this has run on the board.**
-> `knock_collect` builds and its parts are unit-tested on a PC. The recorder
-> and the evaluation have run on simulated and synthetic data only. Every
-> command on this page that does not need the board was run that way while
-> the page was written; the commands that need the board (marked **board**)
-> could not be checked. The first session at the plate is therefore also the
-> first test of the software: section 2 says what to look at.
+> **State on 21 December 2026.** t10 ran on the plate on 18 December
+> (section 2.2). The first version of `knock_collect` ran the same evening
+> and counted knocks with nobody at the plate: reading the accelerometers
+> while it waited disturbed the piezo inputs. The present version keeps the
+> sensor bus silent while it waits (pull request #49,
+> [collect.md](collect.md), "Why the sensor bus is silent while armed"); it
+> ran in two short check sessions on 21 December without a knock that nobody
+> made. No full session has been recorded yet, and the evaluation has run on
+> simulated and synthetic data only. Every command on this page that does
+> not need the board was run on a PC; the commands that need the board are
+> marked **board**. What was seen on the board so far is in
+> [STATUS.md](../bench/STATUS.md), "Notes on knock_collect".
 
 Contents: [1 Overview](#1-overview) ·
 [2 Before the first session](#2-before-the-first-session) ·
@@ -40,12 +47,11 @@ Contents: [1 Overview](#1-overview) ·
 - **Check and analyse.** After each session three short commands show
   whether it is usable. When the sessions are recorded, one command
   evaluates every method on them and writes the tables and figures.
-- **Live (in preparation).** A `locate train` / `locate live` pair is being
-  written: `train` fits a model on the recorded sessions and `live` shows the
-  estimated point on the plate map while you knock. It will be described in
-  `benchmark2-live.md` (in this directory); that page does not exist yet, and
-  this guide gives no commands for it. The sessions recorded with this guide
-  are what it will train on.
+- **Live.** `locate train` fits a method on the recorded sessions and
+  `locate live` shows the estimated point on the plate map while you knock:
+  [benchmark2-live.md](benchmark2-live.md). It runs with the same firmware
+  and trains on the sessions recorded with this guide; this guide gives no
+  commands for it.
 
 You need three terminals:
 
@@ -77,15 +83,20 @@ stay ([assembly.md](../bench/assembly.md), "Keep fixed from now on").
 
 ### 2.2 t10 on the plate first
 
-**Board.** [t10](../bench/tests/t10_piezo_time.md) has not run yet. Run it
-before the first session, because it answers three questions that cannot be
-repaired in a recording afterwards:
+**Board.** [t10](../bench/tests/t10_piezo_time.md) ran on the plate on 18
+December 2026 ([STATUS.md](../bench/STATUS.md), "Notes on t10"): after a
+loose jumper wire on the input of P2 was reconnected, P2 was first and P3
+second in 10 of 10 knocks at (−8, 4) cm, with a wave speed of 278–380 m/s
+(median 334 m/s). The ring-down (T11) has not been measured. Run t10 again
+(file 3 is enough, two minutes) whenever a piezo wire was touched, and before
+the main sessions if they are on another day; it answers three questions
+that cannot be repaired in a recording afterwards:
 
 | Question | Why it matters for the dataset |
 |---|---|
 | Is the disc nearest to the knock the first to fire, every time? | A crossed pair of piezo wires, or a disc that is poorly glued, makes every arrival time wrong. Method 2c uses nothing else |
 | Do the first channel's onsets stay well after −500 µs, also for centre knocks? | `knock_collect` keeps 1 ms before the trigger, the same as t10. If the signal needs longer to rise, the start of the knock is outside the window in **every** recorded knock. The constants are in the firmware and must be changed before recording, not after |
-| How long does the plate ring (T11, the long window)? | It sets the time between two knocks (`REFRACTORY`, 300 ms until measured). Too short: one knock is recorded twice |
+| How long does the plate ring (T11, the long window)? | It sets the time between two knocks (`REFRACTORY` in `firmware/knock-app/src/config.rs`, used by `knock_live` and `knock_collect` alike; 300 ms until measured). Too short: one knock is recorded twice |
 
 Short form; the t10 page has the full steps and the pass criteria:
 
@@ -107,9 +118,11 @@ cargo run --release --bin t10_piezo_time | tee ../docs/bench/results/$(date +%F_
 4. T11: the same test with `--features knock-bench/long-window`. Expected: a
    ring-down well under 300 ms on every channel.
 
-If one of these fails, stop and report it before recording (section 9). If
-there is no time for t10 at all: checks 4 and 5 of section 2.4 show the
-arrival order and missing onsets too, but not the ring-down.
+If one of these fails, stop and report it before recording (section 9). A
+disc that is never first, with a resting level about 100 counts below the
+others, has a loose wire: section 9, the row "A disc input rests about 100
+counts below the others". If there is no time for t10 at all: checks 5 and 7 of section 2.4 show
+the arrival order and missing onsets too, but not the ring-down.
 
 ### 2.3 Flash `knock_collect`
 
@@ -133,10 +146,24 @@ cargo run --release -p knock-app --bin knock_collect
 ```
 
 This builds, flashes, and then stays in the terminal showing the log. Leave
-it open. The board keeps the program: after a power cycle it starts again by
-itself, and you flash again only when another program (`knock_live`, a bench
-test) has been flashed in between. That is how `knock_live` behaves; for
-`knock_collect` it has not been tried.
+it open during the check session: the log has lines the serial port does not
+(one line per knock with the time the accelerometers took, the reason of a
+sensor fault). If you stop it with Ctrl-C, **press the black reset button
+once** afterwards: the program then starts again from the beginning, as
+after a power-up, and the recorder sees a new settings line and `# ready`
+within a few seconds. Knock numbers start again at 1; the recorder does not
+use them.
+
+Flash again only when the firmware changed (a pull of `main` that touched
+`firmware/`) or another program (`knock_live`, a bench test) has been
+flashed in between. The board keeps the program in its flash memory and
+starts it by itself at every power-up. That is how `knock_live` behaves; for
+`knock_collect` it has not been tried. **To check it:** unplug the board's
+USB cable, plug it in again, and start the recorder without flashing (only
+terminal 1). The window must leave **NO BOARD YET** within 5 s (the firmware
+sends its settings line every 5 s while it waits) and turn green. If it
+stays red: section 9, "Window stays red"; if the port is right, flash
+`knock_collect`.
 
 Do **not** knock yet. Go through section 2.4 first.
 
@@ -144,32 +171,52 @@ Do **not** knock yet. Go through section 2.4 first.
 
 These are the points of "First run: what to look at" in
 [collect.md](collect.md), in the order in which you meet them. Tick each one.
-The values are what the firmware's design expects; **none has been measured.**
+"Expected" is what the firmware's design expects; where the check sessions
+of 21 December 2026 showed something, it is given as "seen".
 
 To read the firmware's status lines while the recorder runs, terminal 3, from
-`host/` (the recorder writes every received line to `raw.log` at once):
+`host/` (the recorder writes every received line to `raw.log` at once; the
+firmware sends four status lines every 5 s while it waits, and the newest
+session sorts last):
 
 ```sh
-grep '# status' ../data/collect-check/*/raw.log | tail -3
+grep '# status' ../data/collect-check/*/raw.log | tail -4
 ```
+
+The four lines begin `# status sensors=…`, `# status acq …`, `# status fifo …`
+and `# status timing …`. The meaning of every field:
+[collect.md](collect.md), "Status lines".
 
 | # | Do | Expected | If not |
 |---|---|---|---|
-| 1 | Read the log in terminal 2 after flashing | `=== knock_collect 0.2.0 ===`, one line per sensor, `9 of 9 sensors ready`, then `one read of the piezo stream takes <n> us; collecting: …` with `<n>` about 1000 | Fewer than 9 sensors: press the black reset button once and read again (section 9). `<n>` above about 2500: the timing budget does not hold; go on with the checks, write the number down and report it |
+| 1 | Read the log in terminal 2 after flashing | `=== knock_collect 0.2.0 ===`, then `I2C1 at 400000 Hz, silent while armed; …`, one line per sensor, `9 of 9 sensors ready`, then `one read of the piezo stream takes <n> us; measuring the sensors' sample periods (0.3 s), then collecting: …` with `<n>` about 1200 (seen: 1198). No line `header mode not set` and none `period measurement not used` | The second line without `silent while armed` (`I2C1 at 400000 Hz; piezo trigger …`): this is the first version, which reads the sensors while it waits. Pull `main` and flash again. Fewer than 9 sensors: press the black reset button once and read again (section 9). `<n>` above about 2500: go on, write the number down and report it |
 | 2 | Look at the window and at LED2 | The window leaves **NO BOARD YET** within 5 s and shows amber **WAIT** for a second, then green **KNOCK**. Bottom row: `firmware 0.2.0  thr 60 counts  300 mg  imu 4+16 @ 400 Hz  piezo 100+1000 @ 100 kHz`. LED2 on | Stays red: wrong port, another program has the port, or the board runs another firmware (a red `bad lines` count appears in the status rows and grows). Amber for ever and LED2 off: the firmware does not arm; look for `# waiting` in `raw.log`: charger connected, or a piezo input is not quiet |
-| 3 | Wait one minute without knocking, then run the `grep` above | `sensors=111111111 state=armed`, `adc_lost=0 adc_overruns=0 fifo_overflows=0`, `fifo_max` about 40, `late_us` about 1500 (far below 10 240), `unread_us` 10 240 to about 13 000 (far below 20 480), `visit_us` about 6400, `align_us` about 500 + `copy_us` | `adc_lost` or `fifo_overflows` above 0, `visits_skipped` growing by more than a few per second, or `fifo_max` climbing: the processor is short of time. Add `copy_us` + `proc_us` + `visit_us` and compare with 10 240. **Stop and report the three status lines.** `align_us` near 10 000: the restart of the piezo stream missed its moment (the log has `piezo stream restart landed … late`); report it with the others |
-| 4 | Still without knocking: watch the knock count in the window | It stays at 0 of 70; no "ignored" count either | A knock without a knock, source `P<k>` in `raw.log` (`grep 'K:' …`): charger, or a disturbance on that input. Source `I<k>`: 300 mg is too low for that sensor (t06) |
-| 5 | Knock once, with normal force, on the point the window asks for | LED2 goes off and comes back after about half a second. Panel: `knock 1 accepted, flags ok`, `label ok: strongest I<k> …`, `piezo: … onset on all four`. In `raw.log`: `K:1,P<k>,…` with the nearest disc as `k`, then `E:1,180,1100,ok` | `DAMAGED`: see section 9. Source `I<k>` in the `K:` line: the piezo trigger missed the knock. `NO ONSET on P<k>`: that disc gives a weak signal. Flags other than `ok`: section 6 |
-| 6 | Knock five more times, slowly | One knock, one count. The count never jumps by two | Two for one knock: the plate rings longer than the firmware waits (`REFRACTORY`, T11). Report it |
-| 7 | Knock once while the frame is amber, right after the target changes | `knock … ignored: too soon after the target was shown or a key was pressed`; the count does not change | It was counted: report it |
-| 8 | Press `U` | The last knock is taken back; the count goes down by one and the same point is asked again | — |
-| 9 | Optional: unplug one sensor's connector, knock, plug it back in | Its character in `sensors=` goes to `0`; the panel says `no data from I<k>`; after plugging in: `# paused sensor_init`, then `# ready`, and the character is `1` again | It does not come back: reset the board |
-| 10 | Optional: press Ctrl-C in terminal 2 (the log) | The recorder goes on as before | The window goes amber and stays: the firmware stopped with its log. Flash again, leave terminal 2 open during sessions, and report it |
+| 3 | Do not knock for a few minutes; nobody touches the plate or the table | **No knock is counted**: the count stays at 0 of 70, no "ignored" count, `grep -c 'K:' ../data/collect-check/<session>/raw.log` gives 0. This is what the silent bus is for (seen: no knock that nobody made, in the two check sessions of 21 December) | Section 9, "Knocks are counted with nobody knocking". In short: the log line of check 1 says whether the firmware is current; 50/60 Hz in the knock's `P` rows means a charger; a `K` right after every group of status lines (every 5 s) would point at the serial port |
+| 4 | Still without knocking, run the `grep` above | `sensors=111111111 state=armed`; `adc_lost=0 adc_overruns=0`; `period_us=` nine values between 2430 and 2580, **not all 2500** (seen: 2472 to 2583); `proc_us` about 1100 (seen: 1120 while waiting; up to 2796 in a 5 s period that held a knock), `late_us` about 1700 (seen: up to 2617; far below 10 240), `unread_us` 10 240 to about 11 000 (seen: up to 11 119; far below 20 480), `align_us` about 500 + `copy_us` (seen: 1681 to 2617) | `adc_lost` above 0: piezo samples were lost; **stop and report the four status lines** and the log of terminal 2. A value of exactly 2500 in `period_us`: that sensor's period was not measured (`rate_rejected` counts it); note which sensor. `proc_us` near 4000 and `late_us` near 6000 are the values of the first version (18 December): check 1. `align_us` near 10 000: the restart of the piezo stream missed its moment (the log has `piezo stream restart landed … late`); report it |
+| 5 | Knock once, with normal force, on the point the window asks for | LED2 goes off and comes back after about 0.85 s. Panel: `knock 1 accepted, flags ok`, `label ok: strongest I<k> …`, `piezo: … onset on all four`. In `raw.log`: `K:1,P<k>,…` with the disc nearest to the knock as `k`, then `E:1,180,1100,ok`. Terminal 2: `knock 1: triggered by P<k> at … ms; accelerometers read in <n> ms; …` with `<n>` about 270 to 290 | `DAMAGED`: see section 9. No `K` at all: the knock was below the piezo threshold; knock a little harder (there is no second trigger from the accelerometers any more). `NO ONSET on P<k>`: that disc gives a weak signal. Flags other than `ok`: section 6 |
+| 6 | The `grep` again | `skips=9` (9 more per knock: every first read of a full FIFO begins with a skip frame); `resyncs=0 broken=0 overreads=0`; `frames=` the same number for all nine (146 by the design; **seen: 143** on all nine, see [STATUS.md](../bench/STATUS.md)); `tail=` 11 to 13 (seen: 10 to 12); `readout_us` about 270 000 to 290 000 (seen: 271 444); `imu_short=0 top_ups=0` | `broken` above 0: windows were lost; the log of terminal 2 says which sensor and how the read ended; report it. `resyncs` above 0 with `broken=0`: the frames were found again; note it. `frames` much smaller than the others on one sensor, or `skips` growing by more than 9 per knock: note how often. `readout_us` above about 330 000: report it (the last sensors come close to the end of their FIFOs) |
+| 7 | Look at that knock: `uv run collect/kc_figures.py knock ../data/collect-check/<session>` (section 6) | Accelerometers: flat in samples −4 … −1, the first movement at sample 0 or 1 on every sensor (far sensors a sample later). Piezos: quiet before sample 0; no burst that repeats every 3 samples anywhere in the 11 ms | A sensor whose first movement is at −2 or at +4: its window is misplaced; note its `period_us` and whether it is always the same sensor, and report it. A burst in the `P` rows: report it with the session directory |
+| 8 | Knock five more times, slowly | One knock, one count. The count never jumps by two | Two for one knock: the plate rings longer than the firmware waits (`REFRACTORY`, T11). Report it |
+| 9 | After ten knocks: the `grep` again | `period_us` within 10 of the values of check 4, and steady from then on (seen: changes of up to 15 from the values before the first knock, which come from a single measurement) | Write both sets of values down and report them |
+| 10 | Knock once while the frame is amber, right after the target changes | `knock … ignored: too soon after the target was shown or a key was pressed`; the count does not change | It was counted: report it |
+| 11 | Press `U` | The last knock is taken back; the count goes down by one and the same point is asked again | — |
+| 12 | Optional: unplug one sensor's connector, knock, plug it back in, knock twice | First knock: the panel says `no data from I<k>`, flag `imu_short`. After three failed transfers to it in a row (or at once if the bus hung): flag `imu_missing` and `0` for it in `sensors=`. After plugging in, the next knock still has no data from it; from the one after it is back (`1`, and `reinits` one higher). No `# paused` line: a sensor is set up again only between two knocks | It does not come back after three knocks: reset the board |
+| 13 | Optional: press Ctrl-C in terminal 2 (the log), knock once, then press the black reset button once | The recorder goes on as before and takes the knock. After the reset: amber for about a second, then green | The window goes amber and stays after Ctrl-C: the firmware stopped with its log. Press the reset button, leave terminal 2 open during sessions, and report it |
 
 ### 2.5 The whole chain once, on the short session
 
 Finish the 70 knocks of the check session (about 3 minutes), then, terminal
-3:
+3. First move every check session recorded with the first version of the
+firmware out of `data/collect-check/`: their windows hold the bursts of the
+sensor bus (section 9). They are the ones whose `raw.log` has the old status
+fields:
+
+```sh
+grep -l visits_skipped ../data/collect-check/*/raw.log     # sessions of the first version
+mkdir -p ../data/collect-old && mv ../data/collect-check/<session> ../data/collect-old/
+```
+
+Then:
 
 ```sh
 uv run collect/knock_collect.py summary ../data/collect-check/*
@@ -177,7 +224,9 @@ uv run python -m locate features ../data/collect-check --out ../data/locate/chec
 uv run python -m locate evaluate ../data/collect-check --out ../data/locate/check
 ```
 
-Expected: `summary` lists 2 accepted knocks at each of the 35 points;
+Expected: `summary` lists 2 accepted knocks at each of the 35 points for the
+complete session (short sessions that were stopped early are listed as
+`not complete`; they do no harm);
 `features` prints its counts (section 7.1); `evaluate` prints three tables
 with the columns `random` and `leave-points-out` and writes 9 files. With 70
 knocks the numbers mean little. The point is that the chain from the plate to
@@ -212,9 +261,10 @@ asks for. It is to scale; the squares for the accelerometers are symbols.
 
 - **Sit at the breadboard edge** (y = −10 cm), so that the plate lies in
   front of you as in the figure and in the recorder's window.
-- **Every point is knocked where it is drawn**, also the four that are almost
-  above a disc (7, 13, 21, 27: 1.4 cm from the disc centre) and point 17,
-  which is above I8.
+- **Every point is knocked where it is drawn**, also the four that lie on
+  the edge of a disc (7 on P3, 13 on P0, 21 on P2, 27 on P1: 1.4 cm from the
+  disc centre, and a disc has a radius of 1.35 cm) and point 17, which is
+  above I8.
 - If the grid is already on the plate from the assembly, check three points
   against the table (for example 0, 17 and 34) and go on.
 
@@ -282,21 +332,26 @@ plate.
 ## 4. The recording plan
 
 Every command is typed in terminal 1, from `host/`, with the firmware running
-(section 2.3) and the laptop on battery. **Board:** none of these commands
-could be checked with the board; each was run with `--sim` in place of
-`--port /dev/ttyACM0`.
+(section 2.3) and the laptop on battery. **Board:** only session 0 has been
+started with the board (21 December 2026, two short tries); every command was
+run with `--sim` in place of `--port /dev/ttyACM0`.
 
 A person is a tag: `A`, `B`, `C`. **Never a name**: the tag is stored in the
 dataset. Decide once who is A and who is B and keep it.
 
-The times are estimates for about 2 s per knock; the firmware needs about
-half a second per knock, the simulator ran at 0.9 s per knock.
+The times are estimates for about 2 s per knock. The firmware is ready for
+the next knock about 0.85 s after a knock (LED2 off meanwhile: 0.3 s to read
+the accelerometers, 0.4 s to send the knock, the rest to restart the piezo
+stream; on 21 December `# ready` came about 0.48 s after the `K` line,
+which is sent after the readout), and the target waits 1 s after it moves.
+The simulator is ready again after 0.3 s, so a rehearsal is faster than a
+real session.
 
 | # | Session | Command (after `uv run collect/knock_collect.py --port /dev/ttyACM0`) | Knocks | Time | What it is for | Needed? |
 |---|---|---|---|---|---|---|
-| 0 | check | `--person A --per-point 2 --passes 1 --out ../data/collect-check` | 70 | 3 min | Sections 2.3 to 2.5: the first test of firmware, recorder and evaluation | **Yes, first** |
-| 1 | main, person A | `--person A` | 525 | 20 min | The training set. Alone it gives the `random` and `leave-points-out` columns: the result the proposal's target is about (median error ≤ 2 cm on unseen points, §7.4) | **Minimum** |
-| 2 | main, person B | `--person B` | 525 | 20 min | The second person the proposal asks for (§7.1). Gives the `leave-person-out` column | **Minimum** if at all possible |
+| 0 | check | `--person A --tool fingertip --per-point 2 --passes 1 --out ../data/collect-check` | 70 | 3 min | Sections 2.3 to 2.5: the first test of firmware, recorder and evaluation | **Yes, first** |
+| 1 | main, person A | `--person A --tool fingertip` | 525 | 20 min | The training set. Alone it gives the `random` and `leave-points-out` columns: the result the proposal's target is about (median error ≤ 2 cm on unseen points, §7.4) | **Minimum** |
+| 2 | main, person B | `--person B --tool fingertip` | 525 | 20 min | The second person the proposal asks for (§7.1). Gives the `leave-person-out` column | **Minimum** if at all possible |
 | 3 | soft | `--person A --set soft --force soft --per-point 5` | 175 | 7 min | Robustness: soft knocks (§7.1) | Optional |
 | 4 | hard | `--person A --set hard --force hard --per-point 5` | 175 | 7 min | Robustness: hard knocks. Clearly harder than normal, not as hard as you can: t05 measured 15.2 g of the 16 g range under hard knocks | Optional |
 | 5 | pen | `--person A --set pen --tool pen --force soft --per-point 5` | 175 | 7 min | Robustness: a light tap with a pen | Optional |
@@ -311,10 +366,11 @@ half a second per knock, the simulator ran at 0.9 s per knock.
   main set and tested on that session.
 - **Order.** The main sessions first, both on the same day, with nothing
   moved in between. A session that changes the plate (the object) comes last.
-- **One tool and one force for the main set.** The default is recorded as
-  `fingertip`, `medium`. If the main set is knocked with the knuckle, add
-  `--tool knuckle` to sessions 1 **and** 2 and leave out session 6. Different
-  tools inside the main set would be learned as a property of the person.
+- **One tool and one force for the main set: the fingertip, medium force.**
+  `--tool fingertip` and `--force medium` are the defaults; the table writes
+  the tool out so that nobody changes it for one person only. Different tools
+  inside the main set would be learned as a property of the person. The
+  knuckle is session 6, a robustness set.
 - **`--set main` is the default.** Every other set name is a robustness set
   for the evaluation; the name is yours to choose (letters, digits, `-`,
   `_`).
@@ -348,10 +404,12 @@ and the large word have one colour:
 
 **Which knocks count.** A knock counts for the point in the ring when the
 session is not paused, the firmware has re-armed after its previous knock
-(about half a second), and the ring has been on that point for 1 s. Every
+(about 0.85 s), and the ring has been on that point for 1 s. Every
 other knock is ignored: it is noted, it is not in the dataset, and you do not
-have to do anything about it. So: knock, wait for green, knock. After the
-fifth knock the ring moves; move the finger, wait for green.
+have to do anything about it. A knock while LED2 is off (the firmware is
+still busy with the previous one) does not reach the laptop at all. So:
+knock, wait for green, knock. After the fifth knock the ring moves; move the
+finger, wait for green.
 
 **After every knock** read the three lines in the panel:
 
@@ -434,7 +492,7 @@ numbers of a real one will differ.) A healthy session:
 | `accepted` | the same number at every point (15, or 5) | A point with fewer: it was skipped (`S`), or the session is not complete. Note it |
 | `rejected` | a few (your `U` presses) | Many at one point: that mark is hard to hit or badly placed |
 | `damaged` | 0, or one or two in a session | More: the serial link or the firmware loses lines (section 9) |
-| `piezo clipped` | Some percent per disc: the knocks at the points beside that disc (7, 13, 21, 27) and hard knocks. On the plate, knocks above the discs reach the ADC limits (t09 of 16 December) | Near 100 % on a disc: ordinary knocks drive it to the limit everywhere; its amplitude says little. Go on, and report the number |
+| `piezo clipped` | Some percent per disc: the knocks at the point on that disc's edge (7, 13, 21 or 27) and hard knocks. On the plate, knocks above the discs reach the ADC limits (t09 of 16 December) | Near 100 % on a disc: ordinary knocks drive it to the limit everywhere; its amplitude says little. Go on, and report the number |
 | `sensors without data` | `none` | A sensor listed: it dropped out for part of the session. The methods cope, the regression gives no estimate for those knocks. Above a few percent: record the session again after fixing the sensor |
 
 **2. The flags.** The firmware gives every knock a flag word. `summary` does
@@ -449,8 +507,9 @@ uv run python -c "import numpy as np, sys, collections; d = np.load(sys.argv[1] 
 | `ok` | Nothing to report | The usual case |
 | `piezo_clip` | A piezo sample at 0 or 4095 | Expected near a disc and on hard knocks |
 | `imu_clip` | An accelerometer axis at 15.5 g | A hard knock right above a module. Often on ordinary knocks: you knock too hard |
-| `imu_missing`, `imu_short` | A sensor has no rows in this knock | Now and then: nothing. On the same sensor every time: that module, or the firmware's wait after the knock (`IMU_POST_WAIT`); report it |
-| `adc_lost`, `fifo_overflow` | The firmware lost samples at some time before this knock | **This should not happen.** Read the status lines (section 2.4, check 3) and report them |
+| `imu_missing`, `imu_short` | A sensor has no rows in this knock | Now and then: nothing. On the same sensor every time: that module or its connector; if it is I7 or I8 (read last) and `readout_us` is above about 330 000, the readout is too slow for their FIFOs. Report it with the status lines |
+| `adc_lost` | Piezo samples were lost at some time since the previous knock (if during this knock's window, `no_piezo` as well) | **This should not happen.** Read the status lines (section 2.4, check 4) and report them with the log of terminal 2. Once in four hours was seen on 21 December |
+| `fifo_overflow` | An accelerometer's FIFO held bytes that are not frames, so its samples could not be placed in time (`imu_short` as well). A full FIFO is normal and is not flagged | Report it with `broken` and `resyncs` from the status lines and the log of terminal 2 |
 | `tx_error` | A line of the knock could not be sent | Report it |
 | `no_piezo` | No piezo rows | Never among the accepted knocks: the recorder counts such a knock as damaged |
 
@@ -628,7 +687,7 @@ that you looked at, and the `knock-row*.png` files.
 
 **Write down** (a text file beside the sessions is enough): the date; which
 session directory is which row of the plan; the firmware's settings line
-(bottom row of the window); the three status lines of section 2.4; t10's
+(bottom row of the window); the four status lines of section 2.4 (check 4 and check 6); t10's
 wave speed and ring-down; anything that was moved, re-plugged or reset, and
 between which sessions; anything on this page that did not behave as written.
 
@@ -662,23 +721,25 @@ lines named here to the person who maintains the firmware.
 
 | Symptom | Likely cause | What to do |
 |---|---|---|
-| The log says fewer than `9 of 9 sensors ready` (seen once on this plate: only two sensors found at a start-up) | The sensor bus did not come up cleanly at power-on | Press the black reset button. That cured it the one time it was seen. If it stays: run [t02](../bench/tests/t02_mux_scan.md); a sensor that is still missing has a loose connector. A module that dropped to SPI needs the power removed, not a reset |
+| The log says fewer than `9 of 9 sensors ready` (seen once on this plate: only two sensors found at a start-up; [STATUS.md](../bench/STATUS.md), notes on the sensor bus) | The sensor bus did not come up cleanly at power-on | Press the black reset button. That cured it the one time it was seen. If it stays: run [t02](../bench/tests/t02_mux_scan.md); a sensor that is still missing has a loose connector. A module that dropped to SPI needs the power removed, not a reset |
 | Window stays red, `NO BOARD YET` | Wrong port; another program has the port; the board runs `knock_live` or a bench test | Close other serial programs. If a red `bad lines` count appears and grows, lines arrive but are not `knock_collect`'s: flash it (section 2.3) |
 | Window stays amber, LED2 off, `# waiting: …` in `raw.log` | The piezo inputs are not quiet: charger connected, or something touches the plate or a wire | Unplug the charger. Hands off the plate. Then check the piezo wiring with [t09](../bench/tests/t09_piezo_dc.md) |
-| Knocks are counted with nobody knocking; `K:…,P<k>` | Charger hum. Or a disturbance three or more samples wide on that input. The known one-sample spikes on A0, A1 and A3 (source unknown, up to about 90 counts) do not trigger: the trigger asks for three samples in a row | Run on battery. Nobody leaning on the table. If it goes on: run t09 and report its spike lines |
-| Knocks with source `I<k>` (in the `K:` line), shown as `DAMAGED … piezo window incomplete` | The piezo trigger missed the knock and an accelerometer saw it: the knock was too soft for 60 counts, or far from every disc | Knock a little harder. If ordinary knocks do it: report it (threshold, `IMU_GRACE`) |
+| Knocks are counted with nobody knocking, `K:…,P<k>`, mostly from one disc, every few seconds, while t09 and t10 are clean on the same plate | **Traffic on the sensor bus while the firmware waits.** The first version of `knock_collect` read an accelerometer FIFO every 10 ms while armed; each read put a burst on all four piezo inputs (a pattern that repeats every 3 samples, single samples 90 to 190 counts off), and P2 fired on it (18 December 2026). Fixed by pull request #49: the bus is now silent while armed ([collect.md](collect.md), "Why the sensor bus is silent while armed") | Check that the board runs the present firmware: the second line of the log in terminal 2 is `I2C1 at 400000 Hz, silent while armed; …`, and `raw.log` has `# status fifo` lines, not `visits_skipped`. If not: pull `main` and flash (section 2.3). If it is current and false knocks go on: the rows below; then report the knock's `P` rows (`kc_figures.py knock`) with the session directory |
+| Knocks are counted with nobody knocking; `K:…,P<k>`; the firmware is current | Charger hum. Or a disturbance three or more samples wide on that input. The known one-sample spikes on A0, A1 and A3 (source unknown, up to about 90 counts on the plate) do not trigger: the trigger asks for three samples in a row | Run on battery. Nobody leaning on the table. If it goes on: run t09 and report its spike lines |
+| A disc input rests about 100 counts below the others (about 1810 against 1895 to 1920 in t10 of 18 December), shows small rectangular steps, and its disc is **never first** in t10's `order` and mostly last | A loose jumper wire on that input (seen on P2 on 18 December 2026; after it was reconnected, t10 was right). **t09 passed on that input** (16 December: 1800.5 counts, inside its limit, normal RMS), so t09 alone does not clear an input | Press the jumper wires of that disc's input home or replace them, then run t10 again (file 1: three knocks beside each disc). Record nothing until that disc is first when knocked beside it |
+| A knock gives no `K:` at all: LED2 stays on, nothing is counted | The knock stayed below the piezo trigger (60 counts for 3 samples) on every disc. There is no second trigger from the accelerometers any more | Knock a little harder. If ordinary knocks are missed: report it (the threshold) |
 | `DAMAGED` now and then, other reasons | A line was lost or garbled on the serial link | Knock again; nothing else. Many: another USB port or cable, no hub. Report the count |
 | One knock gives two counts | The plate rings longer than `REFRACTORY` (300 ms) | Undo the extra one with `U`. Report it: the value is set from T11 |
-| `piezo: … clipped (P<k>)` at points 7, 13, 21, 27 and on hard knocks | Expected: these points are 1.4 cm from a disc centre, and the inputs reach the ADC limits there (t09 on the plate) | Nothing. Knock them like every other point |
+| `piezo: … clipped (P<k>)` at points 7, 13, 21, 27 and on hard knocks | Expected: these points lie on the edge of a disc (1.4 cm from its centre), and the inputs reach the ADC limits there (t09 on the plate) | Nothing. Knock them like every other point |
 | `clipped` on most knocks everywhere | Ordinary knocks drive the inputs to the limit | Knock with medium force, not hard. Record anyway and report the share from `summary`; the fallback (a capacitor across each disc) is a hardware change |
 | `NO ONSET on P<k>`, always the same disc | That disc gives a weak signal: glue joint, cracked disc, a wire | Tap above each disc and compare the peaks in `kc_figures.py knock`. Report it before recording the main set |
 | `NO ONSET` on far discs for soft knocks | The far signal stays under the onset threshold | Expected in the `soft` set. Section 7.3, first row |
 | A piezo trace already moves at the left end of the window; onsets at or after 0 on the nearest disc, or missing | The signal needs more than 0.5 ms to 1 ms to rise to the trigger level: the window starts too late | Knock harder or with the knuckle. If it stays: **stop recording and report it**; the 1 ms and the guard are constants in the firmware and have to grow together |
 | `LABEL?` on knocks that were right | The largest peak is not on the nearest sensor; common on this plate | Leave the knock. Use `U` only when the knock was really wrong (section 5) |
 | `LABEL?` on every knock, always pointing to the mirrored side | You sit at the wrong edge, or the plate is turned | Sit at the breadboard edge: point 0 is near left |
-| `no data from I<k>`; flag `imu_missing` | That sensor does not answer: connector, or a knock reset it | Wait a few seconds: the firmware sets it up again (`# paused sensor_init`, then `# ready`). If it stays away: pause (`P`), reset the board, resume |
-| Window goes amber for a moment, `# paused …` in `raw.log` | The firmware re-initialised a sensor or recovered the bus; knocks in between are not recorded | Wait for green. Often: a contact that opens under shock; note which sensor |
-| `adc_lost`, `fifo_overflow` in the flags; `adc_lost` or `fifo_overflows` above 0 in the status lines | The processor is short of time. The firmware's timing rests on estimates | **Stop and report** the three status lines. This is the open point "Sensor bus uses blocking transfers" of the [roadmap](../ROADMAP.md) |
+| `no data from I<k>`; flag `imu_short` or `imu_missing` | That sensor does not answer: connector, or a knock reset it | Knock on. The firmware probes it and sets it up again between two knocks (no `# paused` line): the knock after it answers again still lacks it, the one after has it. If it stays away: pause (`P`), reset the board, resume. Often: a contact that opens under shock; note which sensor |
+| Window goes amber for a moment outside a knock, `# paused adc_lost` in `raw.log` | Piezo samples were lost while armed; knocks until the next `# ready` are not recorded | Wait for green. More than once in a session: report the four status lines and the log of terminal 2 |
+| `adc_lost` or `fifo_overflow` in the flags; `adc_lost` or `broken` above 0 in the status lines | `adc_lost`: the reader of the piezo stream fell behind. `broken`: a sensor's FIFO readout held bytes that are not frames and could not be placed in time | **Stop and report** the four status lines and the log of terminal 2 |
 | `# restarted by the watchdog` in `raw.log`; knock numbers start again at 1 | The firmware hung for 2 s and was reset | The session goes on (the recorder does not use the knock numbers). Report it with the log of terminal 2 |
 | `WRONG SETTINGS` in red after `--resume` | The firmware was re-flashed with other window sizes | Quit and start a new session. All sessions of one dataset need the same window sizes |
 | `locate …` stops with `error: …` naming a session and an array | That session is not in dataset format 1, or sessions with different window sizes are mixed | Read the message; leave that session out. `uv run collect/knock_collect.py rebuild <session>` builds `knocks.npz` again from `raw.log` and `labels.jsonl` |

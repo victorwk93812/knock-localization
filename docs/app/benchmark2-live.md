@@ -228,9 +228,12 @@ Three times are kept per knock, all on the laptop's clock:
 3. the estimate ready, and then the frame (or terminal line) that shows it.
 
 By the firmware's design, 1 → 2 is about 0.4 s: 180 `I` rows and 1100 `P`
-rows at 921 600 baud ([`collect.md`](collect.md)). This part is the board
-sending raw windows, and it is the price of computing on the laptop. It has
-not been measured here. What was measured, on synthetic knocks, is 2 → 3:
+rows at 921 600 baud ([`collect.md`](collect.md)); in the check sessions of
+21 December 2026 it was 0.39 to 0.40 s. Before 1 there is another 0.3 s on
+the board: since pull request #49 the firmware reads the accelerometers only
+after the piezo window, and sends the `K:` line after that readout (about
+50 ms of waiting and 270 ms of reading). Both parts are the price of raw
+windows. They have not been measured with this program. What was measured, on synthetic knocks, is 2 → 3:
 
 | Run (synthetic) | 2 → estimate ready | 1 → shown |
 |---|---|---|
@@ -436,8 +439,9 @@ Tests: `host/tests/test_locate_live.py` (18 tests, headless, about 17 s).
 3. **The window has only been drawn without a display** (SDL's dummy
    driver), as in the tests of the recorder. Sizes and colours on a real
    screen, and full screen, were not looked at.
-4. **The 0.4 s per knock on the serial link** is the firmware's figure, not a
-   measurement of this program. Whether the laptop keeps up with 1281 lines
+4. **The 0.4 s per knock on the serial link** (and the 0.3 s before it on
+   the board) are the firmware's figures, not a measurement of this
+   program. Whether the laptop keeps up with 1281 lines
    in 0.4 s is shown only by replay at that spacing.
 5. **Knocks at the training points** are the default of `live-eval`. The
    number it gives is then optimistic for positions between them; see
@@ -447,7 +451,9 @@ Tests: `host/tests/test_locate_live.py` (18 tests, headless, about 17 s).
    knock and so none was in the training data. Its window is cut around
    another moment (the first sample over 300 mg instead of the piezo
    trigger). Whether its amplitudes compare has not been checked; the note
-   "no piezo rows: accelerometers only" marks such an estimate.
+   "no piezo rows: accelerometers only" marks such an estimate. The present
+   firmware (pull request #49) no longer sends such knocks: only the first
+   version did.
 7. **Loading on another machine.** The model is fitted again at every load
    and checked against stored answers. On the laptop the difference was 0
    for every method. Another library version may give a difference above

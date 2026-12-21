@@ -18,9 +18,12 @@ in [`docs/bench/STATUS.md`](../docs/bench/STATUS.md). The early-RMS build of
 `knock_live` ran on the plate on 17 December 2026, and the first version of
 `knock_collect` on 18 December 2026: it triggered without a knock, because
 reading the accelerometers disturbs the piezo samples (`t09` and `t10`, which
-use the ADC alone, were clean on the plate the same evening). **Not run on hardware
-yet:** `t13`, and `knock_collect` as it is now (the sensor bus silent while
-it waits for a knock).
+use the ADC alone, were clean on the plate the same evening). `t10` ran on
+the plate on 18 December 2026, and `knock_collect` as it is now (the sensor
+bus silent while it waits for a knock) in two short check sessions on 21
+December 2026, without a knock that nobody made; see the notes on
+`knock_collect` in `docs/bench/STATUS.md`. **Not run on hardware yet:**
+`t13`, and T11 (`t10` with its long window).
 
 ## Build and test
 
