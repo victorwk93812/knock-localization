@@ -3,13 +3,16 @@
 Firmware for Benchmark 1 of `Final_Proposal_v2_EN.md` (§4.2–4.4, §5.1): knock on
 the plate, and the board says which of the nine zones was hit.
 
-> **State on 17 December 2026.** The default build is the **demo
+> **State on 21 December 2026.** The default build is the **demo
 > configuration**: the settings that ran on the board on 16 December 2026
 > (peak feature, `RATIO` 1.05, the gains of that day). A second zone feature,
 > the **early RMS**, is in the firmware behind the Cargo feature `early-rms`.
 > It ran on the board on 17 December 2026 and showed **no clear advantage**
 > over the peak, which stays the default: see
 > [The zone feature](#the-zone-feature-demo-configuration-and-candidate).
+> On 18 December 2026 the trained classifier on the laptop ran live beside
+> the board's rule: better at the sensor marks, worse for knocks spread over
+> the whole cell; see [Live on 18 December](#live-on-18-december-2026).
 
 This is the minimum version for the first demo: accelerometers only. What is
 left out is listed [at the end](#not-in-this-version).
@@ -431,6 +434,32 @@ the largest of the values tried (0.4, 0.5, 0.6, 0.7) that costs at most one
 correct answer in every test above; it is a default of `train_zones.py`
 (`--uncertain-below`), not a tuned value.
 
+### Live on 18 December 2026
+
+Two guided sessions with `host/live/evaluate.py --classifier` on the board
+(peak build, the demo configuration), the model trained on the two peak
+sessions above (16 and 17 December, 20 knocks per zone). Person A,
+fingertip, strength not controlled; 90 knocks each, 10 per zone in shuffled
+order. "Board rule" is the board's own answer with its `?`; "classifier" is
+the laptop's, with its `?` below 0.40.
+
+| Session | Where the knocks were | Board rule: correct / `?` / wrong | Classifier: correct / `?` / wrong | File |
+|---|---|---|---|---|
+| A, 13:16 | on the sensor marks | 76 / 12 / 2 (84.4 %) | **87** / 1 / 2 (96.7 %) | `data/live/2026-12-18_131629_eval.json` (not in git) |
+| B, 13:21 | spread over the whole cell, up to its borders | **70** / 11 / 9 (77.8 %) | 65 / 5 / 20 (72.2 %) | `data/live/2026-12-18_132111_eval.json` (not in git) |
+
+- **At the marks the classifier is better** (87 against 76), mostly because
+  it answers where the board says `?`. This is the first test of the model
+  on a session it had not seen, live.
+- **Away from the marks it is worse** (65 against 70, and 20 wrong against
+  9). It was trained on knocks at the marks only, and what it learnt does
+  not carry to the rest of the cell. The board's rule, which needs no
+  training, degrades less. A classifier for the whole cell would have to be
+  trained on knocks spread over the cells.
+- The proposal's target (95 % near cell centres) is met by the classifier in
+  session A, by neither in session B; session B is not what the target is
+  defined on.
+
 ### Limits
 
 - **Two sessions per feature at most.** Two peak sessions on two days, one
@@ -438,17 +467,17 @@ correct answer in every test above; it is a default of `train_zones.py`
   knocks each; a difference of two or three knocks between rows is within
   what another session could change. There is no cross-session test for the
   early RMS.
-- **Zone-centre knocks only.** Every knock was on a sensor mark. Nothing here
-  says how the classifier answers for knocks elsewhere in a cell or near a
-  border; the plain rule has the same gap.
+- **Trained on zone-centre knocks only.** Every training knock was on a
+  sensor mark. Session B of 18 December shows what that costs for knocks
+  elsewhere in a cell: see above.
 - **A trained method.** It learns this plate with these supports, sensor
   positions and this way of knocking. After a change to any of them it has to
   be trained again, and until then its numbers do not apply. The leave-one-out
   rows are optimistic for that reason: training and test knocks come from the
   same session.
-- **Not run live yet.** All numbers above are replays of recorded amplitudes.
-  The programs were tried with replayed logs and synthetic knocks; a guided
-  session with `--classifier` on the board has not been done.
+- **Live once.** The numbers of "What was measured" are replays of recorded
+  amplitudes; the two sessions of 18 December are the only live ones, one
+  person, one day.
 - **A knock with a missing sensor** (`nan` or 0 in the `FEAT` line) is not
   classified; the board's answer is used for it. No such knock is in the three
   sessions.
