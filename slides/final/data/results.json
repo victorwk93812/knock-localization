@@ -1,0 +1,9756 @@
+{
+ "meta": {
+  "generated_by": "slides/final/tools/build_numbers.py",
+  "sources": [
+   "docs/bench/results/*.log",
+   "docs/bench/STATUS.md",
+   "docs/bench/tests/t09_piezo_dc.md",
+   "Final_Proposal_v2_EN.md",
+   "firmware/knock-bench/src/board.rs (pin map), piezo.rs, imu.rs; firmware/knock-drivers/src/piezo.rs",
+   "docs/app/benchmark1.md, collect.md, benchmark2.md, benchmark2-guide.md",
+   "host/live/README.md",
+   "docs/app/results/2026-12-16_152935_eval.json",
+   "slides/progress-1/data/manual.json and slides/final/data/manual.json (typed by hand; each entry names its source)",
+   "slides/final/data/excerpts/ (cut from recordings by tools/excerpt.py)",
+   "slides/final/data/b2/ (written by tools/import_b2.py once Benchmark 2 has run; absent until then)"
+  ]
+ },
+ "logs": {
+  "t02": {
+   "log": "2026-12-05_131612_t02.log",
+   "result": "PASS",
+   "bus_hz": 400000,
+   "mux_address": "0x70",
+   "channels_ok": 8,
+   "channels": 8,
+   "chip_ids": [
+    "0xd1"
+   ],
+   "i8_at_0x69": true,
+   "0x68_absent_when_off": true
+  },
+  "t03": {
+   "log": "2026-12-05_131714_t03.log",
+   "result": "PASS",
+   "bus_hz": 400000,
+   "transfers": 1000000,
+   "seconds": 156,
+   "per_second": 6400,
+   "errors": 0,
+   "bus_recoveries": 0
+  },
+  "t04": {
+   "log": "2026-12-05_132410_t04.log",
+   "result": "PASS",
+   "period_ms": 20,
+   "duration_s": 600,
+   "rounds": 29999,
+   "loop_min_us": 13208,
+   "loop_avg_us": 14361,
+   "loop_max_us": 19357,
+   "frames": {
+    "I0": 238125,
+    "I1": 237836,
+    "I2": 233157,
+    "I3": 236670,
+    "I4": 233181,
+    "I5": 243056,
+    "I6": 238552,
+    "I7": 235556,
+    "I8": 237452
+   },
+   "dev_pct": {
+    "I0": -0.77,
+    "I1": -0.9,
+    "I2": -2.84,
+    "I3": -1.38,
+    "I4": -2.83,
+    "I5": 1.28,
+    "I6": -0.6,
+    "I7": -1.84,
+    "I8": -1.05
+   },
+   "dev_min_pct": -2.84,
+   "dev_max_pct": 1.28,
+   "max_fifo_level": 15,
+   "overflows": 0,
+   "i2c_errors": 0,
+   "sensors_with_no_frames": []
+  },
+  "t05": {
+   "bus_recoveries": 0,
+   "back_in_service": {},
+   "log": "2026-12-05_133609_t05_verbose.log",
+   "result": "FAIL",
+   "rates": {
+    "I0": 396.8,
+    "I1": 396.3,
+    "I2": 388.5,
+    "I3": 394.3,
+    "I4": 388.5,
+    "I5": 405.0,
+    "I6": 397.6,
+    "I7": 392.5,
+    "I8": 395.8
+   },
+   "rate_min": 388.5,
+   "rate_max": 405.0,
+   "limit_pct": 4,
+   "knocks": 41,
+   "saturated_knocks": 1,
+   "saturation_limit_g": 15.5,
+   "reinitialised": 0,
+   "worst_peak_g": 23.09,
+   "worst_sensor": "I6",
+   "i2c_errors": 0,
+   "first_knock_without_data": null
+  },
+  "t06": {
+   "log": "2026-12-05_165445_t06.log",
+   "result": "PASS",
+   "seconds": 60,
+   "median_mg": 4.51,
+   "sensors": 9,
+   "noisiest": "I1",
+   "noisiest_mg": 4.76,
+   "threshold_mg": 22.6,
+   "table_reference_mg": 3.23
+  },
+  "t09": {
+   "log": "2026-12-09_163206_t09.log",
+   "result": null,
+   "spikes_per_second": [],
+   "spike_largest_counts": [],
+   "trigger_counts": 60,
+   "armed_before_first_knock_s": 3.9277640000000007,
+   "channels_at_adc_rail": [
+    "A0",
+    "A2"
+   ],
+   "sample_rate": 100006,
+   "idle_counts": [
+    1908.2,
+    1908.5,
+    1894.3,
+    1893.3
+   ],
+   "idle_mv": [
+    1538,
+    1538,
+    1526,
+    1525
+   ],
+   "idle_rms": [
+    2.47,
+    2.48,
+    1.03,
+    2.43
+   ],
+   "idle_limit_counts": [
+    1900,
+    150
+   ],
+   "rms_limit_counts": 8,
+   "idle_checks_passed": 8,
+   "idle_checks": 8,
+   "knocks": 13,
+   "knocks_at_adc_rail": 3
+  },
+  "t09_pass": {
+   "log": "2026-12-09_164852_t09.log",
+   "result": "PASS",
+   "spikes_per_second": [],
+   "spike_largest_counts": [],
+   "trigger_counts": 60,
+   "armed_before_first_knock_s": 2.9748300000000008,
+   "channels_at_adc_rail": [
+    "A0",
+    "A1",
+    "A3"
+   ],
+   "sample_rate": 100006,
+   "idle_counts": [
+    1908.0,
+    1908.3,
+    1894.2,
+    1893.1
+   ],
+   "idle_mv": [
+    1538,
+    1538,
+    1526,
+    1525
+   ],
+   "idle_rms": [
+    2.52,
+    2.52,
+    1.44,
+    2.43
+   ],
+   "idle_limit_counts": [
+    1900,
+    150
+   ],
+   "rms_limit_counts": 8,
+   "idle_checks_passed": 8,
+   "idle_checks": 8,
+   "knocks": 7,
+   "knocks_at_adc_rail": 3
+  },
+  "t04_first": {
+   "log": "2026-12-03_t04_full.log",
+   "result": "PASS",
+   "period_ms": 20,
+   "duration_s": 600,
+   "rounds": 29999,
+   "loop_min_us": 11814,
+   "loop_avg_us": 13000,
+   "loop_max_us": 16344,
+   "frames": {
+    "I0": 237735,
+    "I1": 237963,
+    "I2": 0,
+    "I3": 235416,
+    "I4": 233061,
+    "I5": 242925,
+    "I6": 238500,
+    "I7": 236577,
+    "I8": 237380
+   },
+   "dev_pct": {
+    "I0": -0.94,
+    "I1": -0.84,
+    "I2": -100.0,
+    "I3": -1.9,
+    "I4": -2.88,
+    "I5": 1.23,
+    "I6": -0.62,
+    "I7": -1.42,
+    "I8": -1.08
+   },
+   "dev_min_pct": -100.0,
+   "dev_max_pct": 1.23,
+   "max_fifo_level": 13,
+   "overflows": 0,
+   "i2c_errors": 0,
+   "sensors_with_no_frames": [
+    "I2"
+   ]
+  },
+  "t05_first": {
+   "bus_recoveries": 0,
+   "back_in_service": {},
+   "log": "2026-12-04_t05_breadboard.log",
+   "result": "PASS",
+   "rates": {
+    "I0": 396.8,
+    "I1": 396.3,
+    "I2": 388.6,
+    "I3": 394.4,
+    "I4": 388.6,
+    "I5": 405.3,
+    "I6": 397.6,
+    "I7": 392.7,
+    "I8": 395.8
+   },
+   "rate_min": 388.6,
+   "rate_max": 405.3,
+   "limit_pct": 4,
+   "knocks": 73,
+   "saturated_knocks": 0,
+   "saturation_limit_g": 15.5,
+   "reinitialised": null,
+   "worst_peak_g": 11.81,
+   "worst_sensor": "I8",
+   "i2c_errors": 57,
+   "first_knock_without_data": 18
+  },
+  "t05_last": {
+   "bus_recoveries": 1,
+   "back_in_service": {
+    "I4": 1.05,
+    "I3": 2.35
+   },
+   "log": "2026-12-09_164726_t05_verbose.log",
+   "result": "PASS",
+   "rates": {
+    "I0": 397.0,
+    "I1": 396.5,
+    "I2": 388.6,
+    "I3": 394.5,
+    "I4": 388.7,
+    "I5": 405.3,
+    "I6": 397.7,
+    "I7": 392.5,
+    "I8": 395.8
+   },
+   "rate_min": 388.6,
+   "rate_max": 405.3,
+   "limit_pct": 4,
+   "knocks": 9,
+   "saturated_knocks": 0,
+   "saturation_limit_g": 15.5,
+   "reinitialised": 2,
+   "worst_peak_g": 18.82,
+   "worst_sensor": "I1",
+   "i2c_errors": 3,
+   "first_knock_without_data": 2
+  }
+ },
+ "plate": {
+  "t02": {
+   "log": "2026-12-16_111329_t02_glued.log",
+   "result": "PASS",
+   "bus_hz": 400000,
+   "mux_address": "0x70",
+   "channels_ok": 8,
+   "channels": 8,
+   "chip_ids": [
+    "0xd1"
+   ],
+   "i8_at_0x69": true,
+   "0x68_absent_when_off": true
+  },
+  "t09": {
+   "log": "2026-12-16_111424_t09_glued.log",
+   "result": null,
+   "spikes_per_second": [
+    232,
+    221,
+    0,
+    227
+   ],
+   "spike_largest_counts": [
+    67,
+    83,
+    42,
+    90
+   ],
+   "trigger_counts": 60,
+   "armed_before_first_knock_s": 11.094417999999997,
+   "channels_at_adc_rail": [
+    "A0",
+    "A1",
+    "A3"
+   ],
+   "sample_rate": 100010,
+   "idle_counts": [
+    1909.2,
+    1909.2,
+    1800.5,
+    1893.4
+   ],
+   "idle_mv": [
+    1538,
+    1538,
+    1451,
+    1525
+   ],
+   "idle_rms": [
+    2.63,
+    2.53,
+    2.22,
+    2.5
+   ],
+   "idle_limit_counts": [
+    1900,
+    150
+   ],
+   "rms_limit_counts": 8,
+   "idle_checks_passed": 8,
+   "idle_checks": 8,
+   "knocks": 4,
+   "knocks_at_adc_rail": 4
+  },
+  "t06": {
+   "log": "2026-12-16_111549_t06_glued.log",
+   "result": "PASS",
+   "seconds": 60,
+   "median_mg": 4.56,
+   "sensors": 9,
+   "noisiest": "I2",
+   "noisiest_mg": 4.99,
+   "threshold_mg": 22.8,
+   "table_reference_mg": 3.08
+  },
+  "t05": {
+   "bus_recoveries": 0,
+   "back_in_service": {},
+   "log": "2026-12-16_112517_t05_verbose_glued.log",
+   "result": "PASS",
+   "rates": {
+    "I0": 396.6,
+    "I1": 396.3,
+    "I2": 388.6,
+    "I3": 394.4,
+    "I4": 388.5,
+    "I5": 405.0,
+    "I6": 397.5,
+    "I7": 392.3,
+    "I8": 395.5
+   },
+   "rate_min": 388.5,
+   "rate_max": 405.0,
+   "limit_pct": 4,
+   "knocks": 9,
+   "saturated_knocks": 0,
+   "saturation_limit_g": 15.5,
+   "reinitialised": 0,
+   "worst_peak_g": 15.2,
+   "worst_sensor": "I7",
+   "i2c_errors": 0,
+   "first_knock_without_data": null
+  }
+ },
+ "eval": {
+  "source": "docs/app/results/2026-12-16_152935_eval.json",
+  "started": "2026-12-16 15:29:35",
+  "per_zone": 10,
+  "order": "shuffled",
+  "settings": {
+   "thr_mg": 300.0,
+   "ratio": 1.05,
+   "gains": [
+    1.089,
+    1.078,
+    1.125,
+    0.98,
+    0.954,
+    0.996,
+    0.878,
+    0.955,
+    1.212
+   ]
+  },
+  "watchdog_restarts": 0,
+  "skipped": 0,
+  "redone": 0,
+  "ignored_hits": 0,
+  "bad_lines": 2,
+  "knocks": 90,
+  "correct": 84,
+  "uncertain": 4,
+  "wrong": 2,
+  "confusion": [
+   [
+    9,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    10,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    9,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    7,
+    1,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    10,
+    0,
+    0,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    10,
+    0,
+    0
+   ],
+   [
+    1,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    9,
+    0
+   ],
+   [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    10
+   ]
+  ],
+  "uncertain_by_zone": [
+   1,
+   0,
+   0,
+   1,
+   2,
+   0,
+   0,
+   0,
+   0
+  ],
+  "mean_error_cm_stated": 0.23255813953488372,
+  "saturated_knocks": 0
+ },
+ "manual": {
+  "about": "Values typed by hand, because the files they come from are recordings that stay out of the repository (data/ is ignored by git). tools/build_numbers.py reads this file; tests/test_numbers.py checks its arithmetic. Change a value here only together with its source.",
+  "t07": {
+   "source": "T7 on the assembled plate, 16 December 2026: output of `capture.py --mode gain-solve` as written down by the operator. Recordings: data/bench/t07-20261216/ (11 files of 20 knocks, gain-solve.png), not in the repository.",
+   "date": "2026-12-16",
+   "files": 11,
+   "files_used": 10,
+   "knocks_per_file": 20,
+   "discarded": "Two of the 11 recordings are I5 runs. The person who recorded them confirmed on 17 December that the later one (14:59) is the I5 run; the earlier one (14:46) is discarded.",
+   "gains_solver": [
+    1.089,
+    1.078,
+    1.125,
+    0.713,
+    0.954,
+    0.996,
+    0.878,
+    0.955,
+    1.212
+   ],
+   "largest_cv_pct": 29.3,
+   "i3_response_mg": 4222.5,
+   "centre_after_calibration": {
+    "i0_over_i4": 1.021,
+    "i2_over_i6": 1.246,
+    "corner_spread_pct": 38.7
+   },
+   "result": "FAIL",
+   "i3_note": "The knock point of the I3 run was too close to the module: the largest response of the nine, so the smallest gain.",
+   "rerun_note": "Solved again on 17 December from the ten recordings (I5 from the confirmed 14:59 file, I8 from the 14:49 file, centre from the 14:50 file): the centre numbers come out as 1.021, 1.246 and a corner spread of 39.0 %, the largest CV as 29.3 %, and the gains as 1.093, 1.082, 1.129, 0.715, 0.957, 0.969, 0.881, 0.958, 1.216. Eight are within 0.004 of the list above; I5 is 0.969, and the reported 0.996 is not reproduced."
+  },
+  "live": {
+   "source": "First runs of knock_live on the assembled plate, 16 December 2026: host logs in data/live/run-20261216/ (six files, not in the repository). Every log repeats the firmware's settings line every 5 s. The knocks of the sessions below were free knocks: where each one landed is not recorded, so only the share of `HIT:?` can be read from them.",
+   "date": "2026-12-16",
+   "sessions": [
+    {
+     "started": "15:10:49",
+     "ratio": 1.3,
+     "gains": "solver",
+     "hits": 38,
+     "uncertain": 23
+    },
+    {
+     "started": "15:13:54",
+     "ratio": 1.2,
+     "gains": "solver",
+     "hits": 52,
+     "uncertain": 33
+    },
+    {
+     "started": "15:48:49",
+     "ratio": 1.05,
+     "gains": "board_now",
+     "hits": 29,
+     "uncertain": 3
+    }
+   ],
+   "status_lines": "sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0 on every status line of five of the six logs; no `restarted by the watchdog` line in any",
+   "partial_start": "The log started 15:13:12 holds one start (the first with ratio 1.20) after which the status line read sensors=100000001 for at least 15 s: only I0 and I8 were being read, which is what the firmware does when the multiplexer does not answer at start-up. After the next start all nine were read. Cause not recorded.",
+   "seen_by_the_operator": "No HIT without a knock while the plate was left alone; one HIT per knock. Observed, not counted."
+  },
+  "board_now": {
+   "source": "Settings line of the last log of 16 December (started 15:48:49); these are the settings for the demo.",
+   "thr_mg": 300.0,
+   "ratio": 1.05,
+   "gains": [
+    1.089,
+    1.078,
+    1.125,
+    0.98,
+    1.005,
+    0.996,
+    0.878,
+    0.955,
+    1.212
+   ]
+  },
+  "feature_study": {
+   "source": "Analysis of 17 December 2026 on the raw windows of the T7 recordings (data/bench/t07-20261216/, not in the repository), with a study script that is not in the repository either. Counts computed on 17 December by running that script on the ten recordings in use.",
+   "date": "2026-12-17",
+   "knocks": 200,
+   "files": 10,
+   "what": "No gains; the sensor with the largest value wins; no ratio guard unless stated. Zone of a knock = the sensor its run belongs to. The ten runs are the nine sensor runs (knocks 2 cm beside the sensor; the later of the two I5 recordings) and the centre run (knocks on the centre mark, above I8), counted as zone 8.",
+   "correct": {
+    "peak_whole_window": 158,
+    "energy_whole_window": 179,
+    "energy_first_4_samples": 196
+   },
+   "early_window_samples": 4,
+   "own_sensor_peak_within_3_samples": 188,
+   "correct_one_sample_late": 126,
+   "one_sample_late_note": "Energy over samples 1 to 4 instead of 0 to 3: the same four-sample window, started one sample after the trigger sample. docs/app/benchmark1.md gives 131 for the 220 knocks that include the discarded recording.",
+   "energy_guard": {
+    "ratio": 1.2,
+    "correct": 175,
+    "uncertain": 25,
+    "wrong": 0,
+    "note": "Energy over the first 4 samples, answered only if the largest is at least 1.2 times the second. The firmware's early RMS uses 1.10 on the RMS, which is 1.21 on the energy."
+   },
+   "with_the_discarded_recording": "With the discarded I5 recording included (220 knocks): 167, 197 and 216 right, own peak within 3 samples in 208.",
+   "cautions": [
+    "The early window was chosen on these same 200 knocks: there is no held-out set.",
+    "Knocks beside the sensors only, not between them or near the edges.",
+    "The result depends on where the window starts: one sample later it names 126 of 200, and the sensors' windows are aligned to about one sample only.",
+    "Computed on a PC from recordings. The feature is in the firmware, switched off, and has not run on the board."
+   ]
+  }
+ },
+ "manual_final": {
+  "about": "Values typed by hand for the final deck, because the files they come from stay out of the repository (data/ is ignored by git) or exist only in the history. tools/build_numbers.py reads this file together with slides/progress-1/data/manual.json (T7, the first live sessions, the study of the T7 windows); tests/test_numbers.py checks the arithmetic. Change a value here only together with its source.",
+  "idle_session": {
+   "source": "The recorder's summary at the end of the idle session of 18 December 2026 (host/collect, set `idle`, person A): '15 of 105 knocks accepted; 0 undone, 0 damaged, 2 ignored'. The session directory is in data/collect/, not in the repository; its K, E and status lines and the P rows of one knock are in data/excerpts/idle-20261218.log.",
+   "accepted": 15,
+   "ignored": 2,
+   "ignored_why": "the recorder's own rule: too soon after the target was shown",
+   "verify": "Whether anybody touched the plate or the table during the two P3 knocks (42 and 44), which carry a slow swing of several hundred counts besides the burst, is not recorded."
+  },
+  "first_collect": {
+   "source": "knock_collect before PR #49 (merged as f56d2ef): firmware/knock-app/src/collect/config.rs and docs/app/collect.md at commit 842ad3a. That version read one accelerometer FIFO per half of the ADC buffer while it waited for a knock.",
+   "read_cap_frames": 48,
+   "addressing_bytes_per_read": 10,
+   "addressing_note": "Multiplexer write (2 bytes), FIFO_LENGTH read (5), FIFO_DATA read header (3): 232 bytes for 37 frames of 6 bytes, as the collect.md of that version states."
+  },
+  "after_fix": {
+   "source": "Manager's reading of the check sessions of 21 December 2026 (knock_collect after PR #49, reporting version 0.2.0; data/collect-check/, not in the repository). docs/bench/STATUS.md, 'Notes on knock_collect', covers the first two of them; its values are read from there by build_numbers.py. Typed here: only what STATUS.md does not say or gives with a narrower range.",
+   "date": "2026-12-21",
+   "unread_us_max": 11250,
+   "unread_us_limit": 20480,
+   "period_us": [
+    2469,
+    2589
+   ],
+   "common_shift": {
+    "counts": [
+     50,
+     200
+    ],
+    "largest": 622,
+    "largest_on": "P3",
+    "what": "A few recorded events in which all four piezo inputs shift together, with no accelerometer signal. Source unknown."
+   }
+  }
+ },
+ "status": {
+  "t09": {
+   "source": "docs/bench/STATUS.md, notes on t09 (9 December 2026): the measurements before the t09 logs were kept",
+   "before_mv": [
+    1048,
+    1050,
+    1010,
+    1032
+   ],
+   "after_counts": [
+    1908.1,
+    1908.4,
+    1894.3,
+    1893.2
+   ],
+   "after_mv": [
+    1538,
+    1538,
+    1526,
+    1525
+   ],
+   "after_rms_counts": [
+    2.3,
+    2.6
+   ],
+   "c_pf_range": [
+    "5",
+    "6"
+   ],
+   "r_adc_mohm_range": [
+    "1.7",
+    "2"
+   ],
+   "c_first_network_pf": 4.9,
+   "c_present_network_pf": 5.9,
+   "idle_limit_counts": [
+    1900,
+    150
+   ],
+   "highpass_hz_quoted": [
+    53,
+    160
+   ],
+   "highpass_hz_before_quoted": [
+    5,
+    16
+   ],
+   "disc_nf_assumed": [
+    10,
+    30
+   ],
+   "divider_ua_quoted": 165,
+   "charger": {
+    "old_pp_counts": 56,
+    "old_rms_counts": 14,
+    "rms_counts": [
+     6.13,
+     5.63,
+     8.74,
+     5.24
+    ],
+    "rms_limit_counts": 8,
+    "trigger_counts": 60,
+    "false_triggers": 22,
+    "false_trigger_seconds": 60,
+    "peak_counts": [
+     50,
+     80
+    ],
+    "battery_rms_counts": [
+     2.3,
+     2.6
+    ]
+   }
+  },
+  "t00": {
+   "source": "docs/bench/STATUS.md, notes on t09; no t00 log is committed",
+   "piezo_mv": [
+    1594,
+    1601
+   ]
+  },
+  "modules": {
+   "module_out": 2,
+   "spare_in": 9,
+   "old_limit_pct": 2,
+   "new_limit_pct": 4,
+   "no_spare_left": true
+  },
+  "bus": {
+   "timeout_ms_400k": 100,
+   "old_cost_per_sensor_ms": 250,
+   "old_round_s": 2.25,
+   "watchdog_s": 2,
+   "setup_ns_80mhz": 100,
+   "setup_ns_16mhz": 500
+  },
+  "spikes": {
+   "source": "docs/bench/STATUS.md, note of 10 December 2026 on t09",
+   "false_knocks": 94,
+   "false_knock_seconds": 64,
+   "trigger_samples": 3,
+   "source_known": false
+  }
+ },
+ "t09_page": {
+  "source": "docs/bench/tests/t09_piezo_dc.md, section 'Why the bias is 100 kΩ'",
+  "c_pf_range": [
+   "5",
+   "6"
+  ],
+  "r_adc_mohm_range": [
+   "1.7",
+   "2"
+  ],
+  "measured_first_mv": [
+   1048,
+   1050,
+   1010,
+   1032
+  ],
+  "measured_first_mean_v": 1.035,
+  "c_pf": 5.7,
+  "r_adc_mohm": 1.75,
+  "first_estimate_v": 1.05,
+  "full_model_first_v": 0.98,
+  "full_model_first_below_pct": 6,
+  "full_model_present_v": 1.54,
+  "full_model_present_counts": 1907,
+  "fit_first": {
+   "r_adc_mohm": 2.04,
+   "c_pf": 4.9
+  },
+  "fit_present": {
+   "r_adc_mohm": 1.68,
+   "c_pf": 5.9
+  }
+ },
+ "design": {
+  "plate_cm": [
+   30,
+   20
+  ],
+  "plate_mm": 2,
+  "cell_cm": [
+   10,
+   6.67
+  ],
+  "plate_mass_g": 140,
+  "piezo_xy_cm": [
+   "13",
+   "5"
+  ],
+  "piezo_xy_first_cm": [
+   "5",
+   "3.33"
+  ],
+  "sensors": 9,
+  "odr_hz": 400,
+  "frame_bytes": 6,
+  "bus_load_pct_estimate": [
+   60,
+   70
+  ],
+  "readout_period_ms": 20,
+  "fifo_frames": 170,
+  "fifo_ms": 425,
+  "adc_ks_per_channel": 100,
+  "baud": 921600,
+  "vmid_v": 1.65,
+  "divider_kohm": [
+   10,
+   10
+  ],
+  "decoupling": {
+   "uf": 10,
+   "nf": 100
+  },
+  "bias_kohm": 100,
+  "series_kohm": 10,
+  "filter_nf": 1,
+  "filter_corner_khz_quoted": 16,
+  "clamp_v": [
+   -0.65,
+   3.95
+  ],
+  "first_bias_mohm": 1,
+  "first_divider_kohm": [
+   100,
+   100
+  ],
+  "accel_window_ms": [
+   -10,
+   37.5
+  ],
+  "accel_window_samples": [
+   4,
+   16
+  ],
+  "piezo_window_ms": [
+   -1,
+   10
+  ],
+  "guard_r": [
+   1.2,
+   1.5
+  ],
+  "floor_cm_quoted": 3.2,
+  "accuracy_criterion_pct": 95,
+  "latency_criterion_ms": 100,
+  "b2_target_cm": 2,
+  "test_grid": [
+   7,
+   5
+  ],
+  "test_grid_x_cm": [
+   -12.0,
+   -8.0,
+   -4.0,
+   0.0,
+   4.0,
+   8.0,
+   12.0
+  ],
+  "test_grid_y_cm": [
+   -8.0,
+   -4.0,
+   0.0,
+   4.0,
+   8.0
+  ],
+  "test_points": 35,
+  "knocks_per_point": 15,
+  "dataset_knocks": 525,
+  "sensor_spacing_cm": [
+   6.7,
+   10
+  ],
+  "refractory_ms": 300,
+  "t7_spread_limit_pct": 10,
+  "supply_v": 3.3,
+  "adc_bits": 12
+ },
+ "benchmark1": {
+  "firmware": {
+   "source": "docs/app/benchmark1.md",
+   "version": "0.3.0",
+   "default_feature": "peak",
+   "gains_peak": [
+    1.089,
+    1.078,
+    1.125,
+    0.98,
+    1.005,
+    0.996,
+    0.878,
+    0.955,
+    1.212
+   ],
+   "early_rms": {
+    "default": false,
+    "run_on_the_board": false,
+    "samples": 4,
+    "window_ms": 10,
+    "guard_ratio": 1.1,
+    "gains": "all 1.0",
+    "study_as_the_page_states_it": {
+     "knocks": 200,
+     "peak_whole_window": 158,
+     "energy_first_4_samples": 196,
+     "guard": {
+      "ratio": 1.2,
+      "correct": 175,
+      "uncertain": 25,
+      "wrong": 0
+     }
+    }
+   },
+   "trigger_mg": 300.0,
+   "guard_ratio": 1.05,
+   "refractory_ms": 300,
+   "window_after_ms": 37.5,
+   "latency_quoted_ms": {
+    "rest_of_window": 37.5,
+    "rest_of_window_samples": 15,
+    "sensor_skew_max": 2.5,
+    "wait_for_round_max": 20,
+    "hit_line": 0.07,
+    "hit_line_bytes": 6,
+    "best": 51,
+    "typical": 63,
+    "worst": 80
+   }
+  },
+  "host": {
+   "source": "host/live/README.md",
+   "latency_median_ms": [
+    4,
+    5
+   ],
+   "latency_max_ms": 9,
+   "latency_measured_with_display": false
+  }
+ },
+ "benchmark1_later": {
+  "source": "docs/app/benchmark1.md",
+  "dec17": {
+   "knocks": 90,
+   "person": "A",
+   "peak": {
+    "ratio": 1.05,
+    "correct": 77,
+    "uncertain": 3,
+    "wrong": 10,
+    "pct_stated": 85.6
+   },
+   "early_rms": {
+    "samples": 4,
+    "ratio": 1.1,
+    "correct": 78,
+    "uncertain": 8,
+    "wrong": 4,
+    "pct_stated": 86.7,
+    "pct_answered_stated": 95.1,
+    "answered_stated": 82
+   },
+   "guard_off": {
+    "peak": 79,
+    "early_rms": 84
+   }
+  },
+  "dec18": {
+   "runs": {
+    "A": {
+     "board_rule": {
+      "correct": 76,
+      "uncertain": 12,
+      "wrong": 2
+     },
+     "classifier": {
+      "correct": 87,
+      "uncertain": 1,
+      "wrong": 2
+     },
+     "pct_stated": [
+      84.4,
+      96.7
+     ]
+    },
+    "B": {
+     "board_rule": {
+      "correct": 70,
+      "uncertain": 11,
+      "wrong": 9
+     },
+     "classifier": {
+      "correct": 65,
+      "uncertain": 5,
+      "wrong": 20
+     },
+     "pct_stated": [
+      77.8,
+      72.2
+     ]
+    }
+   },
+   "knocks_per_run": 90,
+   "training_per_zone": 20
+  },
+  "dec16_person": "B"
+ },
+ "layout": {
+  "source": "figures/plate-layout.tex",
+  "piezo_xy_cm": [
+   "13",
+   "5"
+  ],
+  "piezo_xy_cm_proposal": [
+   "13",
+   "5"
+  ],
+  "foot_cm": "2.5",
+  "foot_inset_cm": "0.5"
+ },
+ "acquisition": {
+  "source": "firmware/knock-bench/src/piezo.rs, board.rs, imu.rs; firmware/knock-drivers/src/piezo.rs; docs/app/collect.md",
+  "sysclk_hz": 80000000,
+  "adc_prescaler": 8,
+  "sample_time_cycles": 12.5,
+  "conversion_cycles": 25.0,
+  "channels": 4,
+  "ring_samples": 8192,
+  "rate_per_channel_hz": 100000,
+  "vdda_mv": 3300,
+  "dma_interrupt": "DMA1_CHANNEL1",
+  "fifo_frames_headerless": 170,
+  "fifo_bytes": 1024,
+  "trigger_counts": 60,
+  "trigger_samples": 3,
+  "history_ms": 11,
+  "fifo_full_ms": 357,
+  "window_pre_ms": 1,
+  "window_post_ms": 10,
+  "window_frames": 1100,
+  "imu_wait_ms": 50,
+  "knock_rows": {
+   "I": 180,
+   "P": 1100,
+   "send_s": 0.4
+  },
+  "ready_after_s": 0.85,
+  "first_version_ready_after_s": 0.6,
+  "header_frame_bytes": 7,
+  "header_frames": 143,
+  "header_ms": 357,
+  "full_read": {
+   "bytes": 1024,
+   "ms": 23
+  },
+  "first_version_visit_every_ms": 92,
+  "first_version_bus_ms_per_half": 6.4,
+  "bus_slowdown_assumed": 1.25,
+  "bus_slowdown_t04": 1.23,
+  "proc_us_with_bursts": 3953,
+  "copy_us": 1199,
+  "budget_ms_per_half": 2.3,
+  "readout_us_expected": 290000
+ },
+ "t10": {
+  "source": "slides/final/data/excerpts/t10-20261218.csv",
+  "knock_xy_cm": [
+   -8.0,
+   4.0
+  ],
+  "discs_cm": [
+   [
+    13.0,
+    -5.0
+   ],
+   [
+    13.0,
+    5.0
+   ],
+   [
+    -13.0,
+    5.0
+   ],
+   [
+    -13.0,
+    -5.0
+   ]
+  ],
+  "knocks": [
+   {
+    "knock": 1,
+    "onset_us": [
+     562.3,
+     424.4,
+     -83.8,
+     67.0
+    ],
+    "rail": [
+     false,
+     false,
+     true,
+     true
+    ]
+   },
+   {
+    "knock": 2,
+    "onset_us": [
+     596.0,
+     262.0,
+     -63.2,
+     64.0
+    ],
+    "rail": [
+     true,
+     false,
+     true,
+     true
+    ]
+   },
+   {
+    "knock": 3,
+    "onset_us": [
+     392.0,
+     483.6,
+     -61.5,
+     92.3
+    ],
+    "rail": [
+     false,
+     false,
+     true,
+     true
+    ]
+   },
+   {
+    "knock": 4,
+    "onset_us": [
+     593.2,
+     467.8,
+     -61.4,
+     91.5
+    ],
+    "rail": [
+     false,
+     false,
+     true,
+     true
+    ]
+   },
+   {
+    "knock": 5,
+    "onset_us": [
+     364.6,
+     483.9,
+     -59.3,
+     94.4
+    ],
+    "rail": [
+     false,
+     false,
+     true,
+     false
+    ]
+   },
+   {
+    "knock": 6,
+    "onset_us": [
+     341.7,
+     457.2,
+     -53.9,
+     83.0
+    ],
+    "rail": [
+     true,
+     false,
+     true,
+     true
+    ]
+   },
+   {
+    "knock": 7,
+    "onset_us": [
+     622.6,
+     312.5,
+     -68.2,
+     132.2
+    ],
+    "rail": [
+     false,
+     false,
+     true,
+     true
+    ]
+   },
+   {
+    "knock": 8,
+    "onset_us": [
+     338.8,
+     465.7,
+     -66.6,
+     83.4
+    ],
+    "rail": [
+     false,
+     false,
+     true,
+     true
+    ]
+   },
+   {
+    "knock": 9,
+    "onset_us": [
+     518.4,
+     425.5,
+     -86.3,
+     150.7
+    ],
+    "rail": [
+     false,
+     false,
+     false,
+     false
+    ]
+   },
+   {
+    "knock": 10,
+    "onset_us": [
+     347.9,
+     451.3,
+     -60.0,
+     97.0
+    ],
+    "rail": [
+     true,
+     true,
+     true,
+     true
+    ]
+   }
+  ]
+ },
+ "idle": {
+  "source": "slides/final/data/excerpts/idle-20261218.log, idle-20261218-knocks.csv",
+  "settings": "# knock_collect 0.2.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000",
+  "status": {
+   "proc_us": "3971/4119",
+   "late_us": "5894/6549",
+   "visit_us": "8260/48120",
+   "unread_us": "13463/13531",
+   "fifo_max": "118",
+   "copy_us": "1199",
+   "visits_skipped": "338",
+   "partial_reads": "647"
+  },
+  "knocks": [
+   {
+    "knock": 32,
+    "source": "P2",
+    "t_ms": 212011,
+    "host_s": 7.407502,
+    "flags": "ok"
+   },
+   {
+    "knock": 33,
+    "source": "P2",
+    "t_ms": 217068,
+    "host_s": 12.543827,
+    "flags": "ok"
+   },
+   {
+    "knock": 34,
+    "source": "P2",
+    "t_ms": 218738,
+    "host_s": 14.086705,
+    "flags": "ok"
+   },
+   {
+    "knock": 35,
+    "source": "P2",
+    "t_ms": 221412,
+    "host_s": 16.74868,
+    "flags": "ok"
+   },
+   {
+    "knock": 36,
+    "source": "P2",
+    "t_ms": 223324,
+    "host_s": 18.658448,
+    "flags": "ok"
+   },
+   {
+    "knock": 37,
+    "source": "P2",
+    "t_ms": 224051,
+    "host_s": 19.382446,
+    "flags": "ok"
+   },
+   {
+    "knock": 38,
+    "source": "P2",
+    "t_ms": 228261,
+    "host_s": 23.653513,
+    "flags": "ok"
+   },
+   {
+    "knock": 39,
+    "source": "P2",
+    "t_ms": 239445,
+    "host_s": 34.890638,
+    "flags": "ok"
+   },
+   {
+    "knock": 40,
+    "source": "P2",
+    "t_ms": 242127,
+    "host_s": 37.434603,
+    "flags": "ok"
+   },
+   {
+    "knock": 41,
+    "source": "P2",
+    "t_ms": 243847,
+    "host_s": 39.153731,
+    "flags": "ok"
+   },
+   {
+    "knock": 42,
+    "source": "P3",
+    "t_ms": 259242,
+    "host_s": 54.671904,
+    "flags": "ok"
+   },
+   {
+    "knock": 43,
+    "source": "P2",
+    "t_ms": 261130,
+    "host_s": 56.411881,
+    "flags": "ok"
+   },
+   {
+    "knock": 44,
+    "source": "P3",
+    "t_ms": 267668,
+    "host_s": 62.941775,
+    "flags": "piezo_clip"
+   },
+   {
+    "knock": 45,
+    "source": "P2",
+    "t_ms": 272119,
+    "host_s": 67.410931,
+    "flags": "ok"
+   },
+   {
+    "knock": 46,
+    "source": "P2",
+    "t_ms": 279124,
+    "host_s": 74.382474,
+    "flags": "ok"
+   },
+   {
+    "knock": 47,
+    "source": "P2",
+    "t_ms": 285431,
+    "host_s": 80.832983,
+    "flags": "ok"
+   },
+   {
+    "knock": 48,
+    "source": "P2",
+    "t_ms": 286793,
+    "host_s": 82.033985,
+    "flags": "ok"
+   }
+  ],
+  "summary": [
+   {
+    "knock": 32,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1928.0,
+     1927.5,
+     1914.0,
+     1913.0
+    ],
+    "dev": [
+     148.0,
+     137.5,
+     127.0,
+     191.0
+    ]
+   },
+   {
+    "knock": 33,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1929.0,
+     1928.5,
+     1915.0,
+     1914.0
+    ],
+    "dev": [
+     162.0,
+     139.5,
+     129.0,
+     188.0
+    ]
+   },
+   {
+    "knock": 34,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1927.0,
+     1928.0,
+     1915.0,
+     1913.0
+    ],
+    "dev": [
+     116.0,
+     62.0,
+     110.0,
+     49.0
+    ]
+   },
+   {
+    "knock": 35,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1928.0,
+     1927.0,
+     1914.0,
+     1913.0
+    ],
+    "dev": [
+     114.0,
+     52.0,
+     112.0,
+     44.0
+    ]
+   },
+   {
+    "knock": 36,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1929.0,
+     1930.0,
+     1916.0,
+     1915.0
+    ],
+    "dev": [
+     114.0,
+     41.0,
+     114.0,
+     44.0
+    ]
+   },
+   {
+    "knock": 37,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1928.0,
+     1927.0,
+     1915.0,
+     1913.0
+    ],
+    "dev": [
+     110.0,
+     46.0,
+     98.0,
+     44.0
+    ]
+   },
+   {
+    "knock": 38,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1928.0,
+     1928.0,
+     1914.0,
+     1914.0
+    ],
+    "dev": [
+     113.0,
+     44.0,
+     112.0,
+     52.0
+    ]
+   },
+   {
+    "knock": 39,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1929.0,
+     1929.0,
+     1915.0,
+     1914.0
+    ],
+    "dev": [
+     160.0,
+     145.0,
+     128.0,
+     190.0
+    ]
+   },
+   {
+    "knock": 40,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1929.0,
+     1929.0,
+     1916.0,
+     1915.0
+    ],
+    "dev": [
+     114.0,
+     42.0,
+     113.0,
+     46.0
+    ]
+   },
+   {
+    "knock": 41,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1930.5,
+     1930.0,
+     1916.0,
+     1915.0
+    ],
+    "dev": [
+     168.5,
+     141.0,
+     146.0,
+     127.0
+    ]
+   },
+   {
+    "knock": 42,
+    "source": "P3",
+    "flags": "ok",
+    "base": [
+     1931.0,
+     1933.5,
+     1910.5,
+     1918.0
+    ],
+    "dev": [
+     951.0,
+     605.5,
+     931.5,
+     564.0
+    ]
+   },
+   {
+    "knock": 43,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1928.0,
+     1928.0,
+     1915.0,
+     1914.0
+    ],
+    "dev": [
+     169.0,
+     147.0,
+     146.0,
+     123.0
+    ]
+   },
+   {
+    "knock": 44,
+    "source": "P3",
+    "flags": "piezo_clip",
+    "base": [
+     1935.0,
+     1932.5,
+     1913.5,
+     1919.0
+    ],
+    "dev": [
+     1523.0,
+     1322.5,
+     2181.5,
+     1919.0
+    ]
+   },
+   {
+    "knock": 45,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1928.0,
+     1929.0,
+     1915.0,
+     1914.0
+    ],
+    "dev": [
+     76.0,
+     43.0,
+     116.0,
+     64.0
+    ]
+   },
+   {
+    "knock": 46,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1928.0,
+     1928.0,
+     1915.0,
+     1914.0
+    ],
+    "dev": [
+     160.0,
+     139.0,
+     129.0,
+     193.0
+    ]
+   },
+   {
+    "knock": 47,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1928.0,
+     1929.0,
+     1915.0,
+     1915.0
+    ],
+    "dev": [
+     168.0,
+     39.0,
+     113.0,
+     51.0
+    ]
+   },
+   {
+    "knock": 48,
+    "source": "P2",
+    "flags": "ok",
+    "base": [
+     1930.0,
+     1930.0,
+     1916.0,
+     1915.0
+    ],
+    "dev": [
+     117.0,
+     41.0,
+     110.0,
+     49.0
+    ]
+   }
+  ]
+ },
+ "collect_status": {
+  "source": "docs/bench/STATUS.md, notes on t09, t10 and knock_collect",
+  "rise": {
+   "knocks": 18,
+   "samples": [
+    1,
+    2
+   ],
+   "windows": 148,
+   "of": 162
+  },
+  "loose_wire": {
+   "knocks": 32,
+   "rest": [
+    1802,
+    1813
+   ],
+   "after": [
+    1897,
+    1915
+   ],
+   "t09_rest": 1800.5
+  },
+  "proc_us_before": 4000,
+  "proc_us": [
+   1120,
+   1124
+  ],
+  "readout_us": [
+   271056,
+   271444
+  ],
+  "frames": 143,
+  "frames_expected": 146,
+  "frames_ms": 357,
+  "quiet_s": 31
+ },
+ "b2_docs": {
+  "source": "docs/app/benchmark2.md",
+  "grid": [
+   7,
+   5
+  ],
+  "floor_grid_mean_cm": 3.03,
+  "floor_grid_median_cm": 3.33,
+  "floor_even_mean_cm": 3.23
+ },
+ "b2": {
+  "evaluate": null,
+  "live_eval": null
+ },
+ "b2_view": null,
+ "calc": {
+  "bus_payload_bytes_per_s": 21600,
+  "bus_capacity_bytes_per_s": 44444.444444444445,
+  "bus_payload_pct": 48.6,
+  "bus_payload_pct_800hz": 97.2,
+  "loop_avg_pct_of_period": 71.805,
+  "fifo_frames": 170,
+  "fifo_ms": 425.0,
+  "rate_min_hz": 388.64,
+  "rate_max_hz": 405.11999999999995,
+  "vmid_v": 1.65,
+  "divider_ua": 165.0,
+  "highpass_hz": [
+   53.05164769729845,
+   159.15494309189535
+  ],
+  "lowpass_khz": 15.915494309189533,
+  "clamp_v": [
+   -0.65,
+   3.95
+  ],
+  "diode_drop_v": 0.6500000000000004,
+  "spike_v": 30.0,
+  "spike_ma": 2.605,
+  "r_adc_mohm": 1.7543859649122808,
+  "r_adc_mohm_range": [
+   1.6666666666666667,
+   2.0
+  ],
+  "idle_first_estimate_v": 1.0509554140127388,
+  "idle_before_v": 0.9765047049772149,
+  "idle_after_v": 1.536169816590634,
+  "idle_after_counts": 1906.2470905874686,
+  "idle_before_mean_v": 1.035,
+  "idle_after_mean_v": 1.53175,
+  "r_adc_fit_first_mohm": 2.036341463414634,
+  "r_adc_fit_present_mohm": 1.6839534883720935,
+  "c_fit_first_pf": 4.910767756617559,
+  "c_fit_present_pf": 5.938406297472723,
+  "mv_per_count": 0.8058608058608059,
+  "floor_cm": 3.227571038198187,
+  "latency": {
+   "rest_of_window_ms": 37.5,
+   "sensor_skew_max_ms": 2.5,
+   "wait_for_round_max_ms": 20,
+   "loop_min_ms": 13.208,
+   "loop_max_ms": 19.357,
+   "hit_line_ms": 0.06510416666666667,
+   "firmware_best_ms": 50.77310416666666,
+   "firmware_worst_ms": 79.42210416666667,
+   "left_after_firmware_worst_ms": 20.57789583333333
+  },
+  "guard": {
+   "r1.2_s6.7": {
+    "r": 1.2,
+    "spacing_cm": 6.7,
+    "accept_within_cm": 2.7459016393442623,
+    "uncertain_band_cm": 1.2081967213114755
+   },
+   "r1.2_s10": {
+    "r": 1.2,
+    "spacing_cm": 10,
+    "accept_within_cm": 4.098360655737705,
+    "uncertain_band_cm": 1.8032786885245908
+   },
+   "r1.5_s6.7": {
+    "r": 1.5,
+    "spacing_cm": 6.7,
+    "accept_within_cm": 2.0615384615384618,
+    "uncertain_band_cm": 2.5769230769230766
+   },
+   "r1.5_s10": {
+    "r": 1.5,
+    "spacing_cm": 10,
+    "accept_within_cm": 3.076923076923077,
+    "uncertain_band_cm": 3.846153846153846
+   }
+  },
+  "dilution": {
+   "first_xy_cm": [
+    5.0,
+    3.3333333333333335
+   ],
+   "now_xy_cm": [
+    13.0,
+    5.0
+   ],
+   "median_first": 8.207936500966666,
+   "median_now": 1.547015486237413,
+   "points": 35
+  },
+  "plate": {
+   "trigger_mg": 300.0,
+   "trigger_over_median_noise": 65.78947368421053,
+   "trigger_over_noisiest": 60.12024048096192,
+   "a2_idle_drop_counts": 93.79999999999995
+  },
+  "eval": {
+   "accuracy": 0.9333333333333333,
+   "accuracy_answered": 0.9767441860465116,
+   "answered": 86,
+   "interval95": [
+    0.8620973805849326,
+    0.9690904934496107
+   ],
+   "mean_error_cm": 0.23255813953488372,
+   "zone_right": [
+    9,
+    10,
+    10,
+    9,
+    7,
+    10,
+    10,
+    9,
+    10
+   ],
+   "weakest_zone": 4,
+   "second_over_largest": {
+    "min": 0.46392609085773157,
+    "median": 0.7334769297841945,
+    "max": 0.9967571462887339
+   },
+   "replay_by_ratio": {
+    "1.05": {
+     "correct": 84,
+     "uncertain": 4,
+     "wrong": 2
+    },
+    "1.20": {
+     "correct": 74,
+     "uncertain": 16,
+     "wrong": 0
+    },
+    "1.30": {
+     "correct": 58,
+     "uncertain": 32,
+     "wrong": 0
+    }
+   },
+   "replay_board_now": {
+    "correct": 86,
+    "uncertain": 3,
+    "wrong": 1
+   },
+   "gains_changed_since": [
+    "I4"
+   ],
+   "gains_set_by_hand": [
+    "I3",
+    "I4"
+   ]
+  },
+  "t07": {
+   "knocks": 200,
+   "i0_i4_off_pct": 2.0999999999999908,
+   "i2_i6_off_pct": 24.6
+  },
+  "study": {
+   "share": {
+    "peak_whole_window": 0.79,
+    "energy_whole_window": 0.895,
+    "energy_first_4_samples": 0.98
+   },
+   "early_window_ms": 10.0,
+   "peak_within_ms": 5.0,
+   "peak_within_share": 0.94,
+   "one_sample_late_share": 0.63
+  }
+ },
+ "final": {
+  "piezo": {
+   "adc_clock_mhz": 10.0,
+   "conversion_us": 2.5,
+   "sample_time_us": 1.25,
+   "conversions_per_s": 400000.0,
+   "rate_per_channel": 100000.0,
+   "ring_frames": 2048,
+   "half_frames": 1024,
+   "half_ms": 10.24,
+   "ring_ms": 20.48,
+   "frame_us": 10.0,
+   "trigger_mv": 48.33984375,
+   "trigger_us": 30.0,
+   "budget_pct": 22.460937499999996
+  },
+  "bus": {
+   "byte_us": 22.5,
+   "visit_frames": 36.864,
+   "visit_frames_rounded": 37,
+   "visit_every_ms": 92.16,
+   "visit_bytes": 232,
+   "visit_nominal_ms": 5.22,
+   "visit_real_ms": 6.420599999999999,
+   "cap_bytes": 298,
+   "cap_nominal_ms": 6.705,
+   "cap_real_ms": 8.24715,
+   "visit_measured_ms": 8.26,
+   "fifo_ms_headerless": 425.0,
+   "full_fifo_nominal_ms": 23.04,
+   "live_frames_per_round": 8.0
+  },
+  "idle": {
+   "knocks": 17,
+   "seconds": 74.62648300000001,
+   "by_source": {
+    "P2": 15,
+    "P3": 2
+   },
+   "burst_only": 15,
+   "burst_only_sources": [
+    "P2"
+   ],
+   "burst_only_max_dev": 193.0,
+   "slow": [
+    42,
+    44
+   ],
+   "slow_sources": [
+    "P3"
+   ],
+   "slow_max_dev": 2181.5,
+   "base": [
+    1929.0,
+    1928.5,
+    1915.0,
+    1914.0
+   ],
+   "burst_first_sample": -12,
+   "burst_last_sample": 796,
+   "burst_ms": 8.09,
+   "quiet_rms": [
+    2.121725291610207,
+    3.620650014736252,
+    1.5275252316519468,
+    2.325711656225634
+   ],
+   "quiet_pre_max": [
+    6.0,
+    4.5,
+    4.0,
+    5.0
+   ],
+   "burst_max": [
+    162.0,
+    139.5,
+    129.0,
+    188.0
+   ],
+   "large_samples": [
+    4,
+    206,
+    5,
+    203
+   ],
+   "large_on_one_phase": [
+    4,
+    206,
+    3,
+    203
+   ],
+   "source": "P2",
+   "trigger_frames": [
+    -56.0,
+    -129.0,
+    -59.0
+   ],
+   "proc_us": 3971,
+   "late_us": 5894,
+   "fifo_max": 118,
+   "copy_us": 1199,
+   "series": [
+    [
+     -1.0,
+     -0.5,
+     0.0,
+     1.0
+    ],
+    [
+     2.0,
+     1.5,
+     -1.0,
+     0.0
+    ],
+    [
+     1.0,
+     1.5,
+     0.0,
+     -1.0
+    ],
+    [
+     1.0,
+     -1.5,
+     -1.0,
+     0.0
+    ],
+    [
+     1.0,
+     -1.5,
+     -1.0,
+     0.0
+    ],
+    [
+     3.0,
+     1.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -1.5,
+     0.0,
+     -3.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -1.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -2.5,
+     0.0,
+     -3.0
+    ],
+    [
+     4.0,
+     -0.5,
+     0.0,
+     -3.0
+    ],
+    [
+     -1.0,
+     1.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -3.0,
+     0.5,
+     -1.0,
+     1.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     0.5,
+     0.0,
+     1.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     0.5,
+     0.0,
+     2.0
+    ],
+    [
+     2.0,
+     -0.5,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.5,
+     -1.0,
+     1.0
+    ],
+    [
+     0.0,
+     0.5,
+     0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     -0.5,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     -1.5,
+     0.0,
+     -2.0
+    ],
+    [
+     0.0,
+     -0.5,
+     0.0,
+     3.0
+    ],
+    [
+     -1.0,
+     1.5,
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     -0.5,
+     0.0,
+     2.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     -1.0,
+     2.0
+    ],
+    [
+     0.0,
+     0.5,
+     1.0,
+     0.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     0.0,
+     -1.0
+    ],
+    [
+     1.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     -0.5,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     -0.5,
+     0.0,
+     1.0
+    ],
+    [
+     -2.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     -1.5,
+     0.0,
+     2.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     0.0,
+     -1.0
+    ],
+    [
+     1.0,
+     -0.5,
+     0.0,
+     -1.0
+    ],
+    [
+     0.0,
+     0.5,
+     -2.0,
+     -3.0
+    ],
+    [
+     1.0,
+     -0.5,
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     0.0,
+     -2.0
+    ],
+    [
+     -1.0,
+     1.5,
+     0.0,
+     1.0
+    ],
+    [
+     -1.0,
+     1.5,
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     0.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     0.5,
+     0.0,
+     -2.0
+    ],
+    [
+     1.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    [
+     -2.0,
+     1.5,
+     0.0,
+     -2.0
+    ],
+    [
+     0.0,
+     1.5,
+     0.0,
+     -1.0
+    ],
+    [
+     1.0,
+     -0.5,
+     2.0,
+     -1.0
+    ],
+    [
+     -2.0,
+     1.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     0.0,
+     -3.0
+    ],
+    [
+     1.0,
+     0.5,
+     0.0,
+     3.0
+    ],
+    [
+     0.0,
+     -1.5,
+     0.0,
+     -3.0
+    ],
+    [
+     -2.0,
+     1.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     -1.5,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.5,
+     1.0,
+     -1.0
+    ],
+    [
+     -2.0,
+     0.5,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     -0.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -1.0,
+     -3.5,
+     -1.0,
+     0.0
+    ],
+    [
+     1.0,
+     -1.5,
+     0.0,
+     2.0
+    ],
+    [
+     1.0,
+     -0.5,
+     -1.0,
+     -5.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -1.0,
+     2.0
+    ],
+    [
+     0.0,
+     -4.5,
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     -0.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.5,
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     0.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -2.5,
+     -4.0,
+     2.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     0.0,
+     0.0
+    ],
+    [
+     2.0,
+     -1.5,
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     -2.5,
+     0.0,
+     0.0
+    ],
+    [
+     -1.0,
+     -2.5,
+     -1.0,
+     -2.0
+    ],
+    [
+     0.0,
+     1.5,
+     0.0,
+     2.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     -1.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -0.5,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     -0.5,
+     0.0,
+     1.0
+    ],
+    [
+     2.0,
+     -1.5,
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     -1.5,
+     -1.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -3.0,
+     -0.5,
+     0.0,
+     0.0
+    ],
+    [
+     -6.0,
+     -1.5,
+     -1.0,
+     1.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     0.5,
+     -1.0,
+     0.0
+    ],
+    [
+     0.0,
+     2.5,
+     0.0,
+     -3.0
+    ],
+    [
+     1.0,
+     -2.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -2.0,
+     -2.5,
+     0.0,
+     -2.0
+    ],
+    [
+     1.0,
+     -3.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -3.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     -66.0,
+     -1.0
+    ],
+    [
+     0.0,
+     -6.5,
+     -38.0,
+     -14.0
+    ],
+    [
+     -12.0,
+     -5.5,
+     37.0,
+     -12.0
+    ],
+    [
+     -3.0,
+     -2.5,
+     -80.0,
+     -3.0
+    ],
+    [
+     -3.0,
+     -8.5,
+     -14.0,
+     -11.0
+    ],
+    [
+     -71.0,
+     -2.5,
+     47.0,
+     0.0
+    ],
+    [
+     -1.0,
+     45.5,
+     4.0,
+     6.0
+    ],
+    [
+     -3.0,
+     -2.5,
+     -6.0,
+     -11.0
+    ],
+    [
+     -10.0,
+     6.5,
+     37.0,
+     -11.0
+    ],
+    [
+     -10.0,
+     -9.5,
+     -54.0,
+     5.0
+    ],
+    [
+     0.0,
+     -9.5,
+     29.0,
+     -27.0
+    ],
+    [
+     -12.0,
+     -1.5,
+     46.0,
+     -1.0
+    ],
+    [
+     -8.0,
+     1.5,
+     -56.0,
+     0.0
+    ],
+    [
+     7.0,
+     -7.5,
+     -129.0,
+     5.0
+    ],
+    [
+     -4.0,
+     -0.5,
+     -59.0,
+     -11.0
+    ],
+    [
+     38.0,
+     -2.5,
+     71.0,
+     0.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     -126.0,
+     7.0
+    ],
+    [
+     0.0,
+     0.5,
+     -26.0,
+     -2.0
+    ],
+    [
+     -151.0,
+     7.5,
+     51.0,
+     -2.0
+    ],
+    [
+     2.0,
+     -1.5,
+     -87.0,
+     10.0
+    ],
+    [
+     5.0,
+     4.5,
+     21.0,
+     -1.0
+    ],
+    [
+     -162.0,
+     11.5,
+     52.0,
+     7.0
+    ],
+    [
+     9.0,
+     7.5,
+     -13.0,
+     7.0
+    ],
+    [
+     46.0,
+     -8.5,
+     60.0,
+     -2.0
+    ],
+    [
+     -2.0,
+     -1.5,
+     19.0,
+     -9.0
+    ],
+    [
+     0.0,
+     -0.5,
+     7.0,
+     -2.0
+    ],
+    [
+     1.0,
+     -6.5,
+     -19.0,
+     -7.0
+    ],
+    [
+     8.0,
+     -1.5,
+     -8.0,
+     -1.0
+    ],
+    [
+     0.0,
+     1.5,
+     7.0,
+     2.0
+    ],
+    [
+     -3.0,
+     -127.5,
+     22.0,
+     5.0
+    ],
+    [
+     -9.0,
+     -7.5,
+     -32.0,
+     -5.0
+    ],
+    [
+     6.0,
+     0.5,
+     6.0,
+     2.0
+    ],
+    [
+     0.0,
+     -135.5,
+     28.0,
+     5.0
+    ],
+    [
+     1.0,
+     1.5,
+     -22.0,
+     -185.0
+    ],
+    [
+     0.0,
+     2.5,
+     -3.0,
+     0.0
+    ],
+    [
+     -4.0,
+     -137.5,
+     27.0,
+     2.0
+    ],
+    [
+     1.0,
+     -0.5,
+     -24.0,
+     -5.0
+    ],
+    [
+     8.0,
+     -1.5,
+     -8.0,
+     -2.0
+    ],
+    [
+     -1.0,
+     -118.5,
+     29.0,
+     7.0
+    ],
+    [
+     1.0,
+     -9.5,
+     -32.0,
+     -187.0
+    ],
+    [
+     5.0,
+     1.5,
+     -3.0,
+     0.0
+    ],
+    [
+     -4.0,
+     -128.5,
+     26.0,
+     2.0
+    ],
+    [
+     -10.0,
+     -1.5,
+     -89.0,
+     -165.0
+    ],
+    [
+     8.0,
+     -0.5,
+     5.0,
+     -1.0
+    ],
+    [
+     -3.0,
+     -132.5,
+     32.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.5,
+     -23.0,
+     -184.0
+    ],
+    [
+     8.0,
+     -2.5,
+     5.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -139.5,
+     22.0,
+     4.0
+    ],
+    [
+     2.0,
+     1.5,
+     -24.0,
+     -186.0
+    ],
+    [
+     4.0,
+     -0.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -3.0,
+     70.5,
+     31.0,
+     5.0
+    ],
+    [
+     0.0,
+     0.5,
+     -23.0,
+     -187.0
+    ],
+    [
+     9.0,
+     0.5,
+     -2.0,
+     -11.0
+    ],
+    [
+     -10.0,
+     -131.5,
+     27.0,
+     -3.0
+    ],
+    [
+     0.0,
+     1.5,
+     -88.0,
+     -165.0
+    ],
+    [
+     9.0,
+     1.5,
+     -12.0,
+     3.0
+    ],
+    [
+     0.0,
+     -122.5,
+     27.0,
+     5.0
+    ],
+    [
+     1.0,
+     -0.5,
+     -23.0,
+     -185.0
+    ],
+    [
+     5.0,
+     -0.5,
+     15.0,
+     -3.0
+    ],
+    [
+     -2.0,
+     -127.5,
+     31.0,
+     6.0
+    ],
+    [
+     0.0,
+     -0.5,
+     -24.0,
+     -163.0
+    ],
+    [
+     1.0,
+     8.5,
+     -1.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -127.5,
+     30.0,
+     5.0
+    ],
+    [
+     2.0,
+     0.5,
+     -23.0,
+     -2.0
+    ],
+    [
+     4.0,
+     2.5,
+     -2.0,
+     0.0
+    ],
+    [
+     -3.0,
+     -130.5,
+     27.0,
+     3.0
+    ],
+    [
+     -2.0,
+     -10.5,
+     -32.0,
+     -184.0
+    ],
+    [
+     4.0,
+     2.5,
+     -3.0,
+     -2.0
+    ],
+    [
+     -4.0,
+     -137.5,
+     27.0,
+     5.0
+    ],
+    [
+     -9.0,
+     -1.5,
+     -89.0,
+     -169.0
+    ],
+    [
+     8.0,
+     0.5,
+     -3.0,
+     0.0
+    ],
+    [
+     -7.0,
+     -121.5,
+     30.0,
+     -2.0
+    ],
+    [
+     0.0,
+     1.5,
+     -23.0,
+     -185.0
+    ],
+    [
+     6.0,
+     1.5,
+     -3.0,
+     -1.0
+    ],
+    [
+     -2.0,
+     -132.5,
+     20.0,
+     4.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     -88.0,
+     -165.0
+    ],
+    [
+     7.0,
+     1.5,
+     8.0,
+     3.0
+    ],
+    [
+     -2.0,
+     64.5,
+     29.0,
+     5.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -90.0,
+     -163.0
+    ],
+    [
+     5.0,
+     1.5,
+     -2.0,
+     -9.0
+    ],
+    [
+     -10.0,
+     -126.5,
+     30.0,
+     3.0
+    ],
+    [
+     1.0,
+     2.5,
+     -22.0,
+     -160.0
+    ],
+    [
+     10.0,
+     4.5,
+     -10.0,
+     1.0
+    ],
+    [
+     2.0,
+     -116.5,
+     33.0,
+     7.0
+    ],
+    [
+     4.0,
+     6.5,
+     -19.0,
+     -156.0
+    ],
+    [
+     12.0,
+     5.5,
+     20.0,
+     4.0
+    ],
+    [
+     2.0,
+     -121.5,
+     30.0,
+     7.0
+    ],
+    [
+     1.0,
+     3.5,
+     -20.0,
+     -182.0
+    ],
+    [
+     0.0,
+     3.5,
+     -1.0,
+     3.0
+    ],
+    [
+     0.0,
+     -127.5,
+     28.0,
+     5.0
+    ],
+    [
+     1.0,
+     -1.5,
+     -22.0,
+     -1.0
+    ],
+    [
+     5.0,
+     -1.5,
+     5.0,
+     -1.0
+    ],
+    [
+     -1.0,
+     -118.5,
+     31.0,
+     7.0
+    ],
+    [
+     2.0,
+     -7.5,
+     -30.0,
+     -181.0
+    ],
+    [
+     6.0,
+     2.5,
+     -2.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -126.5,
+     29.0,
+     5.0
+    ],
+    [
+     -8.0,
+     -0.5,
+     -22.0,
+     -183.0
+    ],
+    [
+     6.0,
+     2.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -7.0,
+     -120.5,
+     29.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.5,
+     -23.0,
+     -187.0
+    ],
+    [
+     6.0,
+     -0.5,
+     -2.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -131.5,
+     20.0,
+     3.0
+    ],
+    [
+     -1.0,
+     -3.5,
+     -25.0,
+     -167.0
+    ],
+    [
+     6.0,
+     0.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -2.0,
+     72.5,
+     31.0,
+     7.0
+    ],
+    [
+     0.0,
+     0.5,
+     -21.0,
+     -183.0
+    ],
+    [
+     8.0,
+     1.5,
+     -3.0,
+     -10.0
+    ],
+    [
+     -11.0,
+     -130.5,
+     28.0,
+     6.0
+    ],
+    [
+     -1.0,
+     1.5,
+     52.0,
+     -181.0
+    ],
+    [
+     7.0,
+     2.5,
+     -22.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -127.5,
+     28.0,
+     5.0
+    ],
+    [
+     -1.0,
+     1.5,
+     -22.0,
+     -187.0
+    ],
+    [
+     7.0,
+     -1.5,
+     15.0,
+     0.0
+    ],
+    [
+     -4.0,
+     -126.5,
+     27.0,
+     4.0
+    ],
+    [
+     -3.0,
+     -0.5,
+     -24.0,
+     -185.0
+    ],
+    [
+     -4.0,
+     -0.5,
+     -4.0,
+     -2.0
+    ],
+    [
+     -6.0,
+     -129.5,
+     27.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -1.5,
+     -24.0,
+     -3.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -8.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -130.5,
+     30.0,
+     1.0
+    ],
+    [
+     0.0,
+     -7.5,
+     -31.0,
+     -184.0
+    ],
+    [
+     6.0,
+     6.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -117.5,
+     27.0,
+     4.0
+    ],
+    [
+     -10.0,
+     -0.5,
+     -89.0,
+     -166.0
+    ],
+    [
+     8.0,
+     -0.5,
+     -2.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -133.5,
+     30.0,
+     1.0
+    ],
+    [
+     -2.0,
+     2.5,
+     -23.0,
+     -183.0
+    ],
+    [
+     7.0,
+     1.5,
+     7.0,
+     3.0
+    ],
+    [
+     -2.0,
+     -129.5,
+     22.0,
+     5.0
+    ],
+    [
+     -1.0,
+     -1.5,
+     -24.0,
+     -188.0
+    ],
+    [
+     5.0,
+     -1.5,
+     4.0,
+     -8.0
+    ],
+    [
+     -2.0,
+     70.5,
+     29.0,
+     5.0
+    ],
+    [
+     0.0,
+     0.5,
+     -24.0,
+     -187.0
+    ],
+    [
+     5.0,
+     3.5,
+     -3.0,
+     -11.0
+    ],
+    [
+     -10.0,
+     -132.5,
+     26.0,
+     -2.0
+    ],
+    [
+     1.0,
+     -5.5,
+     -24.0,
+     -161.0
+    ],
+    [
+     6.0,
+     3.5,
+     -20.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -129.5,
+     28.0,
+     5.0
+    ],
+    [
+     -2.0,
+     0.5,
+     -24.0,
+     -186.0
+    ],
+    [
+     4.0,
+     -1.5,
+     14.0,
+     -2.0
+    ],
+    [
+     -3.0,
+     -127.5,
+     30.0,
+     3.0
+    ],
+    [
+     1.0,
+     3.5,
+     -22.0,
+     -160.0
+    ],
+    [
+     2.0,
+     5.5,
+     0.0,
+     3.0
+    ],
+    [
+     -1.0,
+     -130.5,
+     30.0,
+     8.0
+    ],
+    [
+     1.0,
+     4.5,
+     -22.0,
+     3.0
+    ],
+    [
+     9.0,
+     3.5,
+     0.0,
+     4.0
+    ],
+    [
+     1.0,
+     -118.5,
+     31.0,
+     5.0
+    ],
+    [
+     2.0,
+     -2.5,
+     -28.0,
+     -158.0
+    ],
+    [
+     10.0,
+     4.5,
+     2.0,
+     7.0
+    ],
+    [
+     3.0,
+     -115.5,
+     35.0,
+     5.0
+    ],
+    [
+     -3.0,
+     6.5,
+     -19.0,
+     -177.0
+    ],
+    [
+     9.0,
+     5.5,
+     2.0,
+     7.0
+    ],
+    [
+     -2.0,
+     -116.5,
+     32.0,
+     4.0
+    ],
+    [
+     0.0,
+     5.5,
+     -21.0,
+     -182.0
+    ],
+    [
+     8.0,
+     3.5,
+     -1.0,
+     2.0
+    ],
+    [
+     -1.0,
+     -125.5,
+     22.0,
+     5.0
+    ],
+    [
+     1.0,
+     1.5,
+     52.0,
+     -181.0
+    ],
+    [
+     7.0,
+     0.5,
+     7.0,
+     5.0
+    ],
+    [
+     -1.0,
+     74.5,
+     30.0,
+     7.0
+    ],
+    [
+     0.0,
+     -0.5,
+     -88.0,
+     -161.0
+    ],
+    [
+     6.0,
+     6.5,
+     -1.0,
+     -8.0
+    ],
+    [
+     -8.0,
+     -115.5,
+     32.0,
+     2.0
+    ],
+    [
+     3.0,
+     4.5,
+     54.0,
+     -179.0
+    ],
+    [
+     10.0,
+     6.5,
+     -19.0,
+     2.0
+    ],
+    [
+     0.0,
+     -120.5,
+     33.0,
+     6.0
+    ],
+    [
+     3.0,
+     8.5,
+     -20.0,
+     -158.0
+    ],
+    [
+     13.0,
+     5.5,
+     20.0,
+     5.0
+    ],
+    [
+     -1.0,
+     -116.5,
+     33.0,
+     5.0
+    ],
+    [
+     5.0,
+     5.5,
+     -85.0,
+     -158.0
+    ],
+    [
+     2.0,
+     6.5,
+     1.0,
+     5.0
+    ],
+    [
+     3.0,
+     -125.5,
+     28.0,
+     7.0
+    ],
+    [
+     2.0,
+     2.5,
+     -22.0,
+     4.0
+    ],
+    [
+     6.0,
+     1.5,
+     0.0,
+     5.0
+    ],
+    [
+     -2.0,
+     -115.5,
+     29.0,
+     5.0
+    ],
+    [
+     2.0,
+     -6.5,
+     -30.0,
+     -183.0
+    ],
+    [
+     6.0,
+     2.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -135.5,
+     28.0,
+     6.0
+    ],
+    [
+     -8.0,
+     1.5,
+     -22.0,
+     -183.0
+    ],
+    [
+     6.0,
+     2.5,
+     -8.0,
+     2.0
+    ],
+    [
+     -2.0,
+     -125.5,
+     30.0,
+     1.0
+    ],
+    [
+     0.0,
+     2.5,
+     -22.0,
+     -186.0
+    ],
+    [
+     8.0,
+     3.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -125.5,
+     22.0,
+     6.0
+    ],
+    [
+     0.0,
+     -0.5,
+     -24.0,
+     -163.0
+    ],
+    [
+     6.0,
+     3.5,
+     7.0,
+     4.0
+    ],
+    [
+     -3.0,
+     74.5,
+     31.0,
+     7.0
+    ],
+    [
+     2.0,
+     1.5,
+     -22.0,
+     -184.0
+    ],
+    [
+     5.0,
+     2.5,
+     -4.0,
+     -11.0
+    ],
+    [
+     -10.0,
+     -129.5,
+     30.0,
+     5.0
+    ],
+    [
+     0.0,
+     2.5,
+     -88.0,
+     -161.0
+    ],
+    [
+     9.0,
+     6.5,
+     -21.0,
+     2.0
+    ],
+    [
+     -2.0,
+     -131.5,
+     27.0,
+     5.0
+    ],
+    [
+     1.0,
+     2.5,
+     -19.0,
+     -187.0
+    ],
+    [
+     7.0,
+     0.5,
+     14.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -127.5,
+     27.0,
+     0.0
+    ],
+    [
+     -1.0,
+     3.5,
+     -23.0,
+     -160.0
+    ],
+    [
+     0.0,
+     6.5,
+     -2.0,
+     3.0
+    ],
+    [
+     -2.0,
+     -132.5,
+     28.0,
+     6.0
+    ],
+    [
+     -3.0,
+     1.5,
+     -23.0,
+     -5.0
+    ],
+    [
+     6.0,
+     -0.5,
+     5.0,
+     2.0
+    ],
+    [
+     -2.0,
+     -122.5,
+     27.0,
+     4.0
+    ],
+    [
+     0.0,
+     -8.5,
+     -32.0,
+     -187.0
+    ],
+    [
+     4.0,
+     2.5,
+     -4.0,
+     -1.0
+    ],
+    [
+     -4.0,
+     -123.5,
+     26.0,
+     4.0
+    ],
+    [
+     -10.0,
+     -1.5,
+     -89.0,
+     -165.0
+    ],
+    [
+     3.0,
+     9.5,
+     6.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -121.5,
+     31.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     -22.0,
+     -183.0
+    ],
+    [
+     7.0,
+     -0.5,
+     6.0,
+     2.0
+    ],
+    [
+     -2.0,
+     -128.5,
+     22.0,
+     5.0
+    ],
+    [
+     -2.0,
+     1.5,
+     -22.0,
+     -186.0
+    ],
+    [
+     6.0,
+     -0.5,
+     -8.0,
+     2.0
+    ],
+    [
+     -2.0,
+     65.5,
+     28.0,
+     5.0
+    ],
+    [
+     -2.0,
+     -1.5,
+     -24.0,
+     -185.0
+    ],
+    [
+     5.0,
+     1.5,
+     -4.0,
+     -11.0
+    ],
+    [
+     -10.0,
+     -130.5,
+     30.0,
+     5.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     -23.0,
+     -188.0
+    ],
+    [
+     4.0,
+     -1.5,
+     -15.0,
+     2.0
+    ],
+    [
+     -5.0,
+     -121.5,
+     28.0,
+     5.0
+    ],
+    [
+     -2.0,
+     1.5,
+     -25.0,
+     -186.0
+    ],
+    [
+     4.0,
+     1.5,
+     13.0,
+     -3.0
+    ],
+    [
+     -3.0,
+     -117.5,
+     30.0,
+     3.0
+    ],
+    [
+     1.0,
+     3.5,
+     -22.0,
+     -180.0
+    ],
+    [
+     0.0,
+     3.5,
+     -1.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -128.5,
+     30.0,
+     5.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -24.0,
+     -4.0
+    ],
+    [
+     5.0,
+     2.5,
+     -3.0,
+     1.0
+    ],
+    [
+     -6.0,
+     -124.5,
+     27.0,
+     5.0
+    ],
+    [
+     -1.0,
+     -9.5,
+     -32.0,
+     -185.0
+    ],
+    [
+     6.0,
+     2.5,
+     -3.0,
+     1.0
+    ],
+    [
+     -4.0,
+     -132.5,
+     26.0,
+     3.0
+    ],
+    [
+     -10.0,
+     1.5,
+     -23.0,
+     -188.0
+    ],
+    [
+     5.0,
+     2.5,
+     -2.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -126.5,
+     30.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     -22.0,
+     -181.0
+    ],
+    [
+     6.0,
+     -0.5,
+     -3.0,
+     1.0
+    ],
+    [
+     -5.0,
+     -132.5,
+     20.0,
+     6.0
+    ],
+    [
+     -3.0,
+     2.5,
+     -89.0,
+     -163.0
+    ],
+    [
+     6.0,
+     1.5,
+     7.0,
+     2.0
+    ],
+    [
+     -3.0,
+     73.5,
+     29.0,
+     6.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -88.0,
+     -162.0
+    ],
+    [
+     2.0,
+     4.5,
+     -2.0,
+     -8.0
+    ],
+    [
+     -8.0,
+     -127.5,
+     28.0,
+     4.0
+    ],
+    [
+     -1.0,
+     1.5,
+     50.0,
+     -185.0
+    ],
+    [
+     8.0,
+     1.5,
+     -13.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -126.5,
+     28.0,
+     5.0
+    ],
+    [
+     0.0,
+     2.5,
+     -23.0,
+     -187.0
+    ],
+    [
+     3.0,
+     1.5,
+     14.0,
+     -1.0
+    ],
+    [
+     -7.0,
+     -124.5,
+     30.0,
+     6.0
+    ],
+    [
+     -1.0,
+     1.5,
+     -23.0,
+     -162.0
+    ],
+    [
+     0.0,
+     4.5,
+     -1.0,
+     3.0
+    ],
+    [
+     -1.0,
+     -133.5,
+     28.0,
+     5.0
+    ],
+    [
+     -3.0,
+     1.5,
+     -22.0,
+     2.0
+    ],
+    [
+     6.0,
+     1.5,
+     4.0,
+     0.0
+    ],
+    [
+     -3.0,
+     -123.5,
+     31.0,
+     9.0
+    ],
+    [
+     0.0,
+     -4.5,
+     -29.0,
+     -184.0
+    ],
+    [
+     4.0,
+     4.5,
+     -2.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -117.5,
+     29.0,
+     6.0
+    ],
+    [
+     -8.0,
+     1.5,
+     -22.0,
+     -185.0
+    ],
+    [
+     4.0,
+     5.5,
+     -3.0,
+     1.0
+    ],
+    [
+     -9.0,
+     -123.5,
+     28.0,
+     0.0
+    ],
+    [
+     -3.0,
+     1.5,
+     -23.0,
+     -177.0
+    ],
+    [
+     4.0,
+     3.5,
+     -4.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -137.5,
+     20.0,
+     5.0
+    ],
+    [
+     -3.0,
+     0.5,
+     -26.0,
+     -163.0
+    ],
+    [
+     9.0,
+     1.5,
+     6.0,
+     3.0
+    ],
+    [
+     0.0,
+     76.5,
+     29.0,
+     5.0
+    ],
+    [
+     0.0,
+     1.5,
+     -24.0,
+     -186.0
+    ],
+    [
+     4.0,
+     2.5,
+     -3.0,
+     -9.0
+    ],
+    [
+     -12.0,
+     -129.5,
+     29.0,
+     5.0
+    ],
+    [
+     -2.0,
+     1.5,
+     -24.0,
+     -161.0
+    ],
+    [
+     9.0,
+     6.5,
+     -20.0,
+     5.0
+    ],
+    [
+     -2.0,
+     -122.5,
+     28.0,
+     5.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -20.0,
+     -181.0
+    ],
+    [
+     6.0,
+     2.5,
+     17.0,
+     2.0
+    ],
+    [
+     -4.0,
+     -139.5,
+     27.0,
+     5.0
+    ],
+    [
+     -3.0,
+     2.5,
+     52.0,
+     -186.0
+    ],
+    [
+     0.0,
+     4.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -130.5,
+     28.0,
+     4.0
+    ],
+    [
+     -1.0,
+     1.5,
+     -24.0,
+     -3.0
+    ],
+    [
+     7.0,
+     3.5,
+     -9.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -132.5,
+     30.0,
+     3.0
+    ],
+    [
+     -1.0,
+     -5.5,
+     -30.0,
+     -184.0
+    ],
+    [
+     6.0,
+     7.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -130.5,
+     27.0,
+     6.0
+    ],
+    [
+     -10.0,
+     1.5,
+     -89.0,
+     -164.0
+    ],
+    [
+     5.0,
+     2.5,
+     6.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -121.5,
+     32.0,
+     2.0
+    ],
+    [
+     3.0,
+     4.5,
+     -22.0,
+     -186.0
+    ],
+    [
+     6.0,
+     2.5,
+     7.0,
+     2.0
+    ],
+    [
+     -2.0,
+     -124.5,
+     22.0,
+     6.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -24.0,
+     -184.0
+    ],
+    [
+     6.0,
+     4.5,
+     -2.0,
+     0.0
+    ],
+    [
+     -2.0,
+     71.5,
+     28.0,
+     5.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -24.0,
+     -185.0
+    ],
+    [
+     4.0,
+     1.5,
+     -3.0,
+     -9.0
+    ],
+    [
+     -11.0,
+     -129.5,
+     26.0,
+     -4.0
+    ],
+    [
+     -1.0,
+     3.5,
+     52.0,
+     -184.0
+    ],
+    [
+     8.0,
+     2.5,
+     -14.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -122.5,
+     28.0,
+     7.0
+    ],
+    [
+     0.0,
+     1.5,
+     -24.0,
+     -183.0
+    ],
+    [
+     6.0,
+     0.5,
+     14.0,
+     -1.0
+    ],
+    [
+     -4.0,
+     -124.5,
+     30.0,
+     7.0
+    ],
+    [
+     0.0,
+     3.5,
+     -23.0,
+     -159.0
+    ],
+    [
+     1.0,
+     7.5,
+     0.0,
+     2.0
+    ],
+    [
+     -2.0,
+     -131.5,
+     31.0,
+     7.0
+    ],
+    [
+     1.0,
+     2.5,
+     -22.0,
+     -4.0
+    ],
+    [
+     5.0,
+     0.5,
+     -3.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -130.5,
+     29.0,
+     10.0
+    ],
+    [
+     -1.0,
+     -9.5,
+     -32.0,
+     -185.0
+    ],
+    [
+     5.0,
+     2.5,
+     -3.0,
+     3.0
+    ],
+    [
+     -4.0,
+     -134.5,
+     26.0,
+     7.0
+    ],
+    [
+     -10.0,
+     0.5,
+     -24.0,
+     -185.0
+    ],
+    [
+     7.0,
+     0.5,
+     -1.0,
+     5.0
+    ],
+    [
+     -3.0,
+     -123.5,
+     28.0,
+     3.0
+    ],
+    [
+     0.0,
+     1.5,
+     -24.0,
+     -184.0
+    ],
+    [
+     5.0,
+     3.5,
+     -4.0,
+     1.0
+    ],
+    [
+     -4.0,
+     -130.5,
+     22.0,
+     3.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -89.0,
+     -163.0
+    ],
+    [
+     7.0,
+     1.5,
+     6.0,
+     1.0
+    ],
+    [
+     0.0,
+     77.5,
+     29.0,
+     8.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -90.0,
+     -163.0
+    ],
+    [
+     4.0,
+     4.5,
+     -2.0,
+     -9.0
+    ],
+    [
+     -10.0,
+     -119.5,
+     27.0,
+     5.0
+    ],
+    [
+     -3.0,
+     2.5,
+     -23.0,
+     -183.0
+    ],
+    [
+     5.0,
+     3.5,
+     -24.0,
+     0.0
+    ],
+    [
+     -6.0,
+     -134.5,
+     26.0,
+     7.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -25.0,
+     -187.0
+    ],
+    [
+     5.0,
+     0.5,
+     13.0,
+     1.0
+    ],
+    [
+     -7.0,
+     -130.5,
+     30.0,
+     3.0
+    ],
+    [
+     2.0,
+     3.5,
+     -23.0,
+     -159.0
+    ],
+    [
+     0.0,
+     5.5,
+     0.0,
+     3.0
+    ],
+    [
+     -2.0,
+     -121.5,
+     26.0,
+     5.0
+    ],
+    [
+     -2.0,
+     1.5,
+     -23.0,
+     -3.0
+    ],
+    [
+     5.0,
+     -0.5,
+     5.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -120.5,
+     28.0,
+     5.0
+    ],
+    [
+     1.0,
+     -6.5,
+     -32.0,
+     -185.0
+    ],
+    [
+     6.0,
+     4.5,
+     -2.0,
+     -1.0
+    ],
+    [
+     -3.0,
+     -126.5,
+     28.0,
+     4.0
+    ],
+    [
+     -8.0,
+     -0.5,
+     -24.0,
+     -161.0
+    ],
+    [
+     8.0,
+     3.5,
+     1.0,
+     5.0
+    ],
+    [
+     1.0,
+     -120.5,
+     32.0,
+     5.0
+    ],
+    [
+     4.0,
+     5.5,
+     -21.0,
+     -157.0
+    ],
+    [
+     11.0,
+     6.5,
+     3.0,
+     6.0
+    ],
+    [
+     2.0,
+     -110.5,
+     27.0,
+     10.0
+    ],
+    [
+     3.0,
+     4.5,
+     -22.0,
+     -156.0
+    ],
+    [
+     11.0,
+     6.5,
+     2.0,
+     6.0
+    ],
+    [
+     2.0,
+     71.5,
+     32.0,
+     9.0
+    ],
+    [
+     1.0,
+     2.5,
+     -22.0,
+     -179.0
+    ],
+    [
+     13.0,
+     2.5,
+     -2.0,
+     -9.0
+    ],
+    [
+     -9.0,
+     -126.5,
+     30.0,
+     8.0
+    ],
+    [
+     0.0,
+     4.5,
+     -87.0,
+     -161.0
+    ],
+    [
+     9.0,
+     2.5,
+     -12.0,
+     5.0
+    ],
+    [
+     0.0,
+     -128.5,
+     29.0,
+     6.0
+    ],
+    [
+     1.0,
+     4.5,
+     -21.0,
+     -180.0
+    ],
+    [
+     5.0,
+     2.5,
+     16.0,
+     3.0
+    ],
+    [
+     -4.0,
+     -133.5,
+     28.0,
+     5.0
+    ],
+    [
+     -1.0,
+     2.5,
+     52.0,
+     -183.0
+    ],
+    [
+     0.0,
+     5.5,
+     -2.0,
+     4.0
+    ],
+    [
+     -4.0,
+     -121.5,
+     27.0,
+     7.0
+    ],
+    [
+     0.0,
+     2.5,
+     -23.0,
+     -3.0
+    ],
+    [
+     5.0,
+     6.5,
+     -8.0,
+     0.0
+    ],
+    [
+     -1.0,
+     -125.5,
+     31.0,
+     9.0
+    ],
+    [
+     2.0,
+     -5.5,
+     -30.0,
+     -179.0
+    ],
+    [
+     8.0,
+     6.5,
+     -3.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -132.5,
+     27.0,
+     2.0
+    ],
+    [
+     -9.0,
+     0.5,
+     -89.0,
+     -163.0
+    ],
+    [
+     8.0,
+     3.5,
+     -8.0,
+     2.0
+    ],
+    [
+     -2.0,
+     -123.5,
+     32.0,
+     3.0
+    ],
+    [
+     0.0,
+     3.5,
+     -22.0,
+     -184.0
+    ],
+    [
+     8.0,
+     2.5,
+     5.0,
+     4.0
+    ],
+    [
+     -3.0,
+     -119.5,
+     21.0,
+     6.0
+    ],
+    [
+     -1.0,
+     1.5,
+     -23.0,
+     -185.0
+    ],
+    [
+     5.0,
+     0.5,
+     0.0,
+     5.0
+    ],
+    [
+     -1.0,
+     73.5,
+     28.0,
+     7.0
+    ],
+    [
+     0.0,
+     0.5,
+     -24.0,
+     -184.0
+    ],
+    [
+     5.0,
+     4.5,
+     -3.0,
+     -9.0
+    ],
+    [
+     -10.0,
+     -131.5,
+     27.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.5,
+     -23.0,
+     -158.0
+    ],
+    [
+     9.0,
+     6.5,
+     -20.0,
+     5.0
+    ],
+    [
+     0.0,
+     -119.5,
+     29.0,
+     6.0
+    ],
+    [
+     2.0,
+     2.5,
+     -23.0,
+     -183.0
+    ],
+    [
+     6.0,
+     0.5,
+     15.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -125.5,
+     31.0,
+     10.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -24.0,
+     -161.0
+    ],
+    [
+     1.0,
+     7.5,
+     -1.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -119.5,
+     31.0,
+     9.0
+    ],
+    [
+     2.0,
+     2.5,
+     -23.0,
+     1.0
+    ],
+    [
+     7.0,
+     2.5,
+     -1.0,
+     5.0
+    ],
+    [
+     -1.0,
+     -119.5,
+     32.0,
+     5.0
+    ],
+    [
+     4.0,
+     -3.5,
+     -27.0,
+     -159.0
+    ],
+    [
+     10.0,
+     6.5,
+     3.0,
+     6.0
+    ],
+    [
+     4.0,
+     -120.5,
+     36.0,
+     9.0
+    ],
+    [
+     -2.0,
+     8.5,
+     -18.0,
+     -177.0
+    ],
+    [
+     9.0,
+     6.5,
+     2.0,
+     9.0
+    ],
+    [
+     2.0,
+     -121.5,
+     33.0,
+     5.0
+    ],
+    [
+     4.0,
+     5.5,
+     -20.0,
+     -180.0
+    ],
+    [
+     10.0,
+     5.5,
+     -1.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -125.5,
+     23.0,
+     8.0
+    ],
+    [
+     0.0,
+     3.5,
+     54.0,
+     -181.0
+    ],
+    [
+     8.0,
+     6.5,
+     -1.0,
+     3.0
+    ],
+    [
+     0.0,
+     78.5,
+     31.0,
+     9.0
+    ],
+    [
+     0.0,
+     2.5,
+     -88.0,
+     -161.0
+    ],
+    [
+     5.0,
+     3.5,
+     -1.0,
+     -9.0
+    ],
+    [
+     -9.0,
+     -129.5,
+     29.0,
+     8.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -23.0,
+     -184.0
+    ],
+    [
+     5.0,
+     2.5,
+     -22.0,
+     2.0
+    ],
+    [
+     -3.0,
+     -123.5,
+     27.0,
+     7.0
+    ],
+    [
+     -2.0,
+     1.5,
+     -24.0,
+     -184.0
+    ],
+    [
+     4.0,
+     0.5,
+     14.0,
+     -2.0
+    ],
+    [
+     -5.0,
+     -121.5,
+     32.0,
+     8.0
+    ],
+    [
+     1.0,
+     4.5,
+     53.0,
+     -181.0
+    ],
+    [
+     -2.0,
+     5.5,
+     -1.0,
+     5.0
+    ],
+    [
+     -3.0,
+     -128.5,
+     27.0,
+     5.0
+    ],
+    [
+     0.0,
+     3.5,
+     -22.0,
+     -3.0
+    ],
+    [
+     5.0,
+     0.5,
+     5.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -118.5,
+     30.0,
+     5.0
+    ],
+    [
+     2.0,
+     -5.5,
+     -29.0,
+     -179.0
+    ],
+    [
+     8.0,
+     4.5,
+     0.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -125.5,
+     28.0,
+     8.0
+    ],
+    [
+     -10.0,
+     1.5,
+     -24.0,
+     -161.0
+    ],
+    [
+     9.0,
+     4.5,
+     2.0,
+     5.0
+    ],
+    [
+     -2.0,
+     -124.5,
+     31.0,
+     3.0
+    ],
+    [
+     2.0,
+     7.5,
+     -22.0,
+     -157.0
+    ],
+    [
+     10.0,
+     5.5,
+     3.0,
+     7.0
+    ],
+    [
+     2.0,
+     -113.5,
+     27.0,
+     14.0
+    ],
+    [
+     6.0,
+     8.5,
+     -21.0,
+     -160.0
+    ],
+    [
+     13.0,
+     8.5,
+     2.0,
+     5.0
+    ],
+    [
+     4.0,
+     83.5,
+     32.0,
+     10.0
+    ],
+    [
+     2.0,
+     4.5,
+     -21.0,
+     -180.0
+    ],
+    [
+     7.0,
+     2.5,
+     -1.0,
+     -7.0
+    ],
+    [
+     -7.0,
+     -133.5,
+     30.0,
+     9.0
+    ],
+    [
+     0.0,
+     3.5,
+     -21.0,
+     -159.0
+    ],
+    [
+     10.0,
+     2.5,
+     -12.0,
+     7.0
+    ],
+    [
+     0.0,
+     -125.5,
+     29.0,
+     10.0
+    ],
+    [
+     1.0,
+     6.5,
+     -21.0,
+     -183.0
+    ],
+    [
+     6.0,
+     2.5,
+     16.0,
+     0.0
+    ],
+    [
+     -2.0,
+     -121.5,
+     28.0,
+     7.0
+    ],
+    [
+     0.0,
+     2.5,
+     -23.0,
+     -185.0
+    ],
+    [
+     -2.0,
+     5.5,
+     -3.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -121.5,
+     27.0,
+     5.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -23.0,
+     -6.0
+    ],
+    [
+     5.0,
+     4.5,
+     -8.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -115.5,
+     30.0,
+     8.0
+    ],
+    [
+     0.0,
+     -6.5,
+     -31.0,
+     -179.0
+    ],
+    [
+     7.0,
+     3.5,
+     -2.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -121.5,
+     28.0,
+     5.0
+    ],
+    [
+     -10.0,
+     0.5,
+     -88.0,
+     -163.0
+    ],
+    [
+     6.0,
+     2.5,
+     6.0,
+     2.0
+    ],
+    [
+     -6.0,
+     -122.5,
+     32.0,
+     3.0
+    ],
+    [
+     1.0,
+     4.5,
+     -22.0,
+     -179.0
+    ],
+    [
+     8.0,
+     2.5,
+     7.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -124.5,
+     22.0,
+     7.0
+    ],
+    [
+     1.0,
+     0.5,
+     -23.0,
+     -184.0
+    ],
+    [
+     6.0,
+     5.5,
+     -7.0,
+     3.0
+    ],
+    [
+     0.0,
+     81.5,
+     31.0,
+     8.0
+    ],
+    [
+     1.0,
+     2.5,
+     -22.0,
+     -184.0
+    ],
+    [
+     6.0,
+     6.5,
+     -2.0,
+     -8.0
+    ],
+    [
+     -10.0,
+     -131.5,
+     28.0,
+     1.0
+    ],
+    [
+     0.0,
+     2.5,
+     -23.0,
+     -158.0
+    ],
+    [
+     10.0,
+     10.5,
+     -20.0,
+     5.0
+    ],
+    [
+     -1.0,
+     -121.5,
+     29.0,
+     10.0
+    ],
+    [
+     1.0,
+     5.5,
+     -22.0,
+     -180.0
+    ],
+    [
+     5.0,
+     0.5,
+     15.0,
+     1.0
+    ],
+    [
+     -3.0,
+     -122.5,
+     31.0,
+     3.0
+    ],
+    [
+     2.0,
+     6.5,
+     -21.0,
+     -158.0
+    ],
+    [
+     1.0,
+     9.5,
+     0.0,
+     5.0
+    ],
+    [
+     -2.0,
+     -125.5,
+     32.0,
+     9.0
+    ],
+    [
+     1.0,
+     4.5,
+     -21.0,
+     1.0
+    ],
+    [
+     6.0,
+     5.5,
+     -1.0,
+     2.0
+    ],
+    [
+     -7.0,
+     -127.5,
+     28.0,
+     8.0
+    ],
+    [
+     0.0,
+     -5.5,
+     -31.0,
+     -184.0
+    ],
+    [
+     4.0,
+     3.5,
+     -2.0,
+     1.0
+    ],
+    [
+     -4.0,
+     -121.5,
+     28.0,
+     4.0
+    ],
+    [
+     -10.0,
+     1.5,
+     -23.0,
+     -188.0
+    ],
+    [
+     8.0,
+     2.5,
+     -1.0,
+     5.0
+    ],
+    [
+     -3.0,
+     -118.5,
+     29.0,
+     2.0
+    ],
+    [
+     2.0,
+     4.5,
+     -21.0,
+     -180.0
+    ],
+    [
+     6.0,
+     4.5,
+     -3.0,
+     2.0
+    ],
+    [
+     -3.0,
+     -122.5,
+     21.0,
+     7.0
+    ],
+    [
+     2.0,
+     3.5,
+     51.0,
+     -183.0
+    ],
+    [
+     6.0,
+     3.5,
+     0.0,
+     5.0
+    ],
+    [
+     2.0,
+     72.5,
+     31.0,
+     9.0
+    ],
+    [
+     0.0,
+     4.5,
+     -87.0,
+     -164.0
+    ],
+    [
+     8.0,
+     4.5,
+     -2.0,
+     -7.0
+    ],
+    [
+     -10.0,
+     -134.5,
+     28.0,
+     6.0
+    ],
+    [
+     -1.0,
+     1.5,
+     -23.0,
+     -183.0
+    ],
+    [
+     6.0,
+     0.5,
+     -15.0,
+     3.0
+    ],
+    [
+     -5.0,
+     -122.5,
+     28.0,
+     7.0
+    ],
+    [
+     0.0,
+     1.5,
+     -24.0,
+     -183.0
+    ],
+    [
+     4.0,
+     -0.5,
+     14.0,
+     1.0
+    ],
+    [
+     -4.0,
+     -128.5,
+     31.0,
+     7.0
+    ],
+    [
+     0.0,
+     2.5,
+     -24.0,
+     -159.0
+    ],
+    [
+     2.0,
+     5.5,
+     -1.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -129.5,
+     28.0,
+     6.0
+    ],
+    [
+     2.0,
+     2.5,
+     -23.0,
+     -6.0
+    ],
+    [
+     2.0,
+     1.5,
+     6.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -122.5,
+     30.0,
+     5.0
+    ],
+    [
+     3.0,
+     -5.5,
+     -30.0,
+     -183.0
+    ],
+    [
+     3.0,
+     6.5,
+     -2.0,
+     2.0
+    ],
+    [
+     -1.0,
+     -125.5,
+     28.0,
+     9.0
+    ],
+    [
+     -10.0,
+     -4.5,
+     -22.0,
+     -182.0
+    ],
+    [
+     10.0,
+     4.5,
+     -3.0,
+     0.0
+    ],
+    [
+     -3.0,
+     -129.5,
+     30.0,
+     1.0
+    ],
+    [
+     -4.0,
+     1.5,
+     -23.0,
+     -185.0
+    ],
+    [
+     3.0,
+     6.5,
+     -3.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -125.5,
+     21.0,
+     6.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -25.0,
+     -163.0
+    ],
+    [
+     8.0,
+     6.5,
+     0.0,
+     4.0
+    ],
+    [
+     -3.0,
+     72.5,
+     29.0,
+     7.0
+    ],
+    [
+     -1.0,
+     1.5,
+     -23.0,
+     -185.0
+    ],
+    [
+     5.0,
+     4.5,
+     -3.0,
+     -9.0
+    ],
+    [
+     -10.0,
+     -128.5,
+     29.0,
+     2.0
+    ],
+    [
+     -1.0,
+     3.5,
+     -22.0,
+     -180.0
+    ],
+    [
+     6.0,
+     10.5,
+     -22.0,
+     2.0
+    ],
+    [
+     -5.0,
+     -124.5,
+     27.0,
+     6.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -22.0,
+     -184.0
+    ],
+    [
+     6.0,
+     0.5,
+     14.0,
+     2.0
+    ],
+    [
+     -4.0,
+     -130.5,
+     27.0,
+     1.0
+    ],
+    [
+     -3.0,
+     3.5,
+     -21.0,
+     -184.0
+    ],
+    [
+     -2.0,
+     4.5,
+     -2.0,
+     2.0
+    ],
+    [
+     -4.0,
+     -127.5,
+     27.0,
+     5.0
+    ],
+    [
+     1.0,
+     1.5,
+     -23.0,
+     -5.0
+    ],
+    [
+     2.0,
+     2.5,
+     -9.0,
+     1.0
+    ],
+    [
+     -4.0,
+     -125.5,
+     30.0,
+     3.0
+    ],
+    [
+     0.0,
+     -3.5,
+     -29.0,
+     -184.0
+    ],
+    [
+     7.0,
+     6.5,
+     -1.0,
+     3.0
+    ],
+    [
+     0.0,
+     -128.5,
+     27.0,
+     7.0
+    ],
+    [
+     -7.0,
+     1.5,
+     -90.0,
+     -161.0
+    ],
+    [
+     6.0,
+     2.5,
+     6.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -120.5,
+     33.0,
+     4.0
+    ],
+    [
+     1.0,
+     4.5,
+     -20.0,
+     -183.0
+    ],
+    [
+     8.0,
+     2.5,
+     7.0,
+     5.0
+    ],
+    [
+     -2.0,
+     -116.5,
+     23.0,
+     8.0
+    ],
+    [
+     -1.0,
+     3.5,
+     -23.0,
+     -182.0
+    ],
+    [
+     6.0,
+     2.5,
+     -4.0,
+     1.0
+    ],
+    [
+     -4.0,
+     67.5,
+     28.0,
+     5.0
+    ],
+    [
+     -1.0,
+     -0.5,
+     -23.0,
+     -186.0
+    ],
+    [
+     4.0,
+     2.5,
+     -3.0,
+     -9.0
+    ],
+    [
+     -11.0,
+     -133.5,
+     28.0,
+     3.0
+    ],
+    [
+     -1.0,
+     2.5,
+     52.0,
+     -184.0
+    ],
+    [
+     8.0,
+     2.5,
+     -13.0,
+     4.0
+    ],
+    [
+     -1.0,
+     -131.5,
+     27.0,
+     5.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -22.0,
+     -186.0
+    ],
+    [
+     5.0,
+     1.5,
+     15.0,
+     4.0
+    ],
+    [
+     14.0,
+     -125.5,
+     30.0,
+     5.0
+    ],
+    [
+     1.0,
+     4.5,
+     52.0,
+     -176.0
+    ],
+    [
+     1.0,
+     6.5,
+     -1.0,
+     3.0
+    ],
+    [
+     0.0,
+     -125.5,
+     29.0,
+     8.0
+    ],
+    [
+     -2.0,
+     4.5,
+     -21.0,
+     0.0
+    ],
+    [
+     5.0,
+     5.5,
+     -2.0,
+     3.0
+    ],
+    [
+     -4.0,
+     -129.5,
+     28.0,
+     4.0
+    ],
+    [
+     -1.0,
+     -4.5,
+     -32.0,
+     -184.0
+    ],
+    [
+     8.0,
+     6.5,
+     -2.0,
+     2.0
+    ],
+    [
+     -2.0,
+     -127.5,
+     28.0,
+     7.0
+    ],
+    [
+     -10.0,
+     1.5,
+     -22.0,
+     -185.0
+    ],
+    [
+     4.0,
+     1.5,
+     -1.0,
+     6.0
+    ],
+    [
+     0.0,
+     -121.5,
+     31.0,
+     0.0
+    ],
+    [
+     1.0,
+     4.5,
+     -22.0,
+     -182.0
+    ],
+    [
+     6.0,
+     4.5,
+     -1.0,
+     4.0
+    ],
+    [
+     -3.0,
+     -130.5,
+     23.0,
+     9.0
+    ],
+    [
+     -1.0,
+     3.5,
+     -88.0,
+     -164.0
+    ],
+    [
+     7.0,
+     1.5,
+     -7.0,
+     5.0
+    ],
+    [
+     -2.0,
+     76.5,
+     30.0,
+     8.0
+    ],
+    [
+     0.0,
+     2.5,
+     -89.0,
+     -164.0
+    ],
+    [
+     7.0,
+     6.5,
+     -2.0,
+     -8.0
+    ],
+    [
+     -9.0,
+     -128.5,
+     28.0,
+     6.0
+    ],
+    [
+     -2.0,
+     2.5,
+     51.0,
+     -187.0
+    ],
+    [
+     6.0,
+     4.5,
+     -22.0,
+     3.0
+    ],
+    [
+     -4.0,
+     -120.5,
+     27.0,
+     5.0
+    ],
+    [
+     -2.0,
+     3.5,
+     -24.0,
+     -183.0
+    ],
+    [
+     6.0,
+     -0.5,
+     14.0,
+     1.0
+    ],
+    [
+     -10.0,
+     -121.5,
+     30.0,
+     3.0
+    ],
+    [
+     2.0,
+     5.5,
+     -87.0,
+     -157.0
+    ],
+    [
+     1.0,
+     6.5,
+     -1.0,
+     3.0
+    ],
+    [
+     14.0,
+     -135.5,
+     28.0,
+     5.0
+    ],
+    [
+     0.0,
+     3.5,
+     -23.0,
+     -3.0
+    ],
+    [
+     5.0,
+     1.5,
+     6.0,
+     -1.0
+    ],
+    [
+     0.0,
+     -122.5,
+     31.0,
+     8.0
+    ],
+    [
+     2.0,
+     -3.5,
+     -30.0,
+     -183.0
+    ],
+    [
+     9.0,
+     7.5,
+     -1.0,
+     3.0
+    ],
+    [
+     -2.0,
+     -124.5,
+     28.0,
+     8.0
+    ],
+    [
+     -7.0,
+     2.5,
+     -22.0,
+     -186.0
+    ],
+    [
+     5.0,
+     4.5,
+     -2.0,
+     2.0
+    ],
+    [
+     -7.0,
+     -121.5,
+     31.0,
+     2.0
+    ],
+    [
+     1.0,
+     4.5,
+     -21.0,
+     -183.0
+    ],
+    [
+     6.0,
+     4.5,
+     -1.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -121.5,
+     22.0,
+     6.0
+    ],
+    [
+     -1.0,
+     1.5,
+     -24.0,
+     -161.0
+    ],
+    [
+     9.0,
+     6.5,
+     -5.0,
+     6.0
+    ],
+    [
+     0.0,
+     65.5,
+     30.0,
+     9.0
+    ],
+    [
+     0.0,
+     2.5,
+     -22.0,
+     -185.0
+    ],
+    [
+     4.0,
+     3.5,
+     -2.0,
+     -7.0
+    ],
+    [
+     -10.0,
+     -125.5,
+     30.0,
+     7.0
+    ],
+    [
+     -1.0,
+     5.5,
+     -21.0,
+     -182.0
+    ],
+    [
+     7.0,
+     6.5,
+     -21.0,
+     1.0
+    ],
+    [
+     -4.0,
+     -126.5,
+     27.0,
+     8.0
+    ],
+    [
+     2.0,
+     3.5,
+     -22.0,
+     -183.0
+    ],
+    [
+     6.0,
+     1.5,
+     -2.0,
+     3.0
+    ],
+    [
+     -2.0,
+     -117.5,
+     33.0,
+     7.0
+    ],
+    [
+     3.0,
+     8.5,
+     -85.0,
+     -158.0
+    ],
+    [
+     2.0,
+     4.5,
+     2.0,
+     5.0
+    ],
+    [
+     2.0,
+     -113.5,
+     34.0,
+     8.0
+    ],
+    [
+     6.0,
+     8.5,
+     56.0,
+     6.0
+    ],
+    [
+     9.0,
+     6.5,
+     10.0,
+     7.0
+    ],
+    [
+     2.0,
+     -123.5,
+     30.0,
+     8.0
+    ],
+    [
+     1.0,
+     -3.5,
+     -28.0,
+     -183.0
+    ],
+    [
+     9.0,
+     6.5,
+     0.0,
+     3.0
+    ],
+    [
+     -2.0,
+     -126.5,
+     28.0,
+     5.0
+    ],
+    [
+     -5.0,
+     2.5,
+     -88.0,
+     -161.0
+    ],
+    [
+     6.0,
+     6.5,
+     7.0,
+     2.0
+    ],
+    [
+     0.0,
+     -122.5,
+     29.0,
+     3.0
+    ],
+    [
+     1.0,
+     4.5,
+     -21.0,
+     -180.0
+    ],
+    [
+     6.0,
+     3.5,
+     6.0,
+     5.0
+    ],
+    [
+     -2.0,
+     -125.5,
+     22.0,
+     6.0
+    ],
+    [
+     0.0,
+     2.5,
+     -23.0,
+     -182.0
+    ],
+    [
+     6.0,
+     1.5,
+     6.0,
+     2.0
+    ],
+    [
+     -1.0,
+     72.5,
+     28.0,
+     7.0
+    ],
+    [
+     0.0,
+     2.5,
+     -23.0,
+     -182.0
+    ],
+    [
+     6.0,
+     5.5,
+     -3.0,
+     -8.0
+    ],
+    [
+     -10.0,
+     -131.5,
+     29.0,
+     6.0
+    ],
+    [
+     -1.0,
+     4.5,
+     -22.0,
+     -184.0
+    ],
+    [
+     6.0,
+     5.5,
+     -21.0,
+     3.0
+    ],
+    [
+     -4.0,
+     -126.5,
+     27.0,
+     7.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -24.0,
+     -187.0
+    ],
+    [
+     6.0,
+     -1.5,
+     14.0,
+     0.0
+    ],
+    [
+     -3.0,
+     -123.5,
+     30.0,
+     5.0
+    ],
+    [
+     2.0,
+     10.5,
+     -22.0,
+     -159.0
+    ],
+    [
+     0.0,
+     8.5,
+     0.0,
+     4.0
+    ],
+    [
+     -3.0,
+     -128.5,
+     31.0,
+     9.0
+    ],
+    [
+     0.0,
+     3.5,
+     -22.0,
+     -2.0
+    ],
+    [
+     6.0,
+     5.5,
+     -2.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -131.5,
+     29.0,
+     4.0
+    ],
+    [
+     1.0,
+     -3.5,
+     -30.0,
+     -179.0
+    ],
+    [
+     8.0,
+     4.5,
+     -2.0,
+     3.0
+    ],
+    [
+     -3.0,
+     -126.5,
+     27.0,
+     3.0
+    ],
+    [
+     -10.0,
+     2.5,
+     -22.0,
+     -186.0
+    ],
+    [
+     7.0,
+     4.5,
+     0.0,
+     6.0
+    ],
+    [
+     -6.0,
+     -126.5,
+     31.0,
+     3.0
+    ],
+    [
+     0.0,
+     4.5,
+     -21.0,
+     -181.0
+    ],
+    [
+     6.0,
+     6.5,
+     -2.0,
+     3.0
+    ],
+    [
+     -4.0,
+     -125.5,
+     23.0,
+     8.0
+    ],
+    [
+     -2.0,
+     3.5,
+     -88.0,
+     -163.0
+    ],
+    [
+     8.0,
+     7.5,
+     -1.0,
+     5.0
+    ],
+    [
+     -1.0,
+     76.5,
+     30.0,
+     7.0
+    ],
+    [
+     -2.0,
+     2.5,
+     -89.0,
+     -162.0
+    ],
+    [
+     6.0,
+     6.5,
+     -3.0,
+     -8.0
+    ],
+    [
+     -10.0,
+     -127.5,
+     32.0,
+     4.0
+    ],
+    [
+     1.0,
+     6.5,
+     -21.0,
+     -157.0
+    ],
+    [
+     10.0,
+     8.5,
+     -20.0,
+     4.0
+    ],
+    [
+     -1.0,
+     -120.5,
+     33.0,
+     6.0
+    ],
+    [
+     2.0,
+     8.5,
+     -20.0,
+     -154.0
+    ],
+    [
+     12.0,
+     6.5,
+     19.0,
+     8.0
+    ],
+    [
+     1.0,
+     -128.5,
+     34.0,
+     10.0
+    ],
+    [
+     5.0,
+     6.5,
+     -85.0,
+     -159.0
+    ],
+    [
+     2.0,
+     8.5,
+     1.0,
+     5.0
+    ],
+    [
+     0.0,
+     -123.5,
+     29.0,
+     9.0
+    ],
+    [
+     0.0,
+     4.5,
+     -21.0,
+     3.0
+    ],
+    [
+     5.0,
+     6.5,
+     7.0,
+     2.0
+    ],
+    [
+     -1.0,
+     -115.5,
+     33.0,
+     6.0
+    ],
+    [
+     5.0,
+     -1.5,
+     -28.0,
+     -179.0
+    ],
+    [
+     10.0,
+     7.5,
+     -1.0,
+     3.0
+    ],
+    [
+     -1.0,
+     -116.5,
+     30.0,
+     8.0
+    ],
+    [
+     -5.0,
+     5.5,
+     -21.0,
+     -182.0
+    ],
+    [
+     6.0,
+     6.5,
+     -1.0,
+     2.0
+    ],
+    [
+     -9.0,
+     -118.5,
+     31.0,
+     3.0
+    ],
+    [
+     0.0,
+     2.5,
+     -20.0,
+     -183.0
+    ],
+    [
+     5.0,
+     6.5,
+     -1.0,
+     3.0
+    ],
+    [
+     -5.0,
+     -126.5,
+     23.0,
+     7.0
+    ],
+    [
+     -2.0,
+     2.5,
+     -24.0,
+     -160.0
+    ],
+    [
+     8.0,
+     6.5,
+     8.0,
+     6.0
+    ],
+    [
+     0.0,
+     70.5,
+     31.0,
+     7.0
+    ],
+    [
+     1.0,
+     1.5,
+     -23.0,
+     -182.0
+    ],
+    [
+     6.0,
+     4.5,
+     -2.0,
+     -8.0
+    ],
+    [
+     -9.0,
+     -123.5,
+     30.0,
+     5.0
+    ],
+    [
+     -2.0,
+     5.5,
+     -86.0,
+     -160.0
+    ],
+    [
+     9.0,
+     6.5,
+     -22.0,
+     4.0
+    ],
+    [
+     -3.0,
+     -124.5,
+     28.0,
+     7.0
+    ],
+    [
+     -2.0,
+     4.5,
+     -22.0,
+     -183.0
+    ],
+    [
+     6.0,
+     3.5,
+     15.0,
+     2.0
+    ],
+    [
+     -4.0,
+     -130.5,
+     28.0,
+     8.0
+    ],
+    [
+     -3.0,
+     -0.5,
+     -22.0,
+     -184.0
+    ],
+    [
+     -2.0,
+     4.5,
+     -3.0,
+     1.0
+    ],
+    [
+     -5.0,
+     -125.5,
+     29.0,
+     24.0
+    ],
+    [
+     -2.0,
+     1.5,
+     -23.0,
+     -7.0
+    ],
+    [
+     2.0,
+     4.5,
+     -9.0,
+     1.0
+    ],
+    [
+     -2.0,
+     -125.5,
+     32.0,
+     5.0
+    ],
+    [
+     2.0,
+     -1.5,
+     -29.0,
+     -178.0
+    ],
+    [
+     10.0,
+     4.5,
+     0.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -135.5,
+     28.0,
+     8.0
+    ],
+    [
+     -7.0,
+     3.5,
+     -88.0,
+     -162.0
+    ],
+    [
+     7.0,
+     0.5,
+     1.0,
+     5.0
+    ],
+    [
+     -3.0,
+     -128.5,
+     28.0,
+     2.0
+    ],
+    [
+     -1.0,
+     1.5,
+     -22.0,
+     -184.0
+    ],
+    [
+     9.0,
+     2.5,
+     6.0,
+     4.0
+    ],
+    [
+     -3.0,
+     -126.5,
+     22.0,
+     3.0
+    ],
+    [
+     0.0,
+     5.5,
+     -23.0,
+     -159.0
+    ],
+    [
+     13.0,
+     6.5,
+     9.0,
+     8.0
+    ],
+    [
+     0.0,
+     75.5,
+     33.0,
+     5.0
+    ],
+    [
+     2.0,
+     7.5,
+     -21.0,
+     -155.0
+    ],
+    [
+     12.0,
+     6.5,
+     3.0,
+     0.0
+    ],
+    [
+     -4.0,
+     -118.5,
+     31.0,
+     3.0
+    ],
+    [
+     3.0,
+     9.5,
+     -84.0,
+     -157.0
+    ],
+    [
+     9.0,
+     5.5,
+     -11.0,
+     6.0
+    ],
+    [
+     1.0,
+     -123.5,
+     30.0,
+     10.0
+    ],
+    [
+     2.0,
+     5.5,
+     -20.0,
+     -182.0
+    ],
+    [
+     7.0,
+     1.5,
+     16.0,
+     2.0
+    ],
+    [
+     -1.0,
+     -122.5,
+     32.0,
+     7.0
+    ],
+    [
+     3.0,
+     6.5,
+     -84.0,
+     -157.0
+    ],
+    [
+     4.0,
+     8.5,
+     1.0,
+     5.0
+    ],
+    [
+     0.0,
+     -117.5,
+     32.0,
+     9.0
+    ],
+    [
+     0.0,
+     3.5,
+     -21.0,
+     -3.0
+    ],
+    [
+     10.0,
+     6.5,
+     0.0,
+     4.0
+    ],
+    [
+     -5.0,
+     -112.5,
+     29.0,
+     8.0
+    ],
+    [
+     1.0,
+     -1.5,
+     -27.0,
+     -179.0
+    ],
+    [
+     6.0,
+     6.5,
+     -1.0,
+     3.0
+    ],
+    [
+     -1.0,
+     -128.5,
+     29.0,
+     8.0
+    ],
+    [
+     -9.0,
+     3.5,
+     -20.0,
+     -184.0
+    ],
+    [
+     6.0,
+     5.5,
+     -1.0,
+     4.0
+    ],
+    [
+     -2.0,
+     -116.5,
+     33.0,
+     7.0
+    ],
+    [
+     -8.0,
+     13.5,
+     54.0,
+     5.0
+    ],
+    [
+     1.0,
+     3.5,
+     -49.0,
+     10.0
+    ],
+    [
+     6.0,
+     2.5,
+     -38.0,
+     3.0
+    ],
+    [
+     75.0,
+     10.5,
+     56.0,
+     1.0
+    ],
+    [
+     -1.0,
+     6.5,
+     -52.0,
+     9.0
+    ],
+    [
+     8.0,
+     -0.5,
+     32.0,
+     5.0
+    ],
+    [
+     6.0,
+     14.5,
+     54.0,
+     3.0
+    ],
+    [
+     2.0,
+     3.5,
+     -50.0,
+     9.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -4.0,
+     2.0
+    ],
+    [
+     4.0,
+     10.5,
+     54.0,
+     3.0
+    ],
+    [
+     -2.0,
+     2.5,
+     -49.0,
+     0.0
+    ],
+    [
+     6.0,
+     2.5,
+     -4.0,
+     5.0
+    ],
+    [
+     4.0,
+     9.5,
+     52.0,
+     3.0
+    ],
+    [
+     -2.0,
+     -25.5,
+     -59.0,
+     8.0
+    ],
+    [
+     5.0,
+     2.5,
+     -4.0,
+     1.0
+    ],
+    [
+     91.0,
+     11.5,
+     56.0,
+     3.0
+    ],
+    [
+     -8.0,
+     4.5,
+     -50.0,
+     9.0
+    ],
+    [
+     7.0,
+     2.5,
+     -3.0,
+     1.0
+    ],
+    [
+     4.0,
+     7.5,
+     52.0,
+     -9.0
+    ],
+    [
+     -2.0,
+     1.5,
+     -53.0,
+     8.0
+    ],
+    [
+     7.0,
+     6.5,
+     -17.0,
+     4.0
+    ],
+    [
+     6.0,
+     12.5,
+     46.0,
+     2.0
+    ],
+    [
+     0.0,
+     2.5,
+     -50.0,
+     11.0
+    ],
+    [
+     5.0,
+     2.5,
+     -4.0,
+     3.0
+    ],
+    [
+     5.0,
+     1.5,
+     57.0,
+     2.0
+    ],
+    [
+     -3.0,
+     4.5,
+     -50.0,
+     8.0
+    ],
+    [
+     3.0,
+     1.5,
+     -5.0,
+     -25.0
+    ],
+    [
+     -12.0,
+     9.5,
+     52.0,
+     1.0
+    ],
+    [
+     -1.0,
+     0.5,
+     -51.0,
+     7.0
+    ],
+    [
+     6.0,
+     1.5,
+     -40.0,
+     0.0
+    ],
+    [
+     4.0,
+     9.5,
+     52.0,
+     1.0
+    ],
+    [
+     -2.0,
+     3.5,
+     -52.0,
+     11.0
+    ],
+    [
+     10.0,
+     -2.5,
+     33.0,
+     5.0
+    ],
+    [
+     6.0,
+     11.5,
+     53.0,
+     2.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -50.0,
+     8.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -17.0,
+     2.0
+    ],
+    [
+     60.0,
+     11.5,
+     56.0,
+     3.0
+    ],
+    [
+     1.0,
+     4.5,
+     -48.0,
+     3.0
+    ],
+    [
+     6.0,
+     -13.5,
+     -3.0,
+     3.0
+    ],
+    [
+     100.0,
+     12.5,
+     55.0,
+     1.0
+    ],
+    [
+     -1.0,
+     -25.5,
+     -58.0,
+     7.0
+    ],
+    [
+     5.0,
+     2.5,
+     -5.0,
+     2.0
+    ],
+    [
+     4.0,
+     6.5,
+     55.0,
+     0.0
+    ],
+    [
+     -7.0,
+     1.5,
+     -48.0,
+     7.0
+    ],
+    [
+     6.0,
+     2.5,
+     -5.0,
+     1.0
+    ],
+    [
+     5.0,
+     6.5,
+     52.0,
+     -8.0
+    ],
+    [
+     -3.0,
+     1.5,
+     -25.0,
+     6.0
+    ],
+    [
+     8.0,
+     3.5,
+     -3.0,
+     5.0
+    ],
+    [
+     8.0,
+     11.5,
+     47.0,
+     4.0
+    ],
+    [
+     0.0,
+     3.5,
+     -50.0,
+     8.0
+    ],
+    [
+     4.0,
+     1.5,
+     -5.0,
+     2.0
+    ],
+    [
+     -9.0,
+     0.5,
+     55.0,
+     -1.0
+    ],
+    [
+     1.0,
+     2.5,
+     -51.0,
+     9.0
+    ],
+    [
+     6.0,
+     2.5,
+     14.0,
+     -22.0
+    ],
+    [
+     -11.0,
+     10.5,
+     54.0,
+     2.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -57.0,
+     9.0
+    ],
+    [
+     7.0,
+     2.5,
+     -40.0,
+     1.0
+    ],
+    [
+     5.0,
+     10.5,
+     53.0,
+     1.0
+    ],
+    [
+     -3.0,
+     1.5,
+     -50.0,
+     7.0
+    ],
+    [
+     5.0,
+     -4.5,
+     32.0,
+     2.0
+    ],
+    [
+     5.0,
+     10.5,
+     52.0,
+     0.0
+    ],
+    [
+     -3.0,
+     2.5,
+     -50.0,
+     8.0
+    ],
+    [
+     -2.0,
+     -0.5,
+     -19.0,
+     3.0
+    ],
+    [
+     5.0,
+     5.5,
+     52.0,
+     1.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -49.0,
+     0.0
+    ],
+    [
+     5.0,
+     1.5,
+     -4.0,
+     1.0
+    ],
+    [
+     4.0,
+     6.5,
+     52.0,
+     -1.0
+    ],
+    [
+     -2.0,
+     -27.5,
+     -60.0,
+     7.0
+    ],
+    [
+     4.0,
+     1.5,
+     -17.0,
+     2.0
+    ],
+    [
+     -20.0,
+     10.5,
+     55.0,
+     4.0
+    ],
+    [
+     -7.0,
+     4.5,
+     -49.0,
+     8.0
+    ],
+    [
+     7.0,
+     2.5,
+     -17.0,
+     4.0
+    ],
+    [
+     5.0,
+     9.5,
+     52.0,
+     -7.0
+    ],
+    [
+     -2.0,
+     1.5,
+     -50.0,
+     7.0
+    ],
+    [
+     7.0,
+     1.5,
+     -6.0,
+     1.0
+    ],
+    [
+     -10.0,
+     10.5,
+     49.0,
+     2.0
+    ],
+    [
+     -1.0,
+     3.5,
+     -49.0,
+     7.0
+    ],
+    [
+     5.0,
+     3.5,
+     -6.0,
+     2.0
+    ],
+    [
+     5.0,
+     1.5,
+     56.0,
+     0.0
+    ],
+    [
+     -1.0,
+     2.5,
+     -50.0,
+     9.0
+    ],
+    [
+     6.0,
+     1.5,
+     -5.0,
+     -26.0
+    ],
+    [
+     -14.0,
+     7.5,
+     52.0,
+     5.0
+    ],
+    [
+     -3.0,
+     1.5,
+     -50.0,
+     8.0
+    ],
+    [
+     5.0,
+     0.5,
+     -40.0,
+     -1.0
+    ],
+    [
+     74.0,
+     8.5,
+     54.0,
+     0.0
+    ],
+    [
+     -1.0,
+     4.5,
+     -59.0,
+     9.0
+    ],
+    [
+     8.0,
+     -3.5,
+     32.0,
+     2.0
+    ],
+    [
+     6.0,
+     6.5,
+     54.0,
+     0.0
+    ],
+    [
+     0.0,
+     1.5,
+     -48.0,
+     10.0
+    ],
+    [
+     6.0,
+     -6.5,
+     16.0,
+     10.0
+    ],
+    [
+     6.0,
+     9.5,
+     4.0,
+     7.0
+    ],
+    [
+     4.0,
+     7.5,
+     4.0,
+     5.0
+    ],
+    [
+     4.0,
+     6.5,
+     4.0,
+     5.0
+    ],
+    [
+     2.0,
+     4.5,
+     3.0,
+     4.0
+    ],
+    [
+     4.0,
+     6.5,
+     3.0,
+     4.0
+    ],
+    [
+     1.0,
+     3.5,
+     3.0,
+     3.0
+    ],
+    [
+     2.0,
+     4.5,
+     2.0,
+     4.0
+    ],
+    [
+     1.0,
+     4.5,
+     2.0,
+     3.0
+    ],
+    [
+     2.0,
+     3.5,
+     1.0,
+     5.0
+    ],
+    [
+     3.0,
+     2.5,
+     2.0,
+     2.0
+    ],
+    [
+     0.0,
+     3.5,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     4.5,
+     2.0,
+     4.0
+    ],
+    [
+     2.0,
+     4.5,
+     1.0,
+     2.0
+    ],
+    [
+     1.0,
+     2.5,
+     2.0,
+     2.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     4.0
+    ],
+    [
+     -1.0,
+     3.5,
+     1.0,
+     3.0
+    ],
+    [
+     2.0,
+     3.5,
+     1.0,
+     3.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     5.0
+    ],
+    [
+     -1.0,
+     3.5,
+     1.0,
+     -1.0
+    ],
+    [
+     0.0,
+     4.5,
+     1.0,
+     2.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     2.0
+    ],
+    [
+     1.0,
+     1.5,
+     1.0,
+     5.0
+    ],
+    [
+     1.0,
+     3.5,
+     2.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     0.0,
+     2.5,
+     0.0,
+     1.0
+    ],
+    [
+     3.0,
+     2.5,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     4.5,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.5,
+     2.0,
+     0.0
+    ],
+    [
+     2.0,
+     1.5,
+     0.0,
+     3.0
+    ],
+    [
+     0.0,
+     3.5,
+     0.0,
+     3.0
+    ],
+    [
+     -1.0,
+     3.5,
+     2.0,
+     4.0
+    ],
+    [
+     2.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     1.0,
+     3.5,
+     1.0,
+     3.0
+    ],
+    [
+     -1.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     -2.0,
+     0.5,
+     2.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     -3.0,
+     2.0
+    ],
+    [
+     3.0,
+     3.5,
+     1.0,
+     2.0
+    ],
+    [
+     2.0,
+     1.5,
+     0.0,
+     2.0
+    ],
+    [
+     2.0,
+     3.5,
+     1.0,
+     5.0
+    ],
+    [
+     1.0,
+     5.5,
+     2.0,
+     3.0
+    ],
+    [
+     -3.0,
+     4.5,
+     1.0,
+     5.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     5.0
+    ],
+    [
+     2.0,
+     1.5,
+     1.0,
+     4.0
+    ],
+    [
+     0.0,
+     2.5,
+     2.0,
+     2.0
+    ],
+    [
+     -4.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     5.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     -2.0,
+     5.5,
+     1.0,
+     3.0
+    ],
+    [
+     -2.0,
+     3.5,
+     0.0,
+     2.0
+    ],
+    [
+     2.0,
+     4.5,
+     0.0,
+     1.0
+    ],
+    [
+     -2.0,
+     3.5,
+     0.0,
+     2.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     1.0,
+     1.5,
+     0.0,
+     2.0
+    ],
+    [
+     2.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     5.5,
+     1.0,
+     2.0
+    ],
+    [
+     0.0,
+     -1.5,
+     0.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     -1.0,
+     2.5,
+     1.0,
+     -1.0
+    ],
+    [
+     3.0,
+     2.5,
+     0.0,
+     3.0
+    ],
+    [
+     -2.0,
+     1.5,
+     0.0,
+     4.0
+    ],
+    [
+     2.0,
+     2.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     5.0,
+     1.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     -1.0,
+     3.5,
+     2.0,
+     1.0
+    ],
+    [
+     -1.0,
+     3.5,
+     0.0,
+     1.0
+    ],
+    [
+     -1.0,
+     1.5,
+     2.0,
+     6.0
+    ],
+    [
+     1.0,
+     0.5,
+     0.0,
+     2.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     2.0,
+     3.5,
+     1.0,
+     5.0
+    ],
+    [
+     0.0,
+     2.5,
+     2.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     2.0,
+     2.0
+    ],
+    [
+     0.0,
+     3.5,
+     2.0,
+     1.0
+    ],
+    [
+     1.0,
+     3.5,
+     1.0,
+     3.0
+    ],
+    [
+     0.0,
+     2.5,
+     0.0,
+     3.0
+    ],
+    [
+     1.0,
+     1.5,
+     2.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.5,
+     1.0,
+     1.0
+    ],
+    [
+     2.0,
+     2.5,
+     0.0,
+     3.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     3.5,
+     1.0,
+     3.0
+    ],
+    [
+     2.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     2.0,
+     2.5,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     -1.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     0.0,
+     2.5,
+     0.0,
+     1.0
+    ],
+    [
+     3.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     2.0,
+     1.5,
+     0.0,
+     0.0
+    ],
+    [
+     0.0,
+     2.5,
+     2.0,
+     2.0
+    ],
+    [
+     2.0,
+     1.5,
+     1.0,
+     2.0
+    ],
+    [
+     -1.0,
+     2.5,
+     0.0,
+     2.0
+    ],
+    [
+     3.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     2.0,
+     4.5,
+     2.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     2.0
+    ],
+    [
+     1.0,
+     2.5,
+     2.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     5.0
+    ],
+    [
+     -1.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     2.0,
+     2.5,
+     2.0,
+     4.0
+    ],
+    [
+     2.0,
+     2.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     -1.0,
+     1.5,
+     0.0,
+     1.0
+    ],
+    [
+     -1.0,
+     3.5,
+     0.0,
+     3.0
+    ],
+    [
+     0.0,
+     2.5,
+     0.0,
+     -1.0
+    ],
+    [
+     -23.0,
+     2.5,
+     1.0,
+     0.0
+    ],
+    [
+     1.0,
+     3.5,
+     1.0,
+     5.0
+    ],
+    [
+     0.0,
+     2.5,
+     2.0,
+     5.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     2.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     0.0,
+     3.0
+    ],
+    [
+     -1.0,
+     3.5,
+     1.0,
+     2.0
+    ],
+    [
+     1.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     -1.0,
+     1.5,
+     2.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     2.0,
+     3.0
+    ],
+    [
+     3.0,
+     3.5,
+     0.0,
+     1.0
+    ],
+    [
+     3.0,
+     1.5,
+     2.0,
+     1.0
+    ],
+    [
+     2.0,
+     0.5,
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     2.5,
+     0.0,
+     0.0
+    ],
+    [
+     1.0,
+     2.5,
+     2.0,
+     4.0
+    ],
+    [
+     1.0,
+     1.5,
+     2.0,
+     3.0
+    ],
+    [
+     -1.0,
+     2.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     4.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     4.0
+    ],
+    [
+     1.0,
+     1.5,
+     1.0,
+     3.0
+    ],
+    [
+     2.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     2.0,
+     2.5,
+     0.0,
+     3.0
+    ],
+    [
+     0.0,
+     3.5,
+     1.0,
+     2.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.5,
+     0.0,
+     1.0
+    ],
+    [
+     4.0,
+     1.5,
+     1.0,
+     2.0
+    ],
+    [
+     3.0,
+     0.5,
+     2.0,
+     1.0
+    ],
+    [
+     -1.0,
+     2.5,
+     2.0,
+     1.0
+    ],
+    [
+     1.0,
+     4.5,
+     1.0,
+     1.0
+    ],
+    [
+     2.0,
+     1.5,
+     1.0,
+     2.0
+    ],
+    [
+     -3.0,
+     3.5,
+     0.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     2.0,
+     3.0
+    ],
+    [
+     -1.0,
+     1.5,
+     2.0,
+     4.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     3.0,
+     2.0
+    ],
+    [
+     2.0,
+     3.5,
+     1.0,
+     2.0
+    ],
+    [
+     1.0,
+     0.5,
+     1.0,
+     3.0
+    ],
+    [
+     1.0,
+     0.5,
+     2.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     0.0
+    ],
+    [
+     -1.0,
+     2.5,
+     0.0,
+     2.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     2.0
+    ],
+    [
+     2.0,
+     0.5,
+     2.0,
+     2.0
+    ],
+    [
+     2.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.5,
+     1.0,
+     3.0
+    ],
+    [
+     -1.0,
+     1.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     2.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.5,
+     2.0,
+     2.0
+    ],
+    [
+     0.0,
+     3.5,
+     0.0,
+     3.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     1.5,
+     2.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.5,
+     0.0,
+     3.0
+    ],
+    [
+     1.0,
+     2.5,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.5,
+     0.0,
+     2.0
+    ],
+    [
+     -1.0,
+     4.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     5.5,
+     0.0,
+     1.0
+    ],
+    [
+     -1.0,
+     3.5,
+     1.0,
+     2.0
+    ],
+    [
+     1.0,
+     1.5,
+     2.0,
+     1.0
+    ],
+    [
+     -1.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.5,
+     1.0,
+     1.0
+    ],
+    [
+     2.0,
+     0.5,
+     1.0,
+     2.0
+    ],
+    [
+     0.0,
+     3.5,
+     0.0,
+     2.0
+    ],
+    [
+     1.0,
+     1.5,
+     1.0,
+     4.0
+    ],
+    [
+     4.0,
+     3.5,
+     1.0,
+     3.0
+    ],
+    [
+     0.0,
+     0.5,
+     0.0,
+     2.0
+    ],
+    [
+     -1.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     -1.0,
+     20.5,
+     2.0,
+     2.0
+    ],
+    [
+     1.0,
+     -9.5,
+     2.0,
+     2.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.5,
+     0.0,
+     1.0
+    ],
+    [
+     1.0,
+     3.5,
+     1.0,
+     2.0
+    ],
+    [
+     0.0,
+     0.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     0.5,
+     2.0,
+     2.0
+    ],
+    [
+     1.0,
+     3.5,
+     1.0,
+     2.0
+    ],
+    [
+     1.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     3.5,
+     1.0,
+     1.0
+    ],
+    [
+     -1.0,
+     -2.5,
+     2.0,
+     2.0
+    ],
+    [
+     4.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     -1.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     1.0,
+     1.5,
+     0.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.5,
+     2.0,
+     1.0
+    ],
+    [
+     0.0,
+     1.5,
+     1.0,
+     3.0
+    ],
+    [
+     0.0,
+     3.5,
+     1.0,
+     0.0
+    ],
+    [
+     2.0,
+     1.5,
+     1.0,
+     1.0
+    ],
+    [
+     2.0,
+     -1.5,
+     1.0,
+     2.0
+    ],
+    [
+     0.0,
+     37.5,
+     0.0,
+     3.0
+    ],
+    [
+     0.0,
+     -0.5,
+     1.0,
+     3.0
+    ],
+    [
+     2.0,
+     0.5,
+     2.0,
+     1.0
+    ],
+    [
+     -1.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     2.0
+    ],
+    [
+     -1.0,
+     0.5,
+     1.0,
+     1.0
+    ],
+    [
+     0.0,
+     2.5,
+     1.0,
+     1.0
+    ],
+    [
+     1.0,
+     2.5,
+     1.0,
+     3.0
+    ],
+    [
+     1.0,
+     1.5,
+     1.0,
+     0.0
+    ],
+    [
+     0.0,
+     0.5,
+     1.0,
+     2.0
+    ]
+   ]
+  },
+  "t10": {
+   "distances_cm": [
+    22.847319317591726,
+    21.02379604162864,
+    5.0990195135927845,
+    10.295630140987
+   ],
+   "nearest_two": [
+    2,
+    3
+   ],
+   "first_two_as_expected": 10,
+   "knocks": [
+    {
+     "knock": 1,
+     "v_m_s": 284.39564467248044,
+     "residual_us": 28.428005085614064,
+     "order": [
+      2,
+      3,
+      1,
+      0
+     ],
+     "slope_us_per_cm": 35.16228250090234,
+     "intercept_us": -278.5048930118338
+    },
+    {
+     "knock": 2,
+     "v_m_s": 323.4003701299388,
+     "residual_us": 99.03479953087584,
+     "order": [
+      2,
+      3,
+      1,
+      0
+     ],
+     "slope_us_per_cm": 30.921424103448327,
+     "intercept_us": -243.44546370175613
+    },
+    {
+     "knock": 3,
+     "v_m_s": 344.2035739820712,
+     "residual_us": 51.31235390964524,
+     "order": [
+      2,
+      3,
+      0,
+      1
+     ],
+     "slope_us_per_cm": 29.052574568911588,
+     "intercept_us": -203.8557643617551
+    },
+    {
+     "knock": 4,
+     "v_m_s": 277.5445703783236,
+     "residual_us": 24.379016278689694,
+     "order": [
+      2,
+      3,
+      1,
+      0
+     ],
+     "slope_us_per_cm": 36.03024907447804,
+     "intercept_us": -261.0650687591764
+    },
+    {
+     "knock": 5,
+     "v_m_s": 358.3002750719842,
+     "residual_us": 60.430338642621166,
+     "order": [
+      2,
+      3,
+      0,
+      1
+     ],
+     "slope_us_per_cm": 27.909551556975373,
+     "intercept_us": -192.6202310540606
+    },
+    {
+     "knock": 6,
+     "v_m_s": 380.2196084525171,
+     "residual_us": 58.026441350326174,
+     "order": [
+      2,
+      3,
+      0,
+      1
+     ],
+     "slope_us_per_cm": 26.30058991617953,
+     "intercept_us": -182.6811454241544
+    },
+    {
+     "knock": 7,
+     "v_m_s": 311.0569383103248,
+     "residual_us": 90.37169786669169,
+     "order": [
+      2,
+      3,
+      1,
+      0
+     ],
+     "slope_us_per_cm": 32.148455052378665,
+     "intercept_us": -226.55069567274754
+    },
+    {
+     "knock": 8,
+     "v_m_s": 370.4534993282364,
+     "residual_us": 62.544863436921716,
+     "order": [
+      2,
+      3,
+      0,
+      1
+     ],
+     "slope_us_per_cm": 26.99394125884503,
+     "intercept_us": -194.62914486075857
+    },
+    {
+     "knock": 9,
+     "v_m_s": 312.98429116014574,
+     "residual_us": 28.931089766548165,
+     "order": [
+      2,
+      3,
+      1,
+      0
+     ],
+     "slope_us_per_cm": 31.95048531967141,
+     "intercept_us": -221.3174887581293
+    },
+    {
+     "knock": 10,
+     "v_m_s": 379.6132966419549,
+     "residual_us": 54.094778378518434,
+     "order": [
+      2,
+      3,
+      0,
+      1
+     ],
+     "slope_us_per_cm": 26.342596764812054,
+     "intercept_us": -181.25353742916082
+    }
+   ],
+   "v_min": 277.5445703783236,
+   "v_max": 380.2196084525171,
+   "v_median": 333.80197205600496,
+   "residual_min": 24.379016278689694,
+   "residual_max": 99.03479953087584,
+   "rail_knocks_near": 9,
+   "rail_knocks_far": 3
+  },
+  "b1_runs": [
+   {
+    "key": "dec16",
+    "label": "16 Dec, peak, board",
+    "who": "B",
+    "where": "centres",
+    "correct": 84,
+    "uncertain": 4,
+    "wrong": 2,
+    "knocks": 90,
+    "pct": 93.33333333333333,
+    "interval95": [
+     86.20973805849326,
+     96.90904934496108
+    ]
+   },
+   {
+    "key": "dec17_peak",
+    "label": "17 Dec, peak, board",
+    "who": "A",
+    "where": "centres",
+    "correct": 77,
+    "uncertain": 3,
+    "wrong": 10,
+    "knocks": 90,
+    "pct": 85.55555555555556,
+    "interval95": [
+     76.83993769120605,
+     91.36009299880774
+    ]
+   },
+   {
+    "key": "dec17_early",
+    "label": "17 Dec, early RMS, board",
+    "who": "A",
+    "where": "centres",
+    "correct": 78,
+    "uncertain": 8,
+    "wrong": 4,
+    "knocks": 90,
+    "pct": 86.66666666666667,
+    "interval95": [
+     78.12588689264784,
+     92.20539475642889
+    ]
+   },
+   {
+    "key": "dec18_a_rule",
+    "label": "18 Dec run A, board",
+    "who": "A",
+    "where": "centres",
+    "correct": 76,
+    "uncertain": 12,
+    "wrong": 2,
+    "knocks": 90,
+    "pct": 84.44444444444444,
+    "interval95": [
+     75.5669687335892,
+     90.50181099736166
+    ]
+   },
+   {
+    "key": "dec18_a_clf",
+    "label": "18 Dec run A, classifier",
+    "who": "A",
+    "where": "centres",
+    "correct": 87,
+    "uncertain": 1,
+    "wrong": 2,
+    "knocks": 90,
+    "pct": 96.66666666666667,
+    "interval95": [
+     90.65255864388708,
+     98.85998163675605
+    ]
+   },
+   {
+    "key": "dec18_b_rule",
+    "label": "18 Dec run B, board",
+    "who": "A",
+    "where": "whole cell",
+    "correct": 70,
+    "uncertain": 11,
+    "wrong": 9,
+    "knocks": 90,
+    "pct": 77.77777777777777,
+    "interval95": [
+     68.15249725824009,
+     85.12877671833321
+    ]
+   },
+   {
+    "key": "dec18_b_clf",
+    "label": "18 Dec run B, classifier",
+    "who": "A",
+    "where": "whole cell",
+    "correct": 65,
+    "uncertain": 5,
+    "wrong": 20,
+    "knocks": 90,
+    "pct": 72.22222222222223,
+    "interval95": [
+     62.204578328884885,
+     80.42044085237374
+    ]
+   }
+  ]
+ },
+ "tables": {
+  "overview": [
+   [
+    "",
+    "Benchmark 1 — Zone classification",
+    "Benchmark 2 — Continuous localization"
+   ],
+   [
+    "Question",
+    "Which of the 3 × 3 cells was knocked?",
+    "What is the knock position (x, y) in cm?"
+   ],
+   [
+    "Principle",
+    "Nearest sensor (largest vibration amplitude)",
+    "Amplitude model, piezo arrival times, and data-driven regression"
+   ],
+   [
+    "Output",
+    "Discrete: one of 9 zones → a preset avatar action",
+    "Continuous: a point on the plate → ripple plus avatar gaze/pointing"
+   ],
+   [
+    "Computed on",
+    "STM32 (real time)",
+    "Laptop (Python); the best simple method optionally ported to the STM32"
+   ]
+  ],
+  "bom": [
+   {
+    "item": "B-L475E-IOT01A Discovery kit",
+    "qty": "1",
+    "bought": true
+   },
+   {
+    "item": "Acrylic sheet, 30 × 20 cm, 2 mm",
+    "qty": "1",
+    "bought": true
+   },
+   {
+    "item": "GY-BMI160 6-DoF modules",
+    "qty": "10 (9 + 1 spare)",
+    "bought": true
+   },
+   {
+    "item": "TCA9548A I2C multiplexer module",
+    "qty": "1 (+1 spare)",
+    "bought": true
+   },
+   {
+    "item": "Dupont wire, female–female, 30 cm",
+    "qty": "~40",
+    "bought": true
+   },
+   {
+    "item": "Dupont wire, male–male / male–female, 10–20 cm",
+    "qty": "~20",
+    "bought": true
+   },
+   {
+    "item": "Half-size breadboard",
+    "qty": "1",
+    "bought": true
+   },
+   {
+    "item": "Piezo discs, Φ27 mm bare brass",
+    "qty": "6 (4 + 2 spare)",
+    "bought": true
+   },
+   {
+    "item": "Stranded wire 26 AWG, red + black, ~3 m each",
+    "qty": "6 m",
+    "bought": true
+   },
+   {
+    "item": "Metal-film resistors: 1 MΩ, 10 kΩ, 100 kΩ",
+    "qty": "6, 6, 4",
+    "bought": true
+   },
+   {
+    "item": "Capacitors: 10 µF electrolytic, 100 nF ceramic, 1 nF ceramic",
+    "qty": "2, 4, 6",
+    "bought": true
+   },
+   {
+    "item": "1N4148 switching diodes, through-hole",
+    "qty": "10 (8 used)",
+    "bought": true
+   },
+   {
+    "item": "1 × 40 male pin headers, 2.54 mm",
+    "qty": "2 strips",
+    "bought": true
+   },
+   {
+    "item": "Nylon cable ties CV-150",
+    "qty": "100",
+    "bought": true
+   },
+   {
+    "item": "Cyanoacrylate glue, Kapton / electrical tape, thin double-sided tape",
+    "qty": "—",
+    "bought": true
+   },
+   {
+    "item": "EVA foam feet",
+    "qty": "4",
+    "bought": true
+   },
+   {
+    "item": "Micro-USB cable",
+    "qty": "1",
+    "bought": true
+   },
+   {
+    "item": "Multimeter",
+    "qty": "1",
+    "bought": true
+   },
+   {
+    "item": "Soldering iron, solder, heat shrink, flush cutters",
+    "qty": "—",
+    "bought": false
+   },
+   {
+    "item": "USB logic analyzer, 8-ch 24 MHz",
+    "qty": "1",
+    "bought": false
+   }
+  ],
+  "tests": [
+   {
+    "id": "T1",
+    "name": "Incoming module check",
+    "criterion": "All return 0xD1"
+   },
+   {
+    "id": "T2",
+    "name": "Multiplexer + I8",
+    "criterion": "Channels 0–7 each show 0x68; 0x69 (I8) and 0x70 always visible"
+   },
+   {
+    "id": "T3",
+    "name": "Bus integrity",
+    "criterion": "0 errors (fallback: 100 kHz, or remove duplicate pull-ups if the trunk is over-pulled)"
+   },
+   {
+    "id": "T4",
+    "name": "Throughput",
+    "criterion": "No FIFO overflow at 400 Hz"
+   },
+   {
+    "id": "T5",
+    "name": "Configuration and saturation",
+    "criterion": "ODR correct; peaks below ±16 g"
+   },
+   {
+    "id": "T6",
+    "name": "Noise floor",
+    "criterion": "Thresholds ≥ 5σ"
+   },
+   {
+    "id": "T7",
+    "name": "Gain calibration",
+    "criterion": "Spread after calibration < 10 %"
+   },
+   {
+    "id": "T8",
+    "name": "Mounting comparison",
+    "criterion": "Pick the higher, more repeatable amplitude"
+   },
+   {
+    "id": "T9",
+    "name": "Piezo front end",
+    "criterion": "VMID = 1.65 ± 0.05 V; idle ≈ 1900 counts (1.53 V) while sampling; clamps hold; pin stays within injected-current limits"
+   },
+   {
+    "id": "T10",
+    "name": "Piezo timing sanity",
+    "criterion": "Nearest piezo fires first; center knock gives symmetric arrivals; v_eff estimated"
+   },
+   {
+    "id": "T11",
+    "name": "Ring-down",
+    "criterion": "Sets the refractory period"
+   },
+   {
+    "id": "T12",
+    "name": "Latency, false triggers and table-bump rejection",
+    "criterion": "≤ 100 ms; ~0 false triggers / 10 min; table bumps rejected"
+   },
+   {
+    "id": "T13",
+    "name": "Soak and recovery",
+    "criterion": "No hang; I2C bus recovery (9 SCL pulses + re-init) restores operation"
+   },
+   {
+    "id": "T14",
+    "name": "Power",
+    "criterion": "Well within the board's regulator budget"
+   }
+  ],
+  "pins": [
+   {
+    "function": "I2C1 (BMI160s + TCA9548A)",
+    "pins": "SCL = PB8, SDA = PB9",
+    "net": "Arduino D15 / D14"
+   },
+   {
+    "function": "I2C2 (onboard LSM6DSL, 0x6A)",
+    "pins": "SCL = PB10, SDA = PB11",
+    "net": "internal sensor bus"
+   },
+   {
+    "function": "USART1 (ST-LINK virtual COM port)",
+    "pins": "TX = PB6, RX = PB7",
+    "net": "ST-LINK"
+   },
+   {
+    "function": "LED2 (green)",
+    "pins": "PB14, active high",
+    "net": "LD2"
+   },
+   {
+    "function": "User button (blue)",
+    "pins": "PC13, active low",
+    "net": "B2"
+   },
+   {
+    "function": "Piezo ADC inputs A0..A3",
+    "pins": "PC5, PC4, PC3, PC2",
+    "net": "Arduino A0..A3"
+   },
+   {
+    "function": "Spare pin (logic-analyzer probe of t04)",
+    "pins": "PD14",
+    "net": "Arduino D2"
+   }
+  ],
+  "gains": {
+   "sensors": [
+    "I0",
+    "I1",
+    "I2",
+    "I3",
+    "I4",
+    "I5",
+    "I6",
+    "I7",
+    "I8"
+   ],
+   "rows": [
+    {
+     "label": "T7 solver",
+     "values": [
+      "1.089",
+      "1.078",
+      "1.125",
+      "0.713",
+      "0.954",
+      "0.996",
+      "0.878",
+      "0.955",
+      "1.212"
+     ],
+     "changed": [
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    {
+     "label": "Evaluated, 15:29",
+     "values": [
+      "1.089",
+      "1.078",
+      "1.125",
+      "0.980",
+      "0.954",
+      "0.996",
+      "0.878",
+      "0.955",
+      "1.212"
+     ],
+     "changed": [
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false,
+      false
+     ]
+    },
+    {
+     "label": "On the board now",
+     "values": [
+      "1.089",
+      "1.078",
+      "1.125",
+      "0.980",
+      "1.005",
+      "0.996",
+      "0.878",
+      "0.955",
+      "1.212"
+     ],
+     "changed": [
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+      false,
+      false
+     ]
+    }
+   ]
+  }
+ },
+ "tests": {
+  "T1": {
+   "state": "run",
+   "text": "On the board; no log saved",
+   "source": "STATUS.md, sensor bus notes"
+  },
+  "T2": {
+   "state": "pass",
+   "text": "8 channels and I8 found, also after gluing",
+   "source": "2026-12-05_131612_t02.log, 2026-12-16_111329_t02_glued.log"
+  },
+  "T3": {
+   "state": "pass",
+   "text": "0 errors in 1 000 000 transfers",
+   "source": "2026-12-05_131714_t03.log"
+  },
+  "T4": {
+   "state": "pass",
+   "text": "0 overflows in 10 min",
+   "source": "2026-12-05_132410_t04.log"
+  },
+  "T5": {
+   "state": "pass",
+   "text": "On the plate: 0 of 9 hard knocks saturated; worst 15.2 g",
+   "source": "2026-12-16_112517_t05_verbose_glued.log"
+  },
+  "T6": {
+   "state": "pass",
+   "text": "On the plate: median 4.56 mg, noisiest 4.99 mg",
+   "source": "2026-12-16_111549_t06_glued.log"
+  },
+  "T7": {
+   "state": "fail",
+   "text": "Run on the plate; corner spread 38.7 %, limit 10 %",
+   "source": "slides/progress-1/data/manual.json (recordings not in the repository)"
+  },
+  "T8": {
+   "state": "todo",
+   "text": "Not run: no spare module",
+   "source": "STATUS.md, modules"
+  },
+  "T9": {
+   "state": "pass",
+   "text": "Idle checks pass, also on the plate; knocks above a disc reach the ADC limits",
+   "source": "2026-12-09_163206_t09.log, 2026-12-09_164852_t09.log, 2026-12-16_111424_t09_glued.log"
+  },
+  "T10": {
+   "state": "run",
+   "text": "On the plate, 18 December: arrival order right in 10 of 10 (slide 16)",
+   "source": "docs/bench/STATUS.md, notes on t10"
+  },
+  "T11": {
+   "state": "todo",
+   "text": "Not run yet; the plate is ready for it",
+   "source": "docs/ROADMAP.md, step 3"
+  },
+  "T12": {
+   "state": "part",
+   "text": "Benchmark 1 has run (84 of 90 right); latency and false triggers not measured",
+   "source": "docs/app/results/2026-12-16_152935_eval.json; docs/ROADMAP.md, step 8"
+  },
+  "T13": {
+   "state": "todo",
+   "text": "Not run on hardware",
+   "source": "STATUS.md, notes on t13"
+  },
+  "T14": {
+   "state": "todo",
+   "text": "No value recorded",
+   "source": "CHECKLIST.md (blank)"
+  }
+ },
+ "display": {
+  "plate.size": "30 × 20 cm",
+  "plate.thickness": "2 mm",
+  "plate.cell": "10 × 6.67 cm",
+  "plate.mass_g": "140",
+  "plate.piezo_xy": "(±13, ±5)",
+  "plate.piezo_xy_first": "(±5, ±3.33)",
+  "plate.foot_cm": "2.5",
+  "dop.first": "8.2",
+  "dop.now": "1.55",
+  "dop.points": "35",
+  "design.odr": "400",
+  "design.period_ms": "20",
+  "design.adc_ks": "100",
+  "design.baud": "921 600",
+  "design.accuracy_pct": "95",
+  "design.latency_ms": "100",
+  "design.b2_target_cm": "2",
+  "design.guard_r": "1.2–1.5",
+  "design.grid": "7 × 5",
+  "design.grid_points": "35",
+  "design.knocks_per_point": "15",
+  "design.dataset_knocks": "525",
+  "design.spacing": "6.7–10 cm",
+  "design.bus_estimate": "60–70",
+  "bus.payload_kb": "21.6",
+  "bus.capacity_kb": "44.4",
+  "bus.payload_pct": "49",
+  "bus.payload_pct_800": "97",
+  "bus.loop_pct": "72",
+  "bus.fifo_frames": "170",
+  "bus.fifo_ms": "425",
+  "t02.result": "PASS",
+  "t02.channels": "8 of 8",
+  "t03.result": "PASS",
+  "t03.transfers": "10⁶",
+  "t03.errors": "0",
+  "t03.seconds": "156",
+  "t03.khz": "400",
+  "t04.result": "PASS",
+  "t04.minutes": "10",
+  "t04.loop_avg_ms": "14.4",
+  "t04.loop_max_ms": "19.4",
+  "t04.overflows": "0",
+  "t04.i2c_errors": "0",
+  "t04.max_level": "15",
+  "t04.dev_min": "−2.8",
+  "t04.dev_max": "+1.3",
+  "t05.result": "FAIL",
+  "t05.rate_min": "388.5",
+  "t05.rate_max": "405.0",
+  "t05.limit_pct": "4",
+  "t05.knocks": "41",
+  "t05.worst_g": "23.1",
+  "t05.worst_sensor": "I6",
+  "t06.result": "PASS",
+  "t06.median_mg": "4.51",
+  "t06.noisiest": "I1",
+  "t06.noisiest_mg": "4.76",
+  "t06.threshold_mg": "22.6",
+  "t06.seconds": "60",
+  "first.t04_silent": "I2",
+  "first.t04_result": "PASS",
+  "first.t04_dev_min": "−2.9",
+  "first.t04_dev_max": "+1.2",
+  "first.t05_errors": "57",
+  "first.t05_knock": "18",
+  "first.t05_result": "PASS",
+  "last.t05_result": "PASS",
+  "last.t05_errors": "3",
+  "last.t05_recoveries": "1",
+  "last.t05_reinit": "2",
+  "last.t05_sensors": "I4 and I3",
+  "last.t05_back_s": "1.05 and 2.35",
+  "t09.result": "PASS",
+  "t09.rate": "100 006",
+  "t09.idle_min": "1893",
+  "t09.idle_max": "1908",
+  "t09.rms_max": "2.5",
+  "t09.rms_limit": "8",
+  "t09.knocks": "13",
+  "limit.old_pct": "2",
+  "limit.new_pct": "4",
+  "busfix.timeout_ms": "100",
+  "busfix.old_ms": "250",
+  "busfix.old_round_s": "2.25",
+  "busfix.watchdog_s": "2",
+  "busfix.setup_before_ns": "100",
+  "busfix.setup_after_ns": "500",
+  "fe.vmid": "1.65",
+  "fe.divider_ua": "165",
+  "fe.hp_lo": "53",
+  "fe.hp_hi": "159",
+  "fe.disc_nf": "10–30",
+  "fe.lp_khz": "16",
+  "fe.lp_khz_1": "15.9",
+  "fe.clamp_lo": "−0.65",
+  "fe.clamp_hi": "3.95",
+  "fe.spike_v": "30",
+  "fe.spike_ma": "2.6",
+  "adc.c_range": "5–6",
+  "adc.r_range": "1.7–2",
+  "adc.c_first_pf": "4.9",
+  "adc.c_now_pf": "5.9",
+  "adc.c_pf": "5.7",
+  "adc.r_mohm": "1.75",
+  "adc.first_estimate_v": "1.05",
+  "adc.before_model_v": "0.98",
+  "adc.before_mean_v": "1.035",
+  "adc.model_below_pct": "6",
+  "adc.before_mv_min": "1010",
+  "adc.before_mv_max": "1050",
+  "adc.t00_mv": "1594–1601",
+  "adc.after_model_v": "1.54",
+  "adc.after_mv_min": "1525",
+  "adc.after_mv_max": "1538",
+  "adc.after_counts_min": "1893",
+  "adc.after_counts_max": "1908",
+  "adc.after_rms": "1.0–2.5",
+  "adc.limit": "1900 ± 150",
+  "hum.rms_min": "5.2",
+  "hum.rms_max": "8.7",
+  "hum.rms_limit": "8",
+  "hum.triggers": "22",
+  "hum.seconds": "60",
+  "hum.trigger_counts": "60",
+  "hum.battery_rms": "2.3–2.6",
+  "b1.floor_cm": "3.2",
+  "b1.trigger_mg": "300",
+  "b1.ratio": "1.05",
+  "b1.fw_version": "0.3.0",
+  "b1.early_ratio": "1.10",
+  "b1.early_samples": "4",
+  "b1.refractory_ms": "300",
+  "b1.window_after_ms": "37.5",
+  "lat.rest_ms": "37.5",
+  "lat.skew_ms": "2.5",
+  "lat.wait_ms": "20",
+  "lat.loop_min_ms": "13.2",
+  "lat.loop_max_ms": "19.4",
+  "lat.line_ms": "0.07",
+  "lat.fw_best": "51",
+  "lat.fw_typical": "63",
+  "lat.fw_worst": "80",
+  "lat.left_ms": "20",
+  "lat.host_median": "4–5",
+  "lat.host_max": "9",
+  "guard.r_lo": "1.2",
+  "guard.r_hi": "1.5",
+  "guard.s_lo": "6.7",
+  "guard.s_hi": "10",
+  "guard.lo_short.reach": "2.7",
+  "guard.lo_short.band": "1.2",
+  "guard.lo_long.reach": "4.1",
+  "guard.lo_long.band": "1.8",
+  "guard.hi_short.reach": "2.1",
+  "guard.hi_short.band": "2.6",
+  "guard.hi_long.reach": "3.1",
+  "guard.hi_long.band": "3.8",
+  "p02.channels": "8 of 8",
+  "p05.knocks": "9",
+  "p05.saturated": "0",
+  "p05.worst_g": "15.2",
+  "p05.worst_sensor": "I7",
+  "p05.limit_g": "15.5",
+  "p05.reinit": "0",
+  "p05.rate_min": "388.5",
+  "p05.rate_max": "405.0",
+  "p06.median_mg": "4.56",
+  "p06.noisiest": "I2",
+  "p06.noisiest_mg": "4.99",
+  "p06.threshold_mg": "22.8",
+  "p06.trigger_x": "60",
+  "p06.trigger_x_median": "66",
+  "p09.idle_min": "1800",
+  "p09.idle_max": "1909",
+  "p09.rms_min": "2.2",
+  "p09.rms_max": "2.6",
+  "p09.knocks": "4",
+  "p09.rail_knocks": "4",
+  "p09.rail_channels": "A0, A1, A3",
+  "p09.spike_rate": "221–232",
+  "p09.spike_max": "90",
+  "p09.trigger_counts": "60",
+  "p09.quiet_s": "11",
+  "p09.a2_drop": "94",
+  "spike.false_knocks": "94",
+  "spike.seconds": "64",
+  "spike.samples": "3",
+  "t7.runs": "11",
+  "t7.runs_used": "10",
+  "t7.per_run": "20",
+  "t7.knocks": "200",
+  "t7.limit_pct": "10",
+  "t7.i0_i4": "1.021",
+  "t7.i2_i6": "1.246",
+  "t7.i0_i4_off": "2.1",
+  "t7.i2_i6_off": "24.6",
+  "t7.corner_spread": "38.7",
+  "t7.cv_max": "29.3",
+  "t7.i3_mg": "4222",
+  "t7.i3_solver": "0.713",
+  "t7.i3_now": "0.980",
+  "t7.i4_solver": "0.954",
+  "t7.i4_now": "1.005",
+  "t7.by_hand": "I3 and I4",
+  "b1.eval_knocks": "90",
+  "b1.per_zone": "10",
+  "b1.right": "84",
+  "b1.unsure": "4",
+  "b1.wrong": "2",
+  "b1.answered": "86",
+  "b1.pct": "93.3",
+  "b1.pct_answered": "97.7",
+  "b1.ci_lo": "86",
+  "b1.ci_hi": "97",
+  "b1.cell_error_cm": "0.23",
+  "b1.weak_zone": "4",
+  "b1.weak_right": "7",
+  "b1.eval_thr": "300",
+  "b1.eval_ratio": "1.05",
+  "b1.now_thr": "300",
+  "b1.now_ratio": "1.05",
+  "b1.changed_since": "I4",
+  "b1.restarts": "0",
+  "b1.second_median_pct": "73",
+  "b1.second_min_pct": "46",
+  "b1.replay_r13": "32",
+  "b1.replay_r12": "16",
+  "b1.live_r13": "23 of 38",
+  "b1.live_r12": "33 of 52",
+  "b1.replay_now": "86 right, 3 not sure, 1 wrong",
+  "fs.knocks": "200",
+  "fs.runs": "10",
+  "fs.peak": "158",
+  "fs.peak_pct": "79.0",
+  "fs.energy": "179",
+  "fs.energy_pct": "89.5",
+  "fs.early": "196",
+  "fs.early_pct": "98.0",
+  "fs.early_ms": "10",
+  "fs.early_samples": "4",
+  "fs.peak_within": "188",
+  "fs.peak_within_ms": "5",
+  "fs.late": "126",
+  "fs.late_pct": "63.0",
+  "fs.guard_ratio": "1.2",
+  "fs.guard": "175 right, 25 not sure, 0 wrong",
+  "gain.solver.0": "1.089",
+  "gain.eval.0": "1.089",
+  "gain.now.0": "1.089",
+  "gain.solver.1": "1.078",
+  "gain.eval.1": "1.078",
+  "gain.now.1": "1.078",
+  "gain.solver.2": "1.125",
+  "gain.eval.2": "1.125",
+  "gain.now.2": "1.125",
+  "gain.solver.3": "0.713",
+  "gain.eval.3": "0.980",
+  "gain.now.3": "0.980",
+  "gain.solver.4": "0.954",
+  "gain.eval.4": "0.954",
+  "gain.now.4": "1.005",
+  "gain.solver.5": "0.996",
+  "gain.eval.5": "0.996",
+  "gain.now.5": "0.996",
+  "gain.solver.6": "0.878",
+  "gain.eval.6": "0.878",
+  "gain.now.6": "0.878",
+  "gain.solver.7": "0.955",
+  "gain.eval.7": "0.955",
+  "gain.now.7": "0.955",
+  "gain.solver.8": "1.212",
+  "gain.eval.8": "1.212",
+  "gain.now.8": "1.212",
+  "pz.adc_mhz": "10",
+  "pz.prescaler": "8",
+  "pz.sysclk_mhz": "80",
+  "pz.conv_us": "2.5",
+  "pz.sample_us": "1.25",
+  "pz.sample_cycles": "12.5",
+  "pz.conv_per_s": "400 000",
+  "pz.rate_ks": "100",
+  "pz.ring_frames": "2048",
+  "pz.half_frames": "1024",
+  "pz.half_ms": "10.24",
+  "pz.ring_ms": "20.48",
+  "pz.frame_us": "10",
+  "pz.trig_counts": "60",
+  "pz.trig_samples": "3",
+  "pz.trig_mv": "48",
+  "pz.trig_us": "30",
+  "pz.history_ms": "11",
+  "pz.copy_ms": "1.2",
+  "pz.budget_ms": "2.3",
+  "pz.budget_pct": "22",
+  "pz.irq": "DMA1_CHANNEL1",
+  "ac.fifo_bytes": "1024",
+  "ac.fifo_frames": "170",
+  "ac.fifo_ms": "425",
+  "ac.header_frames": "143",
+  "ac.header_ms": "357",
+  "ac.byte_us": "22.5",
+  "ac.byte_real_us": "27.7",
+  "ac.visit_every_ms": "92",
+  "ac.visit_frames": "37",
+  "ac.visit_bytes": "232",
+  "ac.visit_nominal_ms": "5.2",
+  "ac.visit_real_ms": "6.4",
+  "ac.slowdown": "1.23",
+  "ac.cap_frames": "48",
+  "ac.cap_bytes": "298",
+  "ac.cap_real_ms": "8.2",
+  "ac.visit_measured_ms": "8.26",
+  "ac.addressing": "10",
+  "ac.full_read_ms": "23",
+  "ac.live_frames": "8",
+  "kc.window_pre_ms": "1",
+  "kc.window_post_ms": "10",
+  "kc.window_frames": "1100",
+  "kc.imu_wait_ms": "50",
+  "kc.rows_i": "180",
+  "kc.rows_p": "1100",
+  "kc.send_s": "0.4",
+  "kc.ready_s": "0.85",
+  "kc.ready_first_s": "0.6",
+  "kc.readout_ms": "290",
+  "kc.fifo_full_ms": "357",
+  "kc.proc_doc_us": "3 953",
+  "kc.old_bus_ms": "6.4",
+  "idle.knocks": "17",
+  "idle.seconds": "75",
+  "idle.p2": "15",
+  "idle.p3": "2",
+  "idle.accepted": "15",
+  "idle.ignored": "2",
+  "idle.burst_only": "15",
+  "idle.burst_only_max": "193",
+  "idle.slow": "42, 44",
+  "idle.slow_n": "2",
+  "idle.slow_sources": "P3",
+  "idle.slow_max": "2182",
+  "idle.knock": "33",
+  "idle.quiet_rms": "1.5–3.6",
+  "idle.quiet_pre_max": "6",
+  "idle.burst_ms": "8.1",
+  "idle.burst_from": "−12",
+  "idle.burst_to": "796",
+  "idle.burst_max_lo": "129",
+  "idle.burst_max_hi": "188",
+  "idle.burst_max_p2": "129",
+  "idle.burst_max_p1": "140",
+  "idle.burst_max_p3": "188",
+  "idle.large_p1": "206",
+  "idle.large_p3": "203",
+  "idle.large_p2": "5",
+  "idle.phase_p1": "206",
+  "idle.phase_p3": "203",
+  "idle.source": "P2",
+  "idle.trig_frames": "−56, −129, −59",
+  "idle.proc_us": "3 971",
+  "idle.late_us": "5 894",
+  "idle.fifo_max": "118",
+  "idle.copy_us": "1 199",
+  "idle.base": "1929, 1928, 1915, 1914",
+  "jumper.rest": "1802–1813",
+  "jumper.usual": "1897–1915",
+  "jumper.t09": "1800.5",
+  "jumper.knocks": "32",
+  "fix.proc_us": "1 120–1 124",
+  "fix.proc_before_us": "4 000",
+  "fix.readout_ms": "271",
+  "fix.frames": "143",
+  "fix.frames_expected": "146",
+  "fix.frames_ms": "357",
+  "fix.quiet_s": "31",
+  "fix.unread_us": "11 250",
+  "fix.period": "2469–2589",
+  "fix.rise": "1 or 2",
+  "fix.rise_n": "148",
+  "fix.rise_of": "162",
+  "fix.rise_knocks": "18",
+  "fix.shift": "50–200",
+  "fix.shift_max": "622",
+  "t10.knocks": "10",
+  "t10.pos": "(−8, 4)",
+  "t10.first": "P2",
+  "t10.second": "P3",
+  "t10.order_ok": "10",
+  "t10.v_min": "278",
+  "t10.v_max": "380",
+  "t10.v_med": "334",
+  "t10.res_min": "24",
+  "t10.res_max": "99",
+  "t10.rail_near": "9",
+  "t10.rail_far": "3",
+  "t10.d_near": "5.1",
+  "t10.d_far": "22.8",
+  "d17.knocks": "90",
+  "d17.peak_ratio": "1.05",
+  "d17.early_ratio": "1.10",
+  "d17.early_samples": "4",
+  "d17.off_peak": "79",
+  "d17.off_early": "84",
+  "d17.early_answered_pct": "95.1",
+  "cl.knocks": "90",
+  "b2.floor_mean": "3.03",
+  "b2.floor_median": "3.33",
+  "b2.floor_even": "3.23",
+  "run.dec16.pct": "93.3",
+  "run.dec16.c": "84",
+  "run.dec16.u": "4",
+  "run.dec16.w": "2",
+  "run.dec16.ci": "86–97",
+  "run.dec17_peak.pct": "85.6",
+  "run.dec17_peak.c": "77",
+  "run.dec17_peak.u": "3",
+  "run.dec17_peak.w": "10",
+  "run.dec17_peak.ci": "77–91",
+  "run.dec17_early.pct": "86.7",
+  "run.dec17_early.c": "78",
+  "run.dec17_early.u": "8",
+  "run.dec17_early.w": "4",
+  "run.dec17_early.ci": "78–92",
+  "run.dec18_a_rule.pct": "84.4",
+  "run.dec18_a_rule.c": "76",
+  "run.dec18_a_rule.u": "12",
+  "run.dec18_a_rule.w": "2",
+  "run.dec18_a_rule.ci": "76–91",
+  "run.dec18_a_clf.pct": "96.7",
+  "run.dec18_a_clf.c": "87",
+  "run.dec18_a_clf.u": "1",
+  "run.dec18_a_clf.w": "2",
+  "run.dec18_a_clf.ci": "91–99",
+  "run.dec18_b_rule.pct": "77.8",
+  "run.dec18_b_rule.c": "70",
+  "run.dec18_b_rule.u": "11",
+  "run.dec18_b_rule.w": "9",
+  "run.dec18_b_rule.ci": "68–85",
+  "run.dec18_b_clf.pct": "72.2",
+  "run.dec18_b_clf.c": "65",
+  "run.dec18_b_clf.u": "5",
+  "run.dec18_b_clf.w": "20",
+  "run.dec18_b_clf.ci": "62–80"
+ }
+}

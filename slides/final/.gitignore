@@ -1,0 +1,6 @@
+# data/ is ignored at the top of the repository; this deck commits its own.
+!/data/
+/out/shots/
+/out/*.named.pdf
+__pycache__/
+.pytest_cache/

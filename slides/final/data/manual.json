@@ -1,0 +1,35 @@
+{
+  "about": "Values typed by hand for the final deck, because the files they come from stay out of the repository (data/ is ignored by git) or exist only in the history. tools/build_numbers.py reads this file together with slides/progress-1/data/manual.json (T7, the first live sessions, the study of the T7 windows); tests/test_numbers.py checks the arithmetic. Change a value here only together with its source.",
+  "idle_session": {
+    "source": "The recorder's summary at the end of the idle session of 18 December 2026 (host/collect, set `idle`, person A): '15 of 105 knocks accepted; 0 undone, 0 damaged, 2 ignored'. The session directory is in data/collect/, not in the repository; its K, E and status lines and the P rows of one knock are in data/excerpts/idle-20261218.log.",
+    "accepted": 15,
+    "ignored": 2,
+    "ignored_why": "the recorder's own rule: too soon after the target was shown",
+    "verify": "Whether anybody touched the plate or the table during the two P3 knocks (42 and 44), which carry a slow swing of several hundred counts besides the burst, is not recorded."
+  },
+  "first_collect": {
+    "source": "knock_collect before PR #49 (merged as f56d2ef): firmware/knock-app/src/collect/config.rs and docs/app/collect.md at commit 842ad3a. That version read one accelerometer FIFO per half of the ADC buffer while it waited for a knock.",
+    "read_cap_frames": 48,
+    "addressing_bytes_per_read": 10,
+    "addressing_note": "Multiplexer write (2 bytes), FIFO_LENGTH read (5), FIFO_DATA read header (3): 232 bytes for 37 frames of 6 bytes, as the collect.md of that version states."
+  },
+  "after_fix": {
+    "source": "Manager's reading of the check sessions of 21 December 2026 (knock_collect after PR #49, reporting version 0.2.0; data/collect-check/, not in the repository). docs/bench/STATUS.md, 'Notes on knock_collect', covers the first two of them; its values are read from there by build_numbers.py. Typed here: only what STATUS.md does not say or gives with a narrower range.",
+    "date": "2026-12-21",
+    "unread_us_max": 11250,
+    "unread_us_limit": 20480,
+    "period_us": [
+      2469,
+      2589
+    ],
+    "common_shift": {
+      "counts": [
+        50,
+        200
+      ],
+      "largest": 622,
+      "largest_on": "P3",
+      "what": "A few recorded events in which all four piezo inputs shift together, with no accelerometer signal. Source unknown."
+    }
+  }
+}

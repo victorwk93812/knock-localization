@@ -1,0 +1,86 @@
+%! steps = 2
+% knock_collect before and after PR #49 (18 December 2026), on two time
+% scales. Top: the first version while it waits for a knock, one FIFO read in
+% every half of the ADC buffer, and the bursts that the idle recording shows
+% in the piezo samples at the same times. Bottom: the present version, one
+% knock: the bus is silent until the piezo window is complete, then the nine
+% FIFOs are read, the knock is sent, the stream restarted.
+% Sources: docs/app/collect.md (budget per half, timing after a knock),
+% collect.md of commit 842ad3a (one sensor read per half, about 6.4 ms), the
+% idle recording of 18 December 2026 (slides/final/data/excerpts/).
+% The blocks are drawn to scale with the values of those sources.
+% Steps: 1 before, 2 after.
+\documentclass{standalone}
+\usepackage{knockfig}
+\begin{document}
+\begin{tikzpicture}[
+    lbl/.style={kn note, anchor=east, text=knInkTwo},
+    bar/.style={minimum height=0.42cm, inner sep=0pt, anchor=west},
+    title/.style={anchor=south west, font=\knlarge\bfseries, text=knInk, inner sep=1pt},
+  ]
+  \kncanvas{(-0.1,-0.25)}{(13.9,8.1)}
+  \def\xa{2.4}   % x of t = start of each axis
+
+  % ---- step 1: the first version, 0 … 51.2 ms, 0.22 cm per ms ------------
+  \begin{scope}
+    \def\s{0.205}
+    \node[title] at (0,7.6) {First version: waiting for a knock};
+    \node[lbl] at (\xa-0.1,7.1) {ADC → RAM};
+    \fill[knPiezoSoft, draw=knPiezo] (\xa,6.91) rectangle (\xa+51.2*\s,7.29);
+    \node[lbl] at (\xa-0.1,6.45) {processor};
+    \node[lbl] at (\xa-0.1,5.8) {piezo samples};
+    \draw[knPiezo, kn strong] (\xa,5.8) -- (\xa+51.2*\s,5.8);
+    \foreach \k in {1,...,4} {
+      \pgfmathsetmacro\t{10.24*\k}
+      \draw[knMuted, kn thin, dashed] (\xa+\t*\s,5.25) -- (\xa+\t*\s,7.35);
+      % copy and scan (grey), then one FIFO read (purple), from the interrupt on
+      \fill[knSurface, draw=knInkTwo, kn thin] (\xa+\t*\s,6.26) rectangle ++(2.3*\s,0.38);
+      \fill[knAccelSoft, draw=knAccel] (\xa+\t*\s+2.3*\s,6.26) rectangle ++(6.4*\s,0.38);
+      % the burst on the piezo samples while the read runs
+      \fill[knAccentSoft, draw=knAccent] (\xa+\t*\s+2.3*\s,5.57) rectangle ++(6.4*\s,0.46);
+    }
+    \draw[knInkTwo, kn thin] (\xa,5.25) -- (\xa+51.2*\s,5.25);
+    \foreach \t in {0,10,20,30,40,50} {
+      \draw[knInkTwo, kn thin] (\xa+\t*\s,5.25) -- ++(0,-0.08);
+      \node[kn note, anchor=north] at (\xa+\t*\s,5.15) {\t};
+    }
+    \node[kn note, anchor=north west] at (\xa+51.2*\s+0.1,5.15) {ms};
+    \node[kn note, anchor=north west, align=left] at (0,4.7) {grey: copy and scan one half of the buffer; \textcolor{knAccelInk}{purple: read one sensor's FIFO, 6.4 ms}\\\textcolor{knAccelInk}{(up to 8.3 ms)}; \textcolor{knAccentInk}{coral: the burst in the piezo samples meanwhile}};
+  \end{scope}
+
+  % ---- step 2: the present version, −100 … 900 ms, 0.0112 cm per ms -----
+  \fromstep{2}{
+  \begin{scope}
+    \def\s{0.0105}
+    \def\o{100}
+    \node[title] at (0,3.3) {Now (PR \#49)};
+    \node[lbl] at (\xa-0.1,2.95) {ADC → RAM};
+    \fill[knPiezoSoft, draw=knPiezo] (\xa,2.76) rectangle (\xa+110*\s,3.14);
+    \fill[knPiezoSoft, draw=knPiezo] (\xa+840*\s,2.76) rectangle (\xa+1000*\s,3.14);
+    \node[lbl] at (\xa-0.1,2.15) {processor};
+    \fill[knSurface, draw=knInkTwo, kn thin] (\xa,1.96) rectangle (\xa+110*\s,2.34);
+    \fill[knSurface, draw=knInkTwo, kn thin] (\xa+840*\s,1.96) rectangle (\xa+1000*\s,2.34);
+    \fill[knAccelSoft, draw=knAccel] (\xa+150*\s,1.96) rectangle (\xa+440*\s,2.34);
+    \node[kn note, text=knAccelInk] at (\xa+295*\s,2.15) {read 9 FIFOs};
+    \fill[knSurface, draw=knInkTwo, kn thin] (\xa+440*\s,1.96) rectangle (\xa+830*\s,2.34);
+    \node[kn note] at (\xa+635*\s,2.15) {send K, I, P, E};
+    \node[lbl] at (\xa-0.1,1.35) {I²C bus};
+    \draw[knAccent, kn strong, |-|] (\xa,1.35) -- (\xa+110*\s,1.35);
+    \draw[knAccent, kn strong, |-|] (\xa+840*\s,1.35) -- (\xa+1000*\s,1.35);
+    \node[kn note, text=knAccentInk, anchor=north west, inner sep=1pt] at (\xa,1.27) {silent};
+    \node[kn note, text=knAccentInk, anchor=north west, inner sep=1pt] at (\xa+840*\s,1.27) {silent};
+    \fill[knAccelSoft, draw=knAccel] (\xa+150*\s,1.16) rectangle (\xa+440*\s,1.54);
+    \draw[knAccent, kn strong] (\xa+\o*\s,0.95) -- (\xa+\o*\s,3.45);
+    \node[kn note, text=knAccentInk, anchor=west] at (\xa+\o*\s+0.05,3.4) {knock};
+    \draw[knInkTwo, kn thin, -{Stealth[length=4pt]}] (\xa+950*\s,3.6) -- (\xa+950*\s,3.17);
+    \node[kn note, anchor=south] at (\xa+950*\s,3.57) {armed again};
+    \draw[knInkTwo, kn thin] (\xa,0.7) -- (\xa+1000*\s,0.7);
+    \foreach \t in {0,200,400,600,800} {
+      \draw[knInkTwo, kn thin] (\xa+\t*\s+\o*\s,0.7) -- ++(0,-0.08);
+      \node[kn note, anchor=north] at (\xa+\t*\s+\o*\s,0.6) {\t};
+    }
+    \node[kn note, anchor=north west] at (\xa+1000*\s+0.1,0.6) {ms};
+  \end{scope}
+  }
+\end{tikzpicture}
+\end{document}

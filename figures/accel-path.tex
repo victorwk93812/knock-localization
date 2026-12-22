@@ -1,0 +1,59 @@
+%! steps = 3
+% The accelerometer path: each BMI160 samples into its own FIFO without the
+% microcontroller; the firmware reads the FIFO over I2C through the
+% multiplexer, one byte per 9 clock pulses.
+% Sources: proposal §4.1 (400 Hz, 6 bytes per frame, 400 kHz bus),
+% firmware/knock-bench/src/imu.rs (170 frames in the 1024-byte FIFO),
+% BMI160 datasheet §2.5.2.1 as quoted in docs/app/collect.md (overwrite of
+% the oldest data), knock_collect before PR #49 (10 bytes of addressing per
+% read). slides/final/tests checks the numbers against the sources.
+% Steps: 1 the chip and its FIFO, 2 the bus and one byte, 3 one read.
+\documentclass{standalone}
+\usepackage{knockfig}
+\begin{document}
+\begin{tikzpicture}[
+    blk/.style={kn box, minimum height=1.2cm},
+    group/.style={draw=knMuted, rounded corners=3pt, kn thin},
+    frame/.style={draw=knAccel, fill=knAccelSoft, minimum width=0.36cm, minimum height=0.6cm, inner sep=0pt},
+    bit/.style={draw=knAccel, fill=knAccelSoft, minimum width=0.62cm, minimum height=0.5cm, inner sep=0pt, text=knAccelInk},
+  ]
+  \kncanvas{(-0.1,-0.1)}{(13.9,8.1)}
+
+  % ---- step 1: the chip and its FIFO --------------------------------------
+  \draw[group] (-0.05,2.95) rectangle (6.0,7.95);
+  \node[kn note, anchor=north west, text=knInkTwo] at (0.05,7.9) {BMI160 (one of nine), under the plate};
+  \node[blk, kn accel, minimum width=2.4cm, align=center] (acc) at (1.45,6.6) {accelerometer\\400 samples/s};
+  \node[kn note, anchor=west, align=left] at (2.8,6.6) {runs by itself\\once it is set up:\\nobody asks it};
+  % the FIFO: frames, newest on the right
+  \foreach \i in {0,...,13} {
+    \node[frame] (f\i) at (0.35+0.38*\i,4.55) {};
+  }
+  \draw[kn accel line, kn arrow] (acc.south) -- (1.45,5.5) -| (f13.north);
+  \node[kn note, anchor=north east] at (5.5,4.22) {newest};
+  \node[kn note, anchor=south west, text=knAccelInk] at (-0.02,4.9) {FIFO: 1024 bytes};
+  \node[kn note, anchor=north west, align=left] at (0.0,3.85) {full after 170 frames (425 ms);\\then the oldest is overwritten};
+
+  % ---- step 2: the bus, one byte ---------------------------------------------
+  \fromstep{2}{
+    \node[blk, minimum width=2.2cm, align=center] (mux) at (7.85,5.6) {TCA9548A,\\channel k};
+    \node[blk, minimum width=2.6cm, align=center] (mcu) at (11.85,5.6) {STM32 I2C1,\\400 kHz};
+    \draw[kn accel line, kn strong] (6.0,5.6) -- (mux.west);
+    \draw[kn accel line, kn strong] (mux.east) -- node[kn note, above] {SDA, SCL} (mcu.west);
+    \node[kn note, anchor=north, align=center] at (11.75,4.85) {blocking: the processor\\waits for every byte};
+    % one byte on the bus
+    \foreach \k/\t in {0/d7,1/d6,2/d5,3/d4,4/d3,5/d2,6/d1,7/d0} {
+      \node[bit] at (7.0+0.66*\k,2.55) {\t};
+    }
+    \node[bit, fill=white] at (7.0+0.66*8,2.55) {ack};
+    \draw[kn thin, knInkTwo, |-|] (6.69,2.05) -- (12.6,2.05);
+    \node[kn note, anchor=north] at (9.64,1.95) {one byte = 9 clock pulses = 22.5 µs};
+  }
+
+  % ---- step 3: one read ------------------------------------------------------
+  \fromstep{3}{
+    \node[blk, kn accent, fill=knAccentSoft, minimum width=5.9cm, minimum height=1.45cm, align=left, anchor=west] at (-0.05,1.65)
+      {reading n frames: channel select, FIFO\\length, then the data: 10 + 6n bytes;\\the chip keeps sampling meanwhile};
+    \node[kn note, anchor=north west, align=left] at (6.6,1.2) {37 frames: 232 bytes, 5.2 ms};
+  }
+\end{tikzpicture}
+\end{document}

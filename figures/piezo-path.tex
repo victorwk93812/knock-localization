@@ -1,0 +1,70 @@
+%! steps = 4
+% The piezo path from the disc to the trigger search: the front end on the
+% breadboard, then ADC1, its DMA channel and the circular buffer inside the
+% STM32, then the task that scans each half of the buffer.
+% Sources: firmware/knock-bench/src/piezo.rs (clock, sampling time, ring of
+% 8192 samples = 2048 frames, read in halves), docs/app/collect.md (trigger,
+% timing budget). The numbers are design constants; slides/final/tests checks
+% them against the sources.
+% Steps: 1 disc and front end, 2 ADC, 3 DMA and circular buffer,
+% 4 interrupts and the scan.
+\documentclass{standalone}
+\usepackage{knockfig}
+\begin{document}
+\begin{tikzpicture}[
+    blk/.style={kn box, minimum height=1.25cm},
+    group/.style={draw=knMuted, rounded corners=3pt, kn thin},
+    head/.style={kn note, anchor=south, text=knInkTwo},
+    cell/.style={draw=knPiezo, fill=knPiezoSoft, minimum height=0.5cm, inner sep=0pt, text=knPiezoInk},
+  ]
+  \kncanvas{(-0.1,-0.1)}{(13.9,8.1)}
+
+  % ---- step 1: disc and front end ---------------------------------------
+  \node[head] at (0.7,7.45) {plate};
+  \node[circle, draw=knPiezo, fill=knPiezoSoft, kn strong, minimum size=1.15cm, text=knPiezoInk] (disc) at (0.7,6.55) {disc};
+  \node[kn note, align=center, anchor=north] at (0.7,5.8) {passive:\\no chip};
+  \node[head] at (2.95,7.45) {breadboard};
+  \node[blk, minimum width=2.3cm, align=center] (fe) at (2.95,6.55) {bias, clamps,\\10 kΩ + 1 nF};
+  \draw[kn piezo line, kn arrow] (disc) -- (fe);
+  \node[kn note, align=center, anchor=north] at (2.95,5.8) {one per disc};
+
+  % ---- step 2: the ADC ----------------------------------------------------
+  \fromstep{2}{
+    \draw[group] (4.45,-0.05) rectangle (13.85,7.95);
+    \node[kn note, anchor=north west, text=knInkTwo] at (4.55,7.9) {STM32L475};
+    \node[blk, kn piezo, minimum width=2.7cm, align=center] (adc) at (6.25,6.55) {ADC1, 12 bit:\\A0 A1 A2 A3 A0 …};
+    \draw[kn piezo line, kn arrow] (fe) -- (adc);
+    % one frame: four conversions in turn
+    \foreach \k in {0,...,3} {
+      \node[cell, minimum width=0.62cm] at (5.25+0.66*\k,5.3) {A\k};
+    }
+    \draw[kn thin, knInkTwo, |-|] (4.94,4.88) -- (7.54,4.88);
+    \node[kn note, anchor=north] at (6.24,4.8) {one frame: 10 µs};
+    \node[kn note, anchor=west, align=left] at (7.8,5.1) {2.5 µs per conversion,\\1.25 µs of it sampling:\\400 000 conversions/s};
+  }
+
+  % ---- step 3: DMA and the circular buffer --------------------------------
+  \fromstep{3}{
+    \node[blk, minimum width=2.5cm, align=center] (dma) at (10.1,6.55) {DMA channel: copies\\each result to RAM,\\no processor time};
+    \draw[kn arrow] (adc) -- (dma);
+    % the buffer: 2048 frames, two halves
+    \node[kn note, anchor=south west, text=knInkTwo] at (4.95,3.85) {RAM: circular buffer, 2048 frames = 20.48 ms};
+    \node[cell, minimum width=4.2cm, minimum height=0.75cm] (h1) at (7.15,2.9) {frames 0 … 1023};
+    \node[cell, minimum width=4.2cm, minimum height=0.75cm] (h2) at (11.35,2.9) {frames 1024 … 2047};
+    \draw[kn arrow] (dma.east) -- ++(0.55,0) |- ([xshift=-1pt]h2.north east) ;
+    \draw[kn thin, knInkTwo, -{Stealth[length=4pt]}] (13.3,2.45) arc[start angle=-10, end angle=-170, x radius=4.15cm, y radius=0.32cm];
+    \node[kn note, anchor=north] at (11.45,2.15) {after 2047 it starts again at 0};
+  }
+
+  % ---- step 4: interrupts and the scan -----------------------------------
+  \fromstep{4}{
+    \draw[knAccent, kn strong] (9.25,2.35) -- (9.25,3.4);
+    \node[text=knAccentInk, anchor=south west, inner sep=1pt] at (9.3,3.35) {interrupt: half full};
+    \draw[knAccent, kn strong] (13.45,2.35) -- (13.45,3.4);
+    \node[text=knAccentInk, anchor=south east, inner sep=1pt] at (13.4,3.35) {full};
+    \node[blk, kn accent, fill=knAccentSoft, minimum width=6.4cm, minimum height=1.3cm, align=center] (scan) at (8.0,0.75)
+      {task, woken at each interrupt: copies that\\half and scans it for the trigger: more than\\60 counts off rest, 3 samples in a row};
+    \draw[kn arrow, knAccent] (9.25,2.35) -- (9.25,1.42);
+  }
+\end{tikzpicture}
+\end{document}
