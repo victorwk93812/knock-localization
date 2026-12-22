@@ -1,5 +1,11 @@
 # Progress demo 1: slide deck
 
+> **Frozen since 22 December 2026.** This deck records the talk of 17 December.
+> `data/results.json` and the slides stay as presented. Its number builder and
+> tests read documents that have moved on since, so `build_numbers.py` and
+> `tests/` no longer pass on `main`; run them at commit `54e1a99`. The current
+> deck is [`slides/final/`](../final/README.md).
+
 A reveal.js deck of 15 slides and 8 backup slides. State: 17 December 2026,
 after the assembly, the tests on the plate and the first evaluation of
 Benchmark 1 (16 December). reveal.js, KaTeX and the
