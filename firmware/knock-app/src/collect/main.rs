@@ -8,9 +8,10 @@
 //! and the piezo front end on A0…A3. **Run on battery:** the piezo trigger
 //! does not reject 50/60 Hz interference from a charger. LED2 on = armed.
 //!
-//! **This version has not run on hardware.** Everything under "Timing
-//! budget" and "The accelerometer window" is arithmetic and datasheet; the
-//! `# status` lines report the numbers that decide whether it holds.
+//! Ran on the plate on 21 December 2026 in short check sessions
+//! (`docs/bench/STATUS.md`, "Notes on knock_collect"). "Timing budget" and
+//! "The accelerometer window" are arithmetic and datasheet, with what was
+//! seen where it is known; the `# status` lines report the numbers.
 //!
 //! # Output on the virtual COM port (921600 8N1)
 //!
@@ -18,7 +19,7 @@
 //! # knock_collect 0.3.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
 //! # status sensors=111111111 state=armed knocks=3 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
 //! # status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2573,2548,2500,2470,2500,2500,2531,2500
-//! # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,146 tail=12,12,13,12,12,12,12,13,12
+//! # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,143 tail=12,12,13,12,12,12,12,13,12
 //! # status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 readout_us=268400/271900 align_us=1498 copy_us=1004
 //! # ready
 //! K:1,P2,81234
@@ -53,8 +54,8 @@
 //!   for the trigger (`Trigger::scan`) and copied into the window recorder,
 //!   which so always holds the last 11 ms. Nothing else runs.
 //! - The accelerometers keep sampling into their FIFOs, which are full
-//!   after 365 ms and from then on overwrite their oldest frames: at any
-//!   moment a FIFO holds that sensor's last 365 ms.
+//!   after 357 ms and from then on overwrite their oldest frames: at any
+//!   moment a FIFO holds that sensor's last 357 ms.
 //! - On a piezo trigger the piezo window is completed (10 ms after the
 //!   trigger). From then on the ADC is not needed. 50 ms after the trigger
 //!   the FIFOs are read, one sensor after the other, each sensor's window
@@ -94,7 +95,7 @@
 //! with the byte `0x84`, and `knock_drivers::fifo_header::scan` checks each
 //! one. It takes the newest run of frames with nothing between them, counts
 //! a skip frame, and finds the frames again after bytes that are no frame.
-//! A frame costs 7 bytes instead of 6: 146 frames (365 ms) instead of 170.
+//! A frame costs 7 bytes instead of 6: 143 frames (357 ms) instead of 170.
 //!
 //! Each sensor is read twice in a row:
 //!
@@ -184,16 +185,17 @@
 //! before the FIFO of the last sensor has overwritten the samples from
 //! before the trigger: I8 is read 310 ms after the trigger and needs the
 //! samples from 12.5 ms before it, 337 ms of frames for a module that runs
-//! 4 % fast, of the 365 ms a FIFO holds. A compile-time check keeps that.
+//! 4 % fast, of the 357 ms a FIFO holds. A compile-time check keeps that.
 //!
-//! What is assumed and not measured, each visible in the first run:
+//! What was assumed, each visible in the status lines (seen on 21 December
+//! 2026: `readout_us` 271 400, `proc_us` 1120, `tail` 10 to 12):
 //!
 //! - that header mode works on these modules as the datasheet says, that a
-//!   full FIFO reads as a skip frame and 146 frames, and that the frames
+//!   full FIFO reads as a skip frame and 143 frames, and that the frames
 //!   are whole: `frames`, `skips`, `resyncs`, `broken`, `overreads`;
 //! - that the second read brings the frames of the first read's duration
 //!   and connects to it: `tail` (about 12), and the knock's onset in the
-//!   `I` rows at sample 0 or 1 on every sensor;
+//!   `I` rows at sample 1 or 2 on every sensor;
 //! - the duration of the readout: `readout_us` (about 290 000);
 //! - the period measurement: `period_us` against the rates t05 measured,
 //!   `rate_rejected` = 0;
