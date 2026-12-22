@@ -120,7 +120,7 @@ pub const COLLECT_RETRY: Duration = Duration::from_millis(5);
 pub const TOP_UP_LIMIT: Duration = Duration::from_millis(20);
 
 /// Samples kept per sensor from a readout: what a FIFO holds in header
-/// mode (146) and what arrives while it is read and topped up.
+/// mode (143) and what arrives while it is read and topped up.
 pub const HISTORY: usize = 192;
 
 /// A sensor's sample period is measured over this time: its FIFO, read to

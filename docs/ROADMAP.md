@@ -123,8 +123,7 @@ triggered without a knock: reading the accelerometers while it waited put
 bursts on all four piezo inputs. Pull request #49 keeps the sensor bus silent
 while it waits; it ran in two short check sessions on 21 December, without a
 false knock and with the timing numbers far inside the budget; one ADC
-buffer was lost in about four hours of waiting. One deviation from the
-design: a full FIFO gives 143 frames, not 146. Details:
+buffer was lost in about four hours of waiting. Details:
 [bench/STATUS.md](bench/STATUS.md), "Notes on knock_collect". Items 2 and 3
 are still to do.
 
@@ -185,7 +184,7 @@ the knock (proposal §6.2) is not part of it yet.
 |---|---|---|
 | One-sample spikes on A0, A1, A3: on the plate 221–232 per second, up to 90 counts (t09 of 16 December, `bench/results/2026-12-16_111424_t09_glued.log`); on the breadboard on 10 December about 500 per second, up to about 64 (STATUS.md; that log is not in git) | Piezo trigger, onsets | Triggers ignore them since 10 December; source unknown ([bench/STATUS.md](bench/STATUS.md), notes on t09) |
 | Sensor-bus traffic disturbs the piezo inputs (bursts of 90–190 counts during every accelerometer read, 18 December) | `knock_collect`; any program that reads the accelerometers while sampling the piezos | Avoided in `knock_collect` since pull request #49 (bus silent while armed); the coupling path is not measured |
-| A full accelerometer FIFO gives 143 frames in header mode, not 146 | `knock_collect`: the oldest samples a late sensor can still deliver | Seen on 21 December; the windows were complete. `collect.md` and the compile-time check count with 146 |
+| Events where all four piezo inputs shift together by 50–200 counts with no accelerometer signal (21 December) | `knock_collect`: a recorded knock that nobody made | Undo with `U`; source unknown, nothing rejects them yet ([bench/STATUS.md](bench/STATUS.md), notes on `knock_collect`) |
 | Charger hum on the piezo inputs | Every piezo step | Run on battery; a hum-proof trigger is not planned yet |
 | Clipping of the piezo inputs on hard knocks | Piezo amplitudes as features | Decided by t09 on the plate; a capacitor across each disc is the fallback |
 | Sensor bus uses blocking transfers | Was a risk for the processor time of `knock_collect` | No longer: `knock_collect` reads the sensors only after the piezo window. DMA on this bus has not been retried |

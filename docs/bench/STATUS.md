@@ -366,18 +366,26 @@ here are in `data/` and not in git.
     `rate_rejected=0`.
   - `skips` 9 per knock; `resyncs=0`, `broken=0`, `overreads=0`; `tail` 10
     to 12.
-  - **`frames=143` on all nine sensors at every knock, not the 146
-    `collect.md` expects.** A likely explanation, not checked: 143 frames of
-    7 bytes and the 2-byte skip frame are 1003 bytes, 21 bytes short of
-    1024, and 21 bytes is the largest frame header mode can hold (header,
-    magnetometer, gyroscope, accelerometer); the datasheet says the skip
-    frame comes when the free space falls below the maximum size frame. A
-    full FIFO then holds 143 samples (357 ms), and the compile-time check in
-    `main.rs` counts with 146. At the measured `readout_us` the last sensor
-    still has its window (no `imu_short`).
+  - **`frames=143` on all nine sensors at every knock, not the 146** the
+    design first assumed. It fits the datasheet (§2.5.2.1): overwriting
+    starts when the free space falls below the largest frame, which in header
+    mode is 21 bytes (header, magnetometer, gyroscope, accelerometer), and
+    (1024 − 21) / 7 is 143. A full FIFO holds 143 samples (357 ms). The
+    firmware's constants count with that since 22 December; before, its check
+    for a full FIFO during a period measurement (1010 bytes, now 982) could
+    never apply. No measurement was wrong because of it that we know of
+    (`rate_rejected=0`). The last sensor still has its window.
   - `period_us` before the first knock (one measurement) 2479 to 2589; after
-    ten knocks 2472 to 2575. Changes of up to 15 µs, where `collect.md`
-    expects less than 10.
+    ten knocks 2472 to 2575. Changes of up to 15 µs.
+  - Window placement, from the 18 knocks of the sessions of 21 December with
+    a clear accelerometer signal (`…-183229_main`, `…-223157_main`,
+    `…-224226_main`, `…-224312_main`): the first movement (5 % of the
+    sensor's peak) is at sample 1 or 2 in 148 of 162 windows, at 0 in one and
+    at 3 in 13; the sensors' means lie between 1.3 and 2.0.
+  - **Not explained:** in a few recorded events all four piezo inputs shift
+    together, by 50 to 200 counts (once 600 on P3), for the whole window
+    while the accelerometers show nothing. Nothing rejects them yet; undo
+    them with `U`.
   - `adc_lost=1`, `adc_overruns=1`, `pauses=1` at some moment in the four
     hours between the sessions; not during a session.
   - `# ready` about 0.48 s after each `K` line (the `K` line is sent after

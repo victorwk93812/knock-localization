@@ -526,7 +526,7 @@ impl fmt::Display for Acquisition {
 /// those of the last knock, per sensor I0…I8.
 ///
 /// ```text
-/// # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,146 tail=12,12,13,12,12,12,12,13,12
+/// # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,143 tail=12,12,13,12,12,12,12,13,12
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Fifos {
@@ -544,7 +544,7 @@ pub struct Fifos {
     /// than its level said).
     pub overreads: u32,
     /// Frames in the newest run of the first read (the FIFO as the knock
-    /// left it; a full FIFO holds 146). 0 before the first knock, and for
+    /// left it; a full FIFO holds 143). 0 before the first knock, and for
     /// a sensor that was not read.
     pub frames: [u16; SENSORS],
     /// Frames of the second read (those that arrived during the first).
@@ -558,7 +558,7 @@ impl fmt::Display for Fifos {
             "# status fifo broken={} resyncs={} skips={} overreads={} frames=",
             self.broken, self.resyncs, self.skips, self.overreads
         )?;
-        // A FIFO holds 146 frames; capped at three digits for the length
+        // A FIFO holds 143 frames; capped at three digits for the length
         // of the line.
         comma_list(f, self.frames.iter().map(|&n| u32::from(n.min(999))))?;
         f.write_str(" tail=")?;
@@ -1141,15 +1141,15 @@ mod tests {
         );
         let mut fifos = Fifos {
             skips: 27,
-            frames: [146; SENSORS],
+            frames: [143; SENSORS],
             tail: [12; SENSORS],
             ..Fifos::default()
         };
-        fifos.frames[8] = 145;
+        fifos.frames[8] = 142;
         fifos.tail[2] = 13;
         assert_eq!(
             fifos.to_string(),
-            "# status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=146,146,146,146,146,146,146,146,145 tail=12,12,13,12,12,12,12,12,12"
+            "# status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,142 tail=12,12,13,12,12,12,12,12,12"
         );
         let mut timing = Timing::default();
         timing.late.record(3950);
@@ -1399,21 +1399,21 @@ mod tests {
 
     #[test]
     fn a_window_is_placed_from_the_newest_frame_of_a_readout() {
-        // The first read of an overflowed FIFO (146 frames) and the second
+        // The first read of an overflowed FIFO (143 frames) and the second
         // (12 frames) in one ring; the stamp belongs to the newest of them.
-        let (mut ring, _) = readout_ring(146, 2_000_000, 2_500_000);
+        let (mut ring, _) = readout_ring(143, 2_000_000, 2_500_000);
         let mut out = [Accel::default(); 20];
         // The trigger at sample 10: its window is within the first read.
         assert!(imu_window(&ring, 2_025_000, 4, NOMINAL_PERIOD_NS, &mut out).is_ok());
-        for seq in 146..158 {
+        for seq in 143..155 {
             ring.push(Accel::new(seq, 0, 2048));
         }
-        ring.stamp(2_000_000 + 157 * 2500);
+        ring.stamp(2_000_000 + 154 * 2500);
         let w = imu_window(&ring, 2_025_000, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
         assert_eq!((w.center, w.t0_us), (10, 0));
         // The stamp is up to one period late (the newest frame is older
         // than the level read): the window moves by at most one sample.
-        ring.stamp(2_000_000 + 157 * 2500 + 2499);
+        ring.stamp(2_000_000 + 154 * 2500 + 2499);
         let w = imu_window(&ring, 2_025_000, 4, NOMINAL_PERIOD_NS, &mut out).unwrap();
         assert_eq!((w.center, w.t0_us), (9, -1));
         // A trigger whose pre-trigger samples the FIFO had already
@@ -1426,7 +1426,7 @@ mod tests {
         assert_eq!(
             imu_window(
                 &ring,
-                2_000_000 + 145 * 2500,
+                2_000_000 + 142 * 2500,
                 4,
                 NOMINAL_PERIOD_NS,
                 &mut out
@@ -1464,9 +1464,9 @@ mod tests {
         assert!(!rate.add(RATE_MIN_FRAMES - 1, 97_500));
         assert!(rate.add(RATE_MIN_FRAMES, 100_000));
         let before = rate;
-        // A FIFO that was full, read as if it had counted: 146 frames in
+        // A FIFO that was full, read as if it had counted: 143 frames in
         // 600 ms.
-        assert!(!rate.add(146, 600_000));
+        assert!(!rate.add(143, 600_000));
         // A sensor that stopped: 40 frames in 300 ms.
         assert!(!rate.add(40, 300_000));
         // 6 % fast and 6 % slow.

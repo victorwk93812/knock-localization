@@ -29,11 +29,14 @@
 //! one, and find the frames again after bytes it cannot read
 //! ([`Scan::resyncs`]).
 //!
-//! A FIFO of 1024 bytes holds 146 frames of 7 bytes (365 ms at 400 Hz).
+//! A FIFO of 1024 bytes holds 143 frames of 7 bytes (357 ms at 400 Hz), not
+//! the 146 that would fit: the chip starts to overwrite once the free space
+//! falls below its largest frame ([`MAX_FRAME_LEN`], datasheet §2.5.2.1).
+//! Seen on all nine modules on 21 December 2026.
 //!
-// UNVERIFIED on hardware: the header values are the datasheet's; where the
-// skip frame appears, and what a readout of an overflowing FIFO begins with,
-// have not been observed yet. `scan` does not depend on either.
+// On the board (21 December 2026) the first read of a full FIFO held one skip
+// frame and 143 regular ones, without a resync or an over-read. `scan` does
+// not depend on that.
 
 use crate::Accel;
 
@@ -57,14 +60,20 @@ pub const SKIP_FRAME_LEN: usize = 2;
 /// Length of an input-config frame with its header, in bytes.
 pub const INPUT_CONFIG_FRAME_LEN: usize = 2;
 
-/// Regular frames a FIFO of 1024 bytes holds in this mode.
-pub const CAPACITY_FRAMES: usize = crate::bmi160::FIFO_CAPACITY / FRAME_LEN;
+/// The largest frame of this mode, in bytes: the header, magnetometer (8),
+/// gyroscope (6) and accelerometer (6). The chip's limits are counted in it,
+/// whichever sensors are written to the FIFO.
+pub const MAX_FRAME_LEN: usize = 1 + 8 + 6 + Accel::WIRE_LEN;
+
+/// Regular frames a FIFO of 1024 bytes holds in this mode: it overwrites its
+/// oldest data once less than [`MAX_FRAME_LEN`] is free (datasheet §2.5.2.1).
+pub const CAPACITY_FRAMES: usize = (crate::bmi160::FIFO_CAPACITY - MAX_FRAME_LEN) / FRAME_LEN;
 
 /// FIFO_LENGTH at or above which the FIFO has, or may have, overflowed: less
-/// than two frames of room are left (the "FIFO full" condition of datasheet
-/// §2.6.12). A count of frames taken from such a level is not a count of
+/// than two frames of the largest kind fit (the "FIFO full" condition of
+/// datasheet §2.6.12). A count of frames taken from such a level is not a count of
 /// the frames that arrived.
-pub const FULL_LEVEL_BYTES: u16 = (crate::bmi160::FIFO_CAPACITY - 2 * FRAME_LEN) as u16;
+pub const FULL_LEVEL_BYTES: u16 = (crate::bmi160::FIFO_CAPACITY - 2 * MAX_FRAME_LEN) as u16;
 
 /// Regular frames in a row, each where the one before ends, that [`scan`]
 /// asks for before it takes up the frames again after unreadable bytes.
@@ -294,8 +303,12 @@ mod tests {
         assert_eq!(HEADER_SENSORTIME, (0b01 << 6) | (0b0001 << 2));
         assert_eq!(HEADER_INPUT_CONFIG, (0b01 << 6) | (0b0010 << 2));
         assert_eq!(FRAME_LEN, 7);
-        assert_eq!(CAPACITY_FRAMES, 146);
-        assert_eq!(FULL_LEVEL_BYTES, 1010);
+        assert_eq!(MAX_FRAME_LEN, 21);
+        // As seen on the board.
+        assert_eq!(CAPACITY_FRAMES, 143);
+        assert_eq!(FULL_LEVEL_BYTES, 982);
+        // The level of a full FIFO is recognised as one.
+        assert!(CAPACITY_FRAMES * FRAME_LEN >= usize::from(FULL_LEVEL_BYTES));
     }
 
     #[test]
@@ -324,14 +337,13 @@ mod tests {
 
     #[test]
     fn a_skip_frame_in_front_is_counted_and_left_out() {
-        // What the datasheet describes for a FIFO that overflowed: the skip
-        // frame first, then 146 frames: 1024 bytes.
+        // A FIFO that overflowed: the skip frame first, then 143 frames.
         let mut bytes = vec![HEADER_SKIP, 0xFF];
-        bytes.extend(frames(100..246));
-        assert_eq!(bytes.len(), 1024);
+        bytes.extend(frames(100..243));
+        assert_eq!(bytes.len(), 1003);
         let scan = scan(&bytes);
         assert_eq!(scan.len(), CAPACITY_FRAMES);
-        assert_eq!(xs(&scan), (100..246).collect::<Vec<i16>>());
+        assert_eq!(xs(&scan), (100..243).collect::<Vec<i16>>());
         assert_eq!((scan.skip_frames, scan.skipped), (1, 255));
         assert_eq!((scan.resyncs, scan.dropped), (0, 0));
         assert_eq!(scan.end, End::Whole);
