@@ -37,6 +37,8 @@ import re
 import sys
 from pathlib import Path
 
+from import_b2 import best_method
+
 DECK = Path(__file__).resolve().parents[1]
 REPO = DECK.parents[1]
 LOGS = REPO / "docs" / "bench" / "results"
@@ -1834,6 +1836,11 @@ def calc_final(design: dict, logs: dict, acq: dict, idle: dict, t10: dict, b1: d
     return {"piezo": piezo, "bus": bus, "idle": idle_c, "t10": t10_c, "b1_runs": runs_b1}
 
 
+#: Column heads of the result table on slide 21; `robust:<set>` is headed by
+#: the name of its set.
+B2_SPLITS = {"random": "known points", "leave-points-out": "unseen points", "leave-person-out": "unseen person", "robust": "another set"}
+
+
 def b2_view(b2: dict, docs: dict) -> dict | None:
     """What the Benchmark 2 slides show, from the imported results."""
     e = b2["evaluate"]
@@ -1843,12 +1850,36 @@ def b2_view(b2: dict, docs: dict) -> dict | None:
     methods = []
     for split in e["splits"].values():
         methods += [m for m in split["methods"] if m not in methods]
-    lpo = e["splits"].get("leave-points-out", {}).get("methods", {})
-    learned = {m: v for m, v in lpo.items() if m not in ("floor", "b1") and v["median_cm"] is not None}
-    best = min(learned, key=lambda m: learned[m]["median_cm"]) if learned else None
-    return {"splits": splits, "methods": methods, "best_leave_points_out": best, "knocks": e["knocks"],
-            "sessions": e["sessions"], "persons": sorted({s["person"] for s in e["sessions"]}),
+    best = best_method(e["splits"]["leave-points-out"]["methods"])
+    if e["error_map"]["method"] != best:
+        raise SourceError("data/b2/evaluate.json: the error map is not that of the best method; import again")
+    return {"splits": splits, "split_labels": [B2_SPLITS.get(s, s.removeprefix("robust:")) for s in splits],
+            "methods": methods, "best_leave_points_out": best, "knocks": e["knocks"],
+            "sessions": e["sessions"], "persons": sorted({s["person"] or "unknown" for s in e["sessions"]}),
             "sets": sorted({s["set"] for s in e["sessions"]})}
+
+
+def b2_data_text(view: dict) -> str:
+    """"525 knocks, 1 session, 1 person (A)"."""
+    sessions, persons = len(view["sessions"]), view["persons"]
+    return (f"{thousands(view['knocks'])} knocks, {sessions} session{'' if sessions == 1 else 's'}, "
+            f"{len(persons)} {'person' if len(persons) == 1 else 'people'} ({', '.join(persons)})")
+
+
+def b2_none_text(splits: dict) -> str:
+    """The largest share of knocks without an estimate, and where."""
+    share, method, split = max((m["no_estimate_share"], name, s) for s, e in splits.items() for name, m in e["methods"].items())
+    if share == 0:
+        return "Every knock got an estimate."
+    return f"Without an estimate: at most {100 * share:.1f} % of the knocks ({method}, {B2_SPLITS.get(split, split.removeprefix('robust:'))})."
+
+
+def b2_skipped_text(skipped: dict) -> str:
+    """The splits that were not formed, each with the reason `locate` gave."""
+    if not skipped:
+        return "Every split was formed."
+    parts = [f"{B2_SPLITS.get(s, s.removeprefix('robust:'))} ({why.removesuffix(' (or no main set)')})" for s, why in skipped.items()]
+    return "Not formed: " + "; ".join(parts) + "."
 
 
 def display_final(acq: dict, cf: dict, t10: dict, b1: dict, mf: dict, b2: dict, b2docs: dict, view: dict | None, fixed: dict) -> dict:
@@ -2016,8 +2047,9 @@ def display_final(acq: dict, cf: dict, t10: dict, b1: dict, mf: dict, b2: dict, 
         lpo = e["splits"]["leave-points-out"]["methods"]
         d.update({
             "b2r.knocks": str(view["knocks"]),
-            "b2r.sessions": str(len(view["sessions"])),
-            "b2r.persons": " and ".join(view["persons"]),
+            "b2r.data": b2_data_text(view),
+            "b2r.none": b2_none_text(e["splits"]),
+            "b2r.skipped": b2_skipped_text(e["skipped"]),
             "b2r.best": best or "none",
             "b2r.best_median": f"{lpo[best]['median_cm']:.2f}" if best else "–",
             "b2r.best_p90": f"{lpo[best]['p90_cm']:.2f}" if best else "–",

@@ -13,8 +13,9 @@ reduced copy to data/b2/evaluate.json: per split and method the error
 estimate and the fitted wave speed of 2c; the feature summary; per session
 only its set, person tag, tool, force and knock count. Session directory
 names are left out (docs/app/benchmark2-guide.md, section 8: the outputs are
-not committed as they are). It copies the three figures of the
-leave-points-out split (heatmap, cdf, scatter) to media/b2/.
+not committed as they are). For the method with the smallest median error on
+the leave-points-out split it also keeps the error at every knock point: the
+deck draws its error map (slide 21) from them. No figure is copied.
 
 `live-eval` reads live_eval.json (or live_eval_replay.json) and writes
 data/b2/live_eval.json: the method, the score and the counts, without the
@@ -40,6 +41,8 @@ DATA = DECK / "data" / "b2"
 MEDIA = DECK / "media" / "b2"
 TAG = "slides/final/tools/import_b2.py"
 SPLIT = "leave-points-out"
+#: Rows that are references, not candidates for the best method.
+REFERENCES = ("floor", "b1")
 METRICS = ("knocks", "estimated", "no_estimate", "no_estimate_share", "mean_cm", "median_cm", "p90_cm",
            "zone_accuracy", "zone_accuracy_all")
 
@@ -75,10 +78,27 @@ def _refuse_synthetic_text(folder: Path, name: str) -> None:
         raise ImportError_(f"{name} says SYNTHETIC DATA: not imported")
 
 
+def best_method(methods: dict) -> str | None:
+    """The method with the smallest median error in one split; `methods` is
+    {name: metrics}. None if no method has an estimate."""
+    medians = {name: m["median_cm"] for name, m in methods.items() if name not in REFERENCES and m.get("median_cm") is not None}
+    return min(medians, key=medians.get) if medians else None
+
+
+def error_map(methods: dict) -> dict:
+    """What slide 21 draws: per knock point the median error of the method
+    that is best on the unseen points (null: no estimate at that point)."""
+    best = best_method({name: m["metrics"] for name, m in methods.items()})
+    rows = methods[best]["per_point"] if best else []
+    return {"method": best, "points": [{k: p[k] for k in ("x_cm", "y_cm", "knocks", "no_estimate", "median_cm")} for p in rows]}
+
+
 def reduce_evaluate(data: dict) -> dict:
     _refuse_synthetic(data, "results.json")
     if data.get("format_version") != 1 or "splits" not in data:
         raise ImportError_("results.json is not an output of `locate evaluate` (format 1)")
+    if SPLIT not in data["splits"]:
+        raise ImportError_(f"results.json has no {SPLIT} split ({data.get('skipped', {}).get(SPLIT, 'not formed')}): the slides are about it")
     splits = {}
     for split, entry in data["splits"].items():
         methods = {}
@@ -93,7 +113,7 @@ def reduce_evaluate(data: dict) -> dict:
     cfg = data.get("config", {})
     return {
         "imported_by": TAG,
-        "what": "locate evaluate, reduced: no session names, no per-point tables, no predictions",
+        "what": "locate evaluate, reduced: no session names, no predictions; errors per knock point only for the best method on unseen points",
         "synthetic": False,
         "format_version": 1,
         "knocks": data["knocks"],
@@ -104,6 +124,7 @@ def reduce_evaluate(data: dict) -> dict:
         "feature_summary": data.get("feature_summary"),
         "quantization_floor_cm": data.get("quantization_floor_cm"),
         "splits": splits,
+        "error_map": error_map(data["splits"][SPLIT]["methods"]),
         "skipped": data.get("skipped", {}),
     }
 
@@ -113,6 +134,8 @@ def reduce_live_eval(data: dict) -> dict:
     if data.get("kind") != "knock-locate-live-eval":
         raise ImportError_("not a result of `locate live-eval`")
     model = data["model"]
+    if data.get("session") in model.get("sessions", []):
+        raise ImportError_("live_eval.json: the model was trained on the very knocks it is scored on: not a result, not imported")
     return {
         "imported_by": TAG,
         "what": "locate live-eval, reduced: no trials, no file names",
@@ -139,12 +162,6 @@ def import_evaluate(folder: Path) -> list[Path]:
     reduced = reduce_evaluate(data)
     written = [DATA / "evaluate.json"]
     write_json(written[0], reduced)
-    MEDIA.mkdir(parents=True, exist_ok=True)
-    for kind in ("heatmap", "cdf", "scatter"):
-        source = folder / f"{kind}_{SPLIT}.png"
-        if source.exists():
-            shutil.copyfile(source, MEDIA / source.name)
-            written.append(MEDIA / source.name)
     return written
 
 

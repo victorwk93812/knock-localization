@@ -45,17 +45,17 @@
         <p class="math-anchor fragment">
           <span class="name">Targets, and where we stand.</span>
           Benchmark 1: at least {{design.accuracy_pct}}&nbsp;% of knocks near the cell centres in the right zone. Best run: {{run.dec18_a_clf.pct}}&nbsp;% at the centres with a trained classifier; {{run.dec18_b_rule.pct}}&nbsp;% and {{run.dec18_b_clf.pct}}&nbsp;% for knocks anywhere in a cell.
-          Benchmark 2: median error at most {{design.b2_target_cm}}&nbsp;cm. <span data-without="b2.evaluate">Not measured yet.</span><span data-needs="b2.evaluate">Best on unseen points: {{b2r.best_median}}&nbsp;cm ({{b2r.best}}).</span>
+          Benchmark 2: median error at most {{design.b2_target_cm}}&nbsp;cm. <span data-without="b2.evaluate">No result in the deck yet.</span><span data-needs="b2.evaluate">Best on unseen points: {{b2r.best_median}}&nbsp;cm ({{b2r.best}}).</span>
           Knock to screen: at most {{design.latency_ms}}&nbsp;ms. Not measured.
         </p>
       </div>
       <figure class="photo single" data-photo="knock.jpg" data-optional data-what="a knock in progress"></figure>
     </div>
-    <p class="status-line"><span class="meas">Measured:</span> the Benchmark 1 runs. <span class="notrun">Not run:</span> latency (T12)<span data-without="b2.evaluate">, Benchmark 2 on real knocks</span>.</p>
+    <p class="status-line"><span class="meas">Measured:</span> the Benchmark 1 runs<span data-needs="b2.evaluate">; Benchmark 2 offline, on {{b2r.data}}</span>. <span class="notrun">Not run:</span> latency (T12).<span data-without="b2.evaluate" class="notrun"> Not imported yet: Benchmark 2.</span></p>
     <aside class="notes">
       Table: proposal §1, copied by build_numbers.py. Targets: proposal §7.4.
       Benchmark 1 numbers: slides 13 to 15. The {{run.dec18_a_clf.pct}} % is the classifier on 18 December, knocks on the sensor marks; one person, one session of {{cl.knocks}} knocks (docs/app/benchmark1.md, "Live on 18 December 2026"; the session files are not in the repository).
-      Benchmark 2: the pipeline is merged and tested on synthetic data. Real numbers appear here only after tools/import_b2.py has imported the output of locate evaluate.
+      Benchmark 2: numbers appear here only after tools/import_b2.py has imported the output of locate evaluate.
       The latency target was never measured end to end; the computed budget is in the backup.
     </aside>
   </section>
@@ -577,7 +577,7 @@
         </ol>
       </div>
     </div>
-    <p class="status-line"><span class="ana">Written and tested</span> on synthetic data. <span data-without="b2.evaluate" class="notrun">Not run on real knocks yet.</span><span data-needs="b2.evaluate" class="meas">Run on {{b2r.knocks}} real knocks.</span></p>
+    <p class="status-line"><span class="ana">Written and tested</span> on synthetic data. <span data-without="b2.evaluate" class="notrun">Results on real knocks: not imported yet.</span><span data-needs="b2.evaluate" class="meas">Run on real knocks: {{b2r.data}}.</span></p>
     <aside class="notes">
       Source: proposal §6 and §7; docs/app/benchmark2.md (methods, splits, floor); docs/app/benchmark2-live.md (the accelerometer-only 2d methods).
       Floor: the centre of the knocked cell; on the 7 × 5 grid mean {{b2.floor_mean}} cm, median {{b2.floor_median}} cm; {{b2.floor_even}} cm mean for knocks spread evenly. The target of {{design.b2_target_cm}} cm needs more than a zone.
@@ -590,27 +590,24 @@
   <section id="b2-results">
     <h2>Benchmark 2 results: median error (90th percentile) in cm, per method and split</h2>
     <div data-without="b2.evaluate">
-      <p class="todo-slot">Not run yet. This slide fills itself from <code>locate evaluate</code> through <code>tools/import_b2.py evaluate</code>.</p>
-      <div class="b2figs" style="margin-top: 26px;">
-        <figure class="b2fig" data-file="cdf_leave-points-out.png" data-what="error CDF, leave-points-out"><figcaption>Error distribution, unseen points</figcaption></figure>
-        <figure class="b2fig" data-file="heatmap_leave-points-out.png" data-what="error by knock point"><figcaption>Median error per knock point</figcaption></figure>
-        <figure class="b2fig" data-file="scatter_leave-points-out.png" data-what="estimate against truth"><figcaption>Estimates against the true points</figcaption></figure>
-      </div>
+      <p class="todo-slot">Not imported yet. This slide fills itself from <code>locate evaluate</code> through <code>tools/import_b2.py evaluate</code>.</p>
+      <svg class="bars" data-chart="b2map" style="display: block; width: 780px; margin: 24px auto 0;"></svg>
     </div>
-    <div data-needs="b2.evaluate">
+    <div class="b2res" data-needs="b2.evaluate">
       <table class="tight" data-table="b2"></table>
-      <div class="b2figs low" style="margin-top: 14px;">
-        <figure class="b2fig" data-file="cdf_leave-points-out.png" data-what="error CDF, leave-points-out"><figcaption>Error distribution, unseen points</figcaption></figure>
-        <figure class="b2fig" data-file="heatmap_leave-points-out.png" data-what="error by knock point"><figcaption>Median error per knock point</figcaption></figure>
-        <figure class="b2fig" data-file="scatter_leave-points-out.png" data-what="estimate against truth"><figcaption>Estimates against the true points</figcaption></figure>
-      </div>
+      <figure>
+        <figcaption><b>{{b2r.best}}</b>, the best on unseen points: median error at each knock point, cm</figcaption>
+        <svg class="bars" data-chart="b2map"></svg>
+      </figure>
     </div>
-    <p class="status-line" data-without="b2.evaluate"><span class="notrun">Not run:</span> no real session has been evaluated. No synthetic figure is shown as a result.</p>
-    <p class="status-line" data-needs="b2.evaluate"><span class="meas">Measured:</span> {{b2r.knocks}} knocks, {{b2r.sessions}} sessions, person {{b2r.persons}}. Best on unseen points: {{b2r.best}}, {{b2r.best_median}}&nbsp;cm; target {{design.b2_target_cm}}&nbsp;cm.</p>
+    <p class="status-line" data-without="b2.evaluate"><span class="notrun">Not imported:</span> no result is shown yet. No synthetic figure is shown as a result.</p>
+    <p class="status-line" data-needs="b2.evaluate"><span class="meas">Measured:</span> {{b2r.data}}. Best on unseen points: {{b2r.best}}, {{b2r.best_median}}&nbsp;cm; target {{design.b2_target_cm}}&nbsp;cm. {{b2r.none}} {{b2r.skipped}}</p>
     <aside class="notes">
-      Source: the output of python -m locate evaluate (docs/app/benchmark2-guide.md section 7), reduced by slides/final/tools/import_b2.py into slides/final/data/b2/evaluate.json and media/b2/ (no session names), then tools/build_numbers.py.
-      Until then this slide shows placeholders. The guides' example figures are synthetic and are not shown here.
-      When the results are in: say which split the {{design.b2_target_cm}} cm target is about (leave-points-out), compare with b1 and the floor rows, and say which methods gave no estimate for how many knocks.
+      Source: the output of python -m locate evaluate (docs/app/benchmark2-guide.md section 7), reduced by slides/final/tools/import_b2.py into slides/final/data/b2/evaluate.json (no session names), then tools/build_numbers.py. Until then this slide shows a placeholder. The guides' example figures are synthetic and are not shown here.
+      Columns: "known points" = random folds, the test points were also trained on; "unseen points" = leave-points-out, the split the {{design.b2_target_cm}} cm target is about; "unseen person" = leave-person-out; any other column = trained on the main set, tested on the set of that name. Knocks without an estimate are not in the errors; the last line gives the largest share of them in any cell of the table.
+      Rows: floor = a perfect zone answer, b1 = Benchmark 1; both are references. The bold row is the best method on unseen points.
+      Map: that method on the unseen-points split. Every point was left out of the training of the model that is tested on it. Teal is within the target, coral beyond it. The numbers are medians over the knocks at that point; the breadboard edge is at the bottom.
+      Say how many people knocked, and which splits could not be formed (last line of the slide).
     </aside>
   </section>
 
@@ -620,25 +617,31 @@
     <div class="demo-row">
       <div>
         <ol>
-          <li>Benchmark 1: a knock on each sensor mark; the avatar answers with that zone's action.</li>
-          <li>A knock between two marks: the answer may be the neighbour.</li>
-          <li data-needs="b2.live_eval">Benchmark 2: the estimated position on the plate drawing.</li>
+          <li><b>Benchmark 2:</b> a knock anywhere on the plate; the window shows the estimated point.</li>
+          <li><b>A new position:</b> a knock where the model was never trained.</li>
+          <li><b>Benchmark 1, short:</b> a knock on a sensor mark; the avatar answers with that zone's action.</li>
         </ol>
         <p class="math-anchor" style="font-size: 22px; margin-top: 30px;">
-          <span class="name">Settings on the board.</span>
-          knock_live, peak feature, trigger {{b1.now_thr}}&nbsp;mg, ratio {{b1.now_ratio}}, the T7 gains.
+          <span class="name">What is known.</span>
+          The live window has run on the board with a model from person A's 525 knocks.
+          <span data-without="b2.live_eval">No live error has been measured yet.</span><span data-needs="b2.live_eval">Live error: median {{b2l.median}}&nbsp;cm over {{b2l.knocks}} knocks ({{b2l.method}}).</span>
         </p>
       </div>
-      <figure class="photo" data-photo="avatar.jpg" data-what="laptop screen during a knock"><figcaption>Photo to take: the avatar answering a knock</figcaption></figure>
+      <figure class="photo" data-photo="avatar.jpg" data-what="laptop screen during a knock"><figcaption>Photo to take: the screen answering a knock</figcaption></figure>
     </div>
     <div class="demo-slot" data-video="media/demo.mp4"></div>
     <aside class="notes">
-      The demo runs the default build of knock_live (docs/app/benchmark1.md). VERIFY before the demo which build is on the board: read the start-up line, it ends in feature=peak.
-      The classifier can be shown with knock_live.py --classifier (host/live/README.md); say that it is a trained method.
-      Benchmark 2 live (locate live, docs/app/benchmark2-live.md) needs knock_collect on the board and a trained model; it has not run on the board. The third line appears only once a live-eval result has been imported.
-      Expect misses near borders: about one in four (slide 15).
-      Without the board, knock_live.py --sim works from the keyboard: say that it is the simulation. A recording at slides/final/media/demo.mp4 shows a player here.
-      Laptop on battery: the charger puts 60 Hz on the piezo inputs.
+      Two programs, one board: Benchmark 2 needs knock_collect, Benchmark 1 needs knock_live. Flash once, between the two parts. Only one laptop program can have the serial port. Laptop on battery: the charger puts 60 Hz on the piezo inputs.
+      BEFORE THE TALK. From firmware/: cargo run --release -p knock-app --bin knock_collect. When the log says 9 of 9 sensors ready: Ctrl-C, then press the black reset button once.
+      From host/: uv run python -m locate live --port /dev/ttyACM0 --model ../data/locate/model.npz --fullscreen (put in the name of the model file). Knock once to see that it answers, then C clears the trail.
+      PART 1, Benchmark 2, the main part. Three or four knocks anywhere, one at a time: wait for LED2 before each. The point appears about 0.7 s after the knock by design (0.3 s readout on the board, 0.4 s of raw samples on the cable). Amber frame, NO ESTIMATE: read the reason aloud and knock again.
+      Then the new position: x = 0, y = 2 cm. It is 2 cm from the nearest point both of the 35-point grid and of the 24 centres between its points. VERIFY that the points of the model on show do not include it. Say where you knock before you knock.
+      Do not promise a number: no live error had been measured when this was written. The offline error on unseen points is on slide 21.
+      SWITCH. Q closes the window. From firmware/: cargo run --release -p knock-app --bin knock_live. Read its first line: it must end in feature=peak.
+      PART 2, Benchmark 1, short. From host/: uv run live/knock_live.py --port /dev/ttyACM0 --fullscreen. Two or three knocks on sensor marks, then one between two marks: the answer may be the neighbour. Settings: peak, trigger {{b1.now_thr}} mg, ratio {{b1.now_ratio}}, the T7 gains. Away from the marks about one knock in four goes wrong (slide 15).
+      FALLBACK. Part 1 does not answer: press reset, wait for LED2. Still nothing: replay a rehearsal, uv run python -m locate live --replay ../data/locate/live/<date_time>.log --model ../data/locate/model.npz (every live run writes such a log); say that it is a recording. A film at slides/final/media/demo.mp4 shows a player here.
+      Flashing for part 2 fails or time is short: leave part 2 out, slides 13 to 15 cover it. Or uv run live/knock_live.py --sim --fullscreen, keys 1 to 9; say that it is the simulation.
+      Sources of the commands: docs/app/benchmark2-live.md, docs/app/benchmark2-guide.md section 2.3, docs/app/benchmark1.md; the window of Benchmark 1: host/live/README.md.
     </aside>
   </section>
 
@@ -865,7 +868,7 @@
       <figure class="b2fig" data-file="live_eval_hist.png" data-what="error histogram"><figcaption>Error histogram</figcaption></figure>
     </div>
     <aside class="notes">
-      Source: docs/app/benchmark2-live.md, "live-eval"; imported by tools/import_b2.py live-eval into data/b2/live_eval.json and media/b2/. Until then: placeholders. Nothing of locate live has run on the board.
+      Source: docs/app/benchmark2-live.md, "live-eval"; imported by tools/import_b2.py live-eval into data/b2/live_eval.json and media/b2/. Until then: placeholders. locate live has run on the board (slide 22); its error at known points has not been measured.
     </aside>
   </section>
 

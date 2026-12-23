@@ -386,7 +386,7 @@ def test_open_slots_say_what_they_wait_for(results):
     html = (DECK / "index.html").read_text(encoding="utf-8")
     assert "TODO after first run" not in html
     slots = re.findall(r'class="todo-slot[^"]*"[^>]*>([^<]*)<', html)
-    assert slots and all("Not run yet" in slot for slot in slots)
+    assert slots and all(slot.startswith(("Not run yet", "Not imported yet")) for slot in slots)
     # the latency is still not measured: no value for it apart from the budget
     assert not [k for k in results["display"] if "latency" in k and not k.startswith("design.")]
 
@@ -635,7 +635,9 @@ import import_b2  # noqa: E402
 def _evaluate_output(synthetic: bool) -> dict:
     metrics = {"knocks": 10, "estimated": 9, "no_estimate": 1, "no_estimate_share": 0.1, "mean_cm": 2.0, "median_cm": 1.5,
                "p90_cm": 3.0, "zone_accuracy": 0.9, "zone_accuracy_all": 0.8}
-    method = {"folds": [{"fold": "fold 0", "v_eff_m_s": 330.0}], "failures": [], "metrics": metrics, "per_point": [{"x": 1}]}
+    method = {"folds": [{"fold": "fold 0", "v_eff_m_s": 330.0}], "failures": [], "metrics": metrics, "per_point": [
+        {"x_cm": -12.0, "y_cm": 8.0, "knocks": 5, "no_estimate": 0, "mean_cm": 2.0, "median_cm": 1.5, "bias_x_cm": 0.1, "bias_y_cm": 0.1},
+        {"x_cm": 0.0, "y_cm": 8.0, "knocks": 5, "no_estimate": 5, "mean_cm": None, "median_cm": None, "bias_x_cm": None, "bias_y_cm": None}]}
     return {
         "format_version": 1, "synthetic": synthetic, "notice": "SYNTHETIC DATA" if synthetic else "", "knocks": 10,
         "sessions": [{"name": "20261219-101010_main", "set": "main", "person": "A", "tool": "fingertip", "force": "medium", "knocks": 10, "synthetic": synthetic}],
@@ -687,6 +689,39 @@ def test_live_eval_refuses_a_model_trained_on_synthetic_sessions():
         import_b2.reduce_live_eval(live)
     live["model"]["synthetic"] = False
     assert "20261219" not in json.dumps(import_b2.reduce_live_eval(live))
+    # a recorded training session, replayed through the model it trained
+    with pytest.raises(import_b2.ImportError_, match="very knocks"):
+        import_b2.reduce_live_eval({**live, "session": "20261219-101010_main"})
+    assert import_b2.reduce_live_eval({**live, "session": "20261223-200000_live-eval"})["method"] == "2c"
+
+
+def test_import_keeps_the_points_of_the_best_method_only():
+    data = _evaluate_output(False)
+    methods = data["splits"]["leave-points-out"]["methods"]
+    methods["2a"] = json.loads(json.dumps(methods["2c"]))
+    methods["2a"]["metrics"]["median_cm"] = 1.2
+    methods["2a"]["per_point"][0]["median_cm"] = 1.1
+    methods["floor"] = {**methods["floor"], "metrics": {**methods["floor"]["metrics"], "median_cm": 0.5}}   # a reference is never the best
+    out = import_b2.reduce_evaluate(data)
+    assert out["error_map"] == {"method": "2a", "points": [
+        {"x_cm": -12.0, "y_cm": 8.0, "knocks": 5, "no_estimate": 0, "median_cm": 1.1},
+        {"x_cm": 0.0, "y_cm": 8.0, "knocks": 5, "no_estimate": 5, "median_cm": None}]}
+    data["splits"] = {"random": data["splits"]["leave-points-out"]}
+    with pytest.raises(import_b2.ImportError_, match="no leave-points-out split"):
+        import_b2.reduce_evaluate(data)
+
+
+def test_the_slide_counts_sessions_and_people_and_names_the_missing_splits():
+    one = {"knocks": 10, "sessions": [{}], "persons": ["A"]}
+    assert bn.b2_data_text(one) == "10 knocks, 1 session, 1 person (A)"
+    assert bn.b2_data_text({**one, "sessions": [{}] * 3, "persons": ["A", "B"]}) == "10 knocks, 3 sessions, 2 people (A, B)"
+    skipped = {"leave-person-out": "fewer than two people in the main set", "robust": "no set besides 'main' (or no main set)"}
+    assert bn.b2_skipped_text(skipped) == ("Not formed: unseen person (fewer than two people in the main set); "
+                                           "another set (no set besides 'main').")
+    assert bn.b2_skipped_text({}) == "Every split was formed."
+    splits = {"random": {"methods": {"2a": {"no_estimate_share": 0.0}}}, "robust:later": {"methods": {"2c": {"no_estimate_share": 0.021}}}}
+    assert bn.b2_none_text(splits) == "Without an estimate: at most 2.1 % of the knocks (2c, later)."
+    assert bn.b2_none_text({"random": splits["random"]}) == "Every knock got an estimate."
 
 
 def test_import_drops_session_names_and_tables():
@@ -706,7 +741,7 @@ def test_the_deck_builds_with_imported_results(monkeypatch, tmp_path):
     built = bn.build()
     d = built["display"]
     assert built["b2_view"]["best_leave_points_out"] == "2c"
-    assert (d["b2r.best"], d["b2r.best_median"], d["b2r.knocks"], d["b2r.persons"]) == ("2c", "1.50", "10", "A")
+    assert (d["b2r.best"], d["b2r.best_median"], d["b2r.knocks"], d["b2r.data"]) == ("2c", "1.50", "10", "10 knocks, 1 session, 1 person (A)")
     html = (DECK / "index.html").read_text(encoding="utf-8")
     keys = set(re.findall(r"\{\{\s*(b2r\.[\w.]+)\s*\}\}", html))
     assert keys and keys <= set(d)
