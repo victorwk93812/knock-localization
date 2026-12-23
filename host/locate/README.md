@@ -14,9 +14,10 @@ known points. Full description:
 Laptop only. Only `live` and `live-eval` with `--port` touch the board, and
 they only read its serial port.
 
-> **No real session has been through this code yet.** It was written against
-> dataset format version 1 and a synthetic generator. Synthetic results prove
-> the code, not the method.
+> Synthetic results prove the code, not the method. Every result says whether
+> its sessions were recorded from the board: `synthetic` is true if any was
+> generated, simulated or replayed, false if all came from a serial port,
+> null if `session.json` does not tell (`knockset.synthetic_mark`).
 
 ## Run
 

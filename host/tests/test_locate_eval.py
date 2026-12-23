@@ -261,3 +261,23 @@ def test_command_line_features_and_errors(tmp_path, capsys):
     assert "unknown method" in capsys.readouterr().err
     with pytest.raises(SystemExit):
         locate_cli.main(["features", str(session), "--out", str(target), "--gains", "1,2"], out=out)
+
+
+def test_results_carry_the_origin_of_every_session(tmp_path):
+    real = helpers.with_origin(helpers.session(tmp_path, name="a_main", knocks_per_point=1), source="/dev/ttyACM0", person="A")
+    sim = helpers.with_origin(helpers.session(tmp_path, name="b_main", knocks_per_point=1), source="simulation", person="A")
+    unmarked = helpers.with_origin(helpers.session(tmp_path, name="c_main", knocks_per_point=1))
+    cfg = evaluation.EvalConfig(folds=3, methods=("b1",))
+
+    def results(*paths):
+        return evaluation.run(knockset.load(paths), cfg).results
+
+    alone = results(real)
+    assert alone["synthetic"] is False and alone["notice"] == "" and alone["sessions"][0]["synthetic"] is False
+    assert "SYNTHETIC" not in evaluation.markdown_tables(alone) and "from 1 session:" in evaluation.markdown_tables(alone)
+    mixed = results(real, sim)
+    assert mixed["synthetic"] is True and [s["synthetic"] for s in mixed["sessions"]] == [False, True]
+    assert "SYNTHETIC DATA" in evaluation.markdown_tables(mixed)
+    open_ = results(real, unmarked)
+    assert open_["synthetic"] is None and [s["synthetic"] for s in open_["sessions"]] == [False, None]
+    assert any("does not tell" in note and "c_main" in note for note in open_["notes"])

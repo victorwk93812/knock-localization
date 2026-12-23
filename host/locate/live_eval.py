@@ -51,6 +51,7 @@ import kc_session as cs
 import kc_sim
 import kc_store as ks
 import knock_collect
+import knockset
 import live_app
 import metrics
 import plate as geometry
@@ -222,9 +223,9 @@ def timing(labels: Sequence[ks.Label], estimates: dict[int, Estimate], source: s
     }
 
 
-def result_dict(model: tr.Trained, trials: Sequence[dict], *, info: dict, counts: dict, timing_info: dict, synthetic_knocks: bool, what: str) -> dict:
+def result_dict(model: tr.Trained, trials: Sequence[dict], *, info: dict, counts: dict, timing_info: dict, synthetic_knocks: bool | None, what: str) -> dict:
     truth, est = _arrays(trials)
-    synthetic = bool(model.synthetic or synthetic_knocks)
+    synthetic = knockset.combine_marks([model.synthetic, synthetic_knocks])
     parts = [text for flag, text in ((model.synthetic, "the model was trained on synthetic sessions"), (synthetic_knocks, f"the knocks are {what}")) if flag]
     cv = model.cv_median_cm()
     result = {
@@ -431,6 +432,21 @@ def _report(result: dict, written: Sequence[Path], out: TextIO) -> None:
     print("wrote " + ", ".join(p.name for p in written) + f" to {written[0].parent}", file=out)
 
 
+def log_mark(entries: Sequence[sources.LogEntry], journal: Sequence[dict], session_file: Path) -> bool | None:
+    """`knockset.synthetic_mark` for a log and its labels: True if anything
+    says that the knocks were made up, False if the labels (of `to-log`), the
+    session.json beside the log or the port of every line says that they were
+    recorded, None otherwise."""
+    marks = [e["synthetic"] for e in journal if "synthetic" in e]
+    if session_file.is_file():
+        info = json.loads(session_file.read_text(encoding="utf-8"))
+        marks.append(knockset.synthetic_mark(info) if isinstance(info, dict) else None)
+    origins = {e.source for e in entries}
+    if sources.SIM in origins:
+        marks.append(True)
+    return knockset.combine_marks(marks) if marks else (False if origins == {sources.PORT} else None)
+
+
 def replay(args, out: TextIO) -> int:
     """Score a logged run again: the estimates are computed from the lines
     of the log, the true points come from its labels."""
@@ -452,10 +468,9 @@ def replay(args, out: TextIO) -> int:
     counts = ks.counts(state.labels)
     counts.update(ignored=state.ignored, skipped_visits=len(state.skipped), bad_lines=assembler.bad_lines)
     made_up = any(e.get("synthetic") is True for e in journal)
-    simulated = any(e.source == sources.SIM for e in entries)
     result = result_dict(
-        model, trials, counts=counts, synthetic_knocks=made_up or simulated,
-        what="generated (locate to-log of a synthetic session)" if made_up else "from the simulator of host/collect",
+        model, trials, counts=counts, synthetic_knocks=log_mark(entries, journal, args.replay.with_name(ks.SESSION)),
+        what="generated (locate to-log of a synthetic session)" if made_up else "from the simulator of host/collect, or replayed",
         info={"source": f"replay of {args.replay.name}", "log": args.replay.name, "labels": labels_path.name, "session": args.replay.resolve().parent.name},
         timing_info=timing(state.labels, estimates, "replay: the lines' times are those of the log, the computing time is this run's"),
     )  # fmt: skip

@@ -172,3 +172,52 @@ def test_presets_are_multi_session_and_marked_synthetic(tmp_path):
     assert sum(s.knocks_per_point for s in full.sessions if s.set == "main") * 35 == 525
     with pytest.raises(ValueError):
         synthetic.preset("huge")
+
+
+# ---- recorded or not -------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("info", "mark"),
+    [
+        ({"source": "/dev/ttyACM0", "person": "A"}, False),  # what knock_collect writes on the board
+        ({"source": "ttyACM0", "person": "unknown"}, False),  # what locate live-eval writes
+        ({"source": "COM5"}, False),
+        ({"source": "/dev/ttyACM0", "resumed": [{"source": "/dev/ttyACM1"}]}, False),
+        ({"synthetic": False}, False),
+        ({"synthetic": True}, True),
+        ({"synthetic": True, "source": "/dev/ttyACM0"}, True),
+        ({"source": "simulation", "person": "A"}, True),
+        ({"source": "/dev/ttyACM0 + simulation", "person": "A"}, True),
+        ({"source": "replay of raw.log", "person": "A"}, True),
+        ({"source": "/dev/ttyACM0", "person": "sim"}, True),
+        ({"person": "replay"}, True),
+        ({"synthetic": False, "source": "simulation"}, True),  # an edited flag does not help
+        ({"source": "/dev/ttyACM0", "resumed": [{"source": "simulation"}]}, True),
+        ({"source": "/dev/ttyACM0", "resumed": [{}]}, None),
+        ({"person": "A"}, None),
+        ({"source": "", "synthetic": None}, None),
+        ({"source": "/dev/pts/3"}, None),
+        ({"source": "somewhere"}, None),
+    ],
+)
+def test_what_a_session_says_about_its_origin(info, mark):
+    assert knockset.synthetic_mark(info) is mark
+
+
+def test_a_mix_never_counts_as_recorded(tmp_path):
+    made = {
+        "real": helpers.with_origin(helpers.session(tmp_path, name="real", knocks_per_point=1), source="/dev/ttyACM0"),
+        "sim": helpers.with_origin(helpers.session(tmp_path, name="sim", knocks_per_point=1), source="simulation"),
+        "unmarked": helpers.with_origin(helpers.session(tmp_path, name="unmarked", knocks_per_point=1)),
+        "generated": helpers.session(tmp_path, name="generated", knocks_per_point=1),
+    }
+
+    def mark(*names):
+        return knockset.load([made[n] for n in names]).synthetic
+
+    assert mark("real") is False and mark("real", "real") is False
+    assert mark("sim") is True and mark("generated") is True and mark("unmarked") is None
+    assert mark("real", "sim") is True and mark("real", "generated") is True
+    assert mark("real", "unmarked") is None and mark("unmarked", "sim") is True
+    assert knockset.combine_marks([]) is None
