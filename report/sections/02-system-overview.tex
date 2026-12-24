@@ -46,7 +46,8 @@ run on it to the electronics, and the top face is free for knocking.}{fig:plate-
         $y = \qty{-10}{\centi\metre}$, and all sensor cables leave under that edge.
   \item \textbf{Table reference.} Because the Discovery board stands on the table, its
         onboard LSM6DSL accelerometer measures vibration of the table and not of the plate.
-        It is intended for rejecting events that come from the table (a bump, typing).
+        It was meant for rejecting events that come from the table (a bump, typing). It was
+        read in the bench tests, but neither of the two final programs uses it.
 \end{itemize}
 
 \begin{table}[htbp]
@@ -96,29 +97,36 @@ port.
 \label{sec:signal-path}
 
 A knock is processed along two paths that differ by a factor of 250 in sampling rate.
+There are two programs, one per benchmark, and they use the paths differently
+(\cref{sec:firmware}): \code{knock_live} decides the zone on the microcontroller and uses
+only the accelerometers; \code{knock_collect} sends the raw samples of both sensor types to
+the laptop, for the dataset and for the position estimate of Benchmark~2.
 
 \paragraph{Accelerometer path.} Each BMI160 samples its three axes at
 \qty{400}{\hertz} with a full scale of \qty{\pm16}{\gee} and stores the samples in its
-internal buffer (FIFO). Every \qty{20}{\milli\second} the microcontroller visits the nine
-sensors in turn: it switches the multiplexer to the sensor's channel, reads how many bytes
+internal buffer (FIFO). In \code{knock_live} the microcontroller visits the nine
+sensors in turn every \qty{20}{\milli\second}: it switches the multiplexer to the sensor's channel, reads how many bytes
 the buffer holds and reads them out in one burst, on average eight samples per sensor.
 The samples go into one ring buffer per sensor. A knock is detected when the acceleration
 of any sensor departs from its resting value (gravity) by more than a threshold; a window
 of 20 samples around that instant is then cut out of every ring buffer, and the peak of
-each window is the feature used for localization.
+each window is the feature used for the zone decision. In \code{knock_collect} the sensors
+record by themselves and the bus stays silent until a knock has been detected on the piezo
+discs; the nine buffers are read out afterwards.
 
 \paragraph{Piezo path.} Each disc produces a voltage when the plate under it bends. The
 input circuit shifts that voltage to the middle of the ADC range, limits it to what the
 pin tolerates and removes frequencies above about \qty{16}{\kilo\hertz}. The ADC converts
 the four channels one after the other, without pause, so each channel is sampled
 \num{100000} times per second, \qty{2.5}{\micro\second} after its neighbour. The samples
-go into a circular buffer by DMA. A knock is detected when a channel leaves its idle level
-by more than a threshold; the window around it gives arrival times with a resolution of
+go into a circular buffer by DMA. In \code{knock_collect} a knock is detected when a channel leaves its idle level by more
+than 60~counts for three samples in a row; the window around it gives arrival times with a resolution of
 \qty{10}{\micro\second} and amplitudes.
 
 \paragraph{To the laptop.} The microcontroller sends text lines over the serial port of
 the debug probe at \qty{921600}{\baud}: for a live knock the decided zone and one line of
-features, for the bench tests the recorded samples as comma-separated values. A second,
+features, for a recorded knock and for the bench tests the samples as comma-separated
+values. A second,
 independent channel (defmt over RTT through the debug probe) carries the human-readable
 log.
 

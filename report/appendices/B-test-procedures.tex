@@ -1,7 +1,8 @@
 \section{Test procedures}
 \label{app:procedures}
 
-Condensed from the procedures in \file{docs/bench/tests/}. The full versions contain the
+Condensed from the procedures in \file{docs/bench/tests/}; which of them were run, and with what
+result, is in \cref{sec:bringup}. The full versions contain the
 wiring drawings, example output and complete fault tables. Common to all tests:
 
 \begin{itemize}
@@ -150,14 +151,18 @@ conducts in one direction only). The laptop on battery.
 \testpart{Steps.} Run \code{t09_piezo_dc}. Phase 1, five seconds: touch nothing. Phase 2,
 when the LED is on: tap each disc in turn, then give the hardest knock intended beside one
 disc. Hold the button to finish.
+A knock is a channel more than 60~counts from its baseline, on the same side, for three
+samples in a row.
 \testpart{Pass.} Rate within \qty{1}{\percent} of \num{100000} samples per second and
 channel; idle mean $1900 \pm 150$ counts and idle noise below 8 counts RMS on all four;
 every channel responds; no samples lost; the firmware still runs after the hard knock and
 the idle level returns.
-\testpart{Record.} Rate, idle means and noise; the peak of the hardest knock and whether a
+\testpart{Record.} Rate, idle means and noise; the number of one-sample spikes; the peak of the hardest knock and whether a
 limit was reached.
 \testpart{Typical faults.} All channels near 1300 counts: the first bias values are still
-fitted. Noise high on all channels, or knocks reported without knocking: the charger. The
+fitted. Noise high on all channels, or knocks reported without knocking: the charger. An idle level that differs from that of the other
+channels by far more than the usual 14~counts, although inside the limit: a loose wire
+(\cref{sec:plate-tests}). The
 board resets on a hard knock: stop; the clamps are not working.
 
 \testhead{t10\_piezo\_time (T10, T11): arrival times and ring-down}{the disc nearest to a
@@ -181,8 +186,8 @@ estimate is stable from knock to knock. T11: every channel settles within
 \qty{500}{\milli\second}.
 \testpart{Record.} Arrival order; spread for centre knocks; effective speed; longest
 ring-down.
-\testpart{Typical faults.} The wrong disc first: wires crossed. One channel always late:
-that disc is poorly coupled.
+\testpart{Typical faults.} The wrong disc first: wires crossed. One disc never first: its wire
+is loose. One channel always late: that disc is poorly coupled.
 
 \testhead{t13\_recovery (T13): soak and recovery}{over 30 minutes the firmware survives
 sensors being unplugged and replugged: it notices, continues with the others, brings the
@@ -207,6 +212,6 @@ the multiplexer cannot be told to drop it.
   \item[T12] Latency from video at 240 frames per second, with the knock and the screen in
         one picture; false triggers counted over ten minutes with the table idle and with
         typing on it; bumps on the table to check their rejection. Needs the Benchmark~1
-        firmware and laptop program.
+        firmware and laptop program. A rejection of table bumps was not built.
   \item[T14] Supply current during t04 (above).
 \end{description}

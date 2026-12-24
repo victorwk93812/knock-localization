@@ -72,19 +72,17 @@ The two limits are therefore
 \end{equation}
 \verify{For Fast mode (\qty{400}{\kilo\hertz}) the specification gives
 $t_\mathrm{r,max} = \qty{300}{\nano\second}$, $V_\mathrm{OL} = \qty{0.4}{\volt}$ at
-$I_\mathrm{OL} = \qty{3}{\milli\ampere}$ (NXP UM10204 \cite{um10204}; not read for this
-draft).} With $V_\mathrm{DD} = \qty{3.3}{\volt}$ the lower limit is
+$I_\mathrm{OL} = \qty{3}{\milli\ampere}$ (NXP UM10204 \cite{um10204}; not
+read).} With $V_\mathrm{DD} = \qty{3.3}{\volt}$ the lower limit is
 $(3.3 - 0.4)/0.003 = \qty{967}{\ohm}$. For the upper limit the line capacitance is needed;
 taking \qty{100}{\pico\farad} as an illustrative value for \qty{30}{\centi\metre} of wire
 plus the pins on it gives $300\,\mathrm{ns}/(0.847 \times 100\,\mathrm{pF}) = \qty{3.5}{\kilo\ohm}$.
-\todo{Measure the line capacitance or, more directly, the rise time on the trunk and on
-one channel with a logic analyser or oscilloscope.}
+Neither the line capacitance nor the rise time was measured.
 
 The design uses the pull-ups that the modules already carry and adds none. The multiplexer
 separates the segments, so each channel is pulled up only by its own module, while the
 trunk is pulled up by module~8 in parallel with the resistors on the multiplexer board.
-\todo{Record the pull-up values of the modules and of the multiplexer board; the
-measurement is in the checklist but has not been filled in.} Two fallbacks were prepared
+The values of these resistors were not recorded. Two fallbacks were prepared
 in case the bus test showed errors: an additional \qty{4.7}{\kilo\ohm} on the trunk if the
 edges were too slow, and removing one set of pull-ups if the trunk's low level was too
 high. Neither was needed: one million transfers at \qty{400}{\kilo\hertz} passed without
@@ -106,11 +104,10 @@ least \qty{0.1}{\micro\second} of set-up time \cite[table~28]{bmi160}), with no 
 fields and the set-up time is \qty{500}{\nano\second}. The onboard sensor bus (I2C2) was
 changed in the same way.
 
-At the same time the sensor bus was switched from DMA-driven to blocking transfers.
-Whether the clock change alone would have been sufficient is not known; DMA transfers on
-this bus have not been retried. \todo{Retry DMA transfers on I2C1 with the
-\qty{16}{\mega\hertz} kernel clock, or record that blocking transfers are kept.} The
-consequences for the firmware are discussed in \cref{sec:fw-i2c}.
+At the same time the sensor bus was switched from DMA-driven to blocking transfers. DMA had
+been tried in this first test and had failed. Because the clock and the kind of transfer
+were changed together, it is not known which of the two was the cause. DMA was not retried
+on this bus, and all later results were obtained with blocking transfers. The consequences for the firmware are discussed in \cref{sec:fw-i2c}.
 
 \subsubsection{Bus budget, and why the output rate is \qty{400}{\hertz}}
 \label{sec:bus-budget}
@@ -174,8 +171,12 @@ the signal bandwidth to match the output rate: at \qty{400}{\hertz} the
 \cite[table~12]{bmi160}. The accelerometers therefore see the plate's motion below roughly
 \qty{160}{\hertz}. Everything faster comes from the piezo discs.
 
+\paragraph{This budget applies to \code{knock_live}} and to the bench tests, which read the
+sensors all the time. \code{knock_collect} leaves the bus silent while it waits and reads
+the buffers once per knock; its budget is in \cref{sec:present-budget}.
+
 \paragraph{Margin against a late round.} The sensor's buffer holds \qty{1024}{\byte},
-that is 170 frames or \qty{425}{\milli\second} at \qty{400}{\hertz}. A round that is
+that is 170 frames of 6 bytes or \qty{425}{\milli\second} at \qty{400}{\hertz}. A round that is
 delayed, for example because another sensor is being re-initialised (\qty{42}{\milli\second})
 or a transfer runs into its time limit (\qty{100}{\milli\second}), loses nothing; the
 next round simply reads more frames.
@@ -298,8 +299,14 @@ frequencies above \qty{50}{\kilo\hertz} alias. A first-order filter with its cor
 \qty{15.9}{\kilo\hertz} attenuates by only $1/\sqrt{1 + (50/15.9)^2} = 0.30$
 (\qty{-10}{\decibel}) at \qty{50}{\kilo\hertz}. The filter alone is therefore not an
 anti-aliasing filter in the strict sense; it relies on the excitation and the plate
-providing little energy that high. \todo{Check in the first recorded waveforms (t10)
-whether the spectrum has fallen well below the signal by \qty{50}{\kilo\hertz}.}
+providing little energy that high. The recordings of t10 on the plate support this: in the
+channels that reached more than 200~counts without touching an ADC limit, in the files taken
+after the wire of A2 had been repaired, the band \qtyrange{40}{50}{\kilo\hertz} holds one to
+six millionths of the signal energy (medians of the five files; at most 14 millionths in any
+channel), and more than \qty{99.6}{\percent} lies below \qty{2}{\kilo\hertz} (Hann-windowed spectra of the
+\qty{11}{\milli\second} windows, files \logfile{t10_piezo_time-20261218-*.csv}). Energy
+that was already folded down from above \qty{50}{\kilo\hertz} cannot be told apart in such a
+spectrum.
 
 \subsubsection{Clamp diodes and current limit}
 \label{sec:clamp}
@@ -468,9 +475,9 @@ the measured means of the four channels for the two networks (\cref{tab:idle}). 
 line is the level without sampling load.}{fig:idle-level}
 
 Channels A2 and A3 idle about 14 counts (\qty{11}{\milli\volt}) below A0 and A1 in both
-runs of 9 December. \todo{The cause of this pairwise difference is not known (resistor
+runs of 9 December. The cause of this pairwise difference is not known (resistor
 tolerances, or a difference between the ADC input channels); it is far inside the
-tolerance of the test and does not affect the acquisition.}
+tolerance of the test and does not affect the acquisition.
 
 \paragraph{Redesign.} The loading cannot be removed without an amplifier between the
 input circuit and the ADC, so the network was made stiff against it: the bias resistor was
@@ -518,9 +525,8 @@ point for the modules, the multiplexer and the front end.
 The expected load is small. Each BMI160 draws typically \qty{180}{\micro\ampere} with the
 accelerometer in normal mode and the gyroscope suspended \cite[table~7]{bmi160}, nine of
 them \qty{1.6}{\milli\ampere}; the bias divider adds \qty{0.165}{\milli\ampere}. The
-modules' regulators and any indicator LEDs on them are not included in these figures.
-\todo{Measure the total \qty{3.3}{\volt} current with all sensors running (test T14, a
-multimeter reading during t04); it has not been taken.}
+modules' regulators and any indicator LEDs on them are not included in these figures. The
+total \qty{3.3}{\volt} current (test T14) was not measured.
 
 \subsubsection{Mains interference through the laptop charger}
 \label{sec:hum}
@@ -570,24 +576,78 @@ and for the first network the capacitance, not the resistor, already dominated. 
 $\Cp = \qty{10}{\nano\farad}$ the impedance falls from \qty{256}{\kilo\ohm} to
 \qty{94}{\kilo\ohm}, a factor of 2.7; for \qty{15}{\nano\farad} the factor is 2.0, for
 \qty{30}{\nano\farad} only 1.3. The observed factor of 2.5 fits a disc capacitance near
-the lower end of the range. This is a plausibility argument, not a proof.
-\todo{Measure the discs' capacitance and record one charger-connected run to a file, so
-the argument can be checked against a spectrum.}
+the lower end of the range. This is a plausibility argument, not a proof: the capacitance of the discs was not recorded
+and no run with the charger was saved to a file.
 
 The practical consequences:
 
 \begin{itemize}
-  \item The piezo tests are run on battery for now.
+  \item The procedures for all work with the piezo discs, tests and recordings, ask for the
+        laptop to run on battery.
   \item A fixed threshold of 60 counts is not a usable trigger when the charger is
-        connected. \todo{Design a trigger that ignores mains interference, for example a
-        threshold scaled from the measured idle noise, or triggering on the deviation from
-        a short running mean (a high-pass filter in software). Not decided and not
-        implemented.} The interference is slow compared with a knock: at
+        connected. A trigger that ignores mains interference, for example a
+        threshold scaled from the measured idle noise or the deviation from
+        a short running mean (a high-pass filter in software), was not built. It should be
+        possible: the interference is slow compared with a knock: at
         \qty{60}{\hertz} and $\pm11$ counts the steepest change is
         $2\pi \times 60 \times 11 \approx \qty{4100}{\count\per\second}$, about 4 counts
         over a \qty{1}{\milli\second} pre-trigger window, whereas a knock changes by
-        hundreds of counts in less than that. The two can be separated.
+        hundreds of counts in less than that.
 \end{itemize}
+
+\subsubsection{One-sample spikes}
+\label{sec:spikes}
+
+On 10~December, on battery, test t09 reported 94 \enquote{knocks} in \qty{64}{\second}, one
+every \qtyrange{0.5}{0.6}{\second}, which is as fast as the program re-arms. Almost none of
+them was a knock. The recorded windows show the reason: inputs A0, A1 and A3 carry spikes
+that are exactly one sample (\qty{10}{\micro\second}) wide, of both polarities, about 500 per
+second and channel, up to about 64~counts high. On A0, 488 of 492 spikes of 15~counts or more
+were one sample wide. A2 had about 40 per second, up to about 18~counts. The idle noise test
+does not notice them, because they are rare enough to leave the RMS value at 2.6 to
+2.9~counts. (Source: \file{docs/bench/STATUS.md}, notes on t09.)
+
+The spikes do not come from the discs. A voltage step on the disc side reaches the pin
+through $\Rs\Cf = \qty{10}{\micro\second}$, one sample period, and decays with the same time
+constant: a spike of 60~counts at the pin would leave $60/e \approx 22$~counts on the next
+sample. The next sample is back at the noise level. The spikes therefore enter behind the
+filter, on the wire to the pin, in the ADC or through its supply. Which of these it is was
+not found out. On the assembled plate they are fewer and larger: 232, 221 and 227 per second
+on A0, A1 and A3, at most 67, 83 and 90~counts (\logfile{2026-12-16_111424_t09_glued.log}).
+
+Raising the threshold would have cost sensitivity. The trigger was changed instead: it fires
+when a channel has been more than 60~counts from its baseline, on the same side, for
+\emph{three samples in a row}. The trigger time is the first of the three, so no arrival time
+moves. In a replay of the 94 recorded windows 3 still fire, and all three contain a real,
+weak signal. A signal that changes sides within three samples, above about
+\qty{17}{\kilo\hertz}, cannot fire this trigger; the input filter attenuates that range
+already. Mains interference is not rejected by it.
+
+\subsubsection{The sensor bus couples into the piezo inputs}
+\label{sec:bus-coupling}
+
+The first version of \code{knock_collect} read the accelerometers continuously, like
+\code{knock_live}, while it watched the piezo inputs. On 18~December it recorded 17 knocks in
+\qty{82}{\second} although nobody was at the plate (session \logfile{20261218-223500_idle}).
+\Cref{fig:idle-knock} shows one of them. All four inputs carry a burst: a pattern that
+repeats every three samples (\qty{30}{\micro\second}), some tens of counts high with single
+samples of \qtyrange{90}{190}{\count}, for several milliseconds, the length of the read of
+one sensor's buffer. Before and after it they stay within a few counts of their idle level.
+A disturbance of this kind can pass the rule of three samples. The tests t09 and t10, which leave the bus
+silent while they wait, showed no false trigger on the same evening.
+
+\ownfig{fw-idle-knock}{A knock that nobody made: the four piezo inputs around the trigger of
+knock~33 of session \logfile{20261218-223500_idle}, first version of \code{knock_collect}.
+Deviation from the idle level; the curves are shifted against each other by 300~counts. The
+burst is the read of one accelerometer buffer on the sensor bus.}{fig:idle-knock}
+
+The bus traffic is therefore the source. By which path it reaches the piezo inputs (the
+supply, the ground of the breadboard, or the wires that run side by side) was not measured.
+The remedy does not depend on the path: since 21~December \code{knock_collect} does not use
+the bus at all while it waits for a knock (\cref{sec:collect}). In the check sessions of that
+day no knock was reported that nobody had made. The recordings still contain a few common
+shifts of all four inputs by \qtyrange{50}{200}{\count} (once about 600 on A3), without any
+signal on the accelerometers, whose origin is not known.
 
 \subsubsection{Supply interruptions under knocks}
 \label{sec:dips}
@@ -620,11 +680,51 @@ not yet say why.
 
 The firmware recovered from both events without help (\cref{sec:fault-handling}), which
 was the first time these code paths ran on hardware. But a sensor that resets during a
-knock loses that knock, so the cause has to be removed as well. The crimped sockets on
-header pins are the weak point. On the assembled plate the modules are glued and each
-cable is fixed to the base a few centimetres from its module, but the connector hangs
-under the module on a slack arc of wire; whether that keeps the contacts closed under a
-knock from directly above is not known. \todo{After assembly, repeat the
-knock test on the plate and check that no sensor resets under the hardest knock in use. If
-resets remain, solder the supply wires at the module end and add a decoupling capacitor
-across each module's supply pins.}
+knock loses that knock, so the cause had to be removed as well. The crimped sockets on
+header pins were the weak point. For the assembled plate the supply leads of the sensors were
+soldered. The knock test was then repeated on the plate with hard knocks directly above the
+modules: nine knocks, no sensor reset and no bus error
+(\logfile{2026-12-16_112517_t05_verbose_glued.log}, \cref{sec:plate-tests}).
+
+\subsection{Bus and piezo budget of the recording program}
+\label{sec:present-budget}
+
+\Cref{tab:present-budget} puts the two programs side by side. In \code{knock_collect} the
+question is no longer whether the bus keeps up with the sensors, but whether the nine
+buffers are read before their oldest samples are overwritten.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Budget of the two programs. \code{knock_live}: rounds measured with t04
+  (\logfile{2026-12-05_132410_t04.log}). \code{knock_collect}~0.3.0: 1708 knocks in five
+  sessions of 23 and 24~December 2026 (raw logs in \file{data/collect/}); times are medians
+  unless a maximum is given.}
+  \label{tab:present-budget}
+  \begin{tabular}{@{}L{5.0cm}L{4.4cm}L{4.9cm}@{}}
+    \toprule
+    & \code{knock_live} & \code{knock_collect} \\
+    \midrule
+    Bus while waiting & \qty{72}{\percent} busy (\qty{14.4}{\milli\second} of \qty{20}{\milli\second}) & silent \\
+    Accelerometer data & 6-byte frames, about 8 per sensor and round & 7-byte frames with header, up to 143 per sensor, once per knock \\
+    Readout of nine sensors & \qty{14.4}{\milli\second} & \qty{271}{\milli\second}, starting \qty{50}{\milli\second} after the trigger \\
+    Limit for the readout & \qty{425}{\milli\second} (buffer full) & \qty{308}{\milli\second} needed for the last sensor, \qtyrange{353}{370}{\milli\second} held \\
+    Piezo samples & not used & 4 channels, \qty{100}{\kilo\sample\per\second} each, continuous \\
+    Processor time for the piezo scan & --- & \qty{1.2}{\milli\second} copying and \qty{1.1}{\milli\second} searching per \qty{10.24}{\milli\second}; \qty{2.8}{\milli\second} searching at most in a period with a knock (highest \qty{2.9}{\milli\second}) \\
+    Oldest unread piezo sample & --- & at most \qty{11.4}{\milli\second} of the \qty{20.5}{\milli\second} the buffer holds \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{Reading in time.} A frame with header has 7 bytes. The sensor starts to overwrite
+its oldest data when less than one frame of the largest size, 21~bytes, is free, so a full
+buffer holds $(1024 - 21)/7 = 143$ frames, or \qty{357}{\milli\second} at
+\qty{400}{\hertz}. The design had assumed 146; the recordings showed 143. The modules'
+measured sample periods run from 2466 to \qty{2589}{\micro\second}, which makes it
+\qty{353}{\milli\second} for the fastest module. Reading one full buffer of
+\qty{1024}{\byte} takes about \qty{23}{\milli\second} on the bus, and a second read
+fetches the 10 to 12 frames that arrived meanwhile, together about \qty{30}{\milli\second}
+per sensor. I8 is read last. Its window begins \qty{10}{\milli\second} before the trigger and
+must still be in the buffer when its turn comes, which needs about \qty{308}{\milli\second}
+of the \qty{353}{\milli\second}. The order of the nine reads costs no accuracy, because the
+samples are placed by counting back from the moment of reading with each module's own
+measured period (\cref{sec:collect}).

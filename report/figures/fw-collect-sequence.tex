@@ -1,0 +1,33 @@
+% One knock in knock_collect 0.3.0. Times from the trigger, medians of 1708
+% knocks (section on the recording program). 1 cm = 80 ms.
+\begin{tikzpicture}[x=0.0125cm, y=1cm, font=\footnotesize,
+    on/.style={draw=cA!70!black, fill=cA!15},
+    bus/.style={draw=cB!80!black, fill=cB!15},
+    tx/.style={draw=cC!70!black, fill=cC!15},
+    idle/.style={draw=black!45, fill=black!5},
+  ]
+  \foreach \y/\t in {3/Piezo sampling, 2/Sensor bus, 1/Serial port, 0/State}
+    \node[anchor=east] at (-100,\y+0.25) {\t};
+  % piezo
+  \draw[on] (-90,3) rectangle (15,3.5);
+  \draw[on] (740,3) rectangle (930,3.5);
+  \node[anchor=east, black!70] at (735,3.25) {restart, new baseline};
+  \node[anchor=west, black!70] at (22,3.25) {window complete at \qtyrange{10}{21}{\milli\second}};
+  % bus
+  \draw[idle] (-90,2) rectangle (50,2.5);
+  \node at (-46,2.25) {silent};
+  \draw[bus] (50,2) rectangle (321,2.5) node[midway] {read I0 \dots\ I8};
+  \draw[idle] (740,2) rectangle (930,2.5);
+  \node at (868,2.25) {silent};
+  % serial
+  \draw[tx] (321,1) rectangle (717,1.5) node[midway] {K, 180 I rows, 1100 P rows, E};
+  % state
+  \draw[on] (-90,0) rectangle (0,0.5) node[midway] {armed};
+  \draw[idle] (0,0) rectangle (805,0.5) node[midway] {knock in progress (a second one is not recorded)};
+  \draw[on] (805,0) rectangle (930,0.5) node[midway] {armed};
+  \draw[cB, thick] (0,-0.1) -- (0,3.75) node[above, text=cB!80!black] {trigger};
+  \draw[black!70, dashed] (805,-0.1) -- (805,3.75) node[above, text=black] {\texttt{\# ready}};
+  \draw[-{Stealth[length=2mm]}] (-95,-0.35) -- (945,-0.35);
+  \foreach \x in {0,100,...,900} \draw (\x,-0.35) -- (\x,-0.45) node[below] {\x};
+  \node[anchor=north] at (430,-0.9) {Time from the trigger (ms)};
+\end{tikzpicture}

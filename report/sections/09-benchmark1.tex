@@ -6,11 +6,12 @@ microcontroller, and a laptop program turns the answer into an action of an anim
 figure. It is the baseline against which the localization methods of \cref{sec:b2} are
 measured.
 
-\textbf{State on \draftstate:} the firmware (\code{knock_live}) is written, builds, and
-its decision logic and line formats are unit-tested on a PC; it is on the branch
-\code{feat/b1-firmware}, not merged, and has not run on the hardware. The laptop program
-is written, on the branch \code{feat/b1-host}, and has been exercised with simulated and
-replayed lines only. Neither has seen a real knock. There are no results.
+The firmware (\code{knock_live}) and the laptop program have run on the assembled plate since
+16~December 2026. In five guided sessions of 90 knocks the board named the right cell for 78 to
+\qty{93}{\percent} of the knocks (\cref{sec:b1-results}). The target of \qty{95}{\percent}
+near the cell centres was not reached by the board's rule. A trained classifier on the
+laptop reached it in the one live session on the sensor marks (\qty{96.7}{\percent}), and did
+worse than the board's rule when the knocks were spread over the cells.
 
 \subsection{Method}
 \label{sec:b1-method}
@@ -30,8 +31,11 @@ $s_{(1)} \ge s_{(2)}$ the largest and second-largest values of $c_i A_i$,
   \text{accept if } s_{(1)} \ge r\, s_{(2)}, \qquad \text{otherwise report \enquote{uncertain}} .
   \label{eq:guard}
 \end{equation}
-The ratio $r$ is to be tuned on recorded knocks in the range 1.2 to 1.5; the firmware
-starts with $r = 1.3$. An uncertain knock produces no action. The guard trades wrong
+The proposal expected $r$ between 1.2 and 1.5. On the plate this rejected most knocks: with
+$r = 1.3$ the first live run answered \enquote{uncertain} for 23 of 38 free knocks, with 1.2
+for 33 of 52. The neighbour's peak is typically \qtyrange{70}{95}{\percent} of the nearest
+sensor's. The ratio was therefore set to $r = 1.05$, which gave 3 uncertain of 29
+(16~December, logs in \file{data/live/run-20261216/}). An uncertain knock produces no action. The guard trades wrong
 answers for missing ones, which suits a demonstration: a knock that does nothing is less
 disturbing than a wrong action. Its cost is largest for knocks near a cell boundary, where
 two sensors are about equally far away and the honest answer is in fact uncertain.
@@ -50,9 +54,43 @@ knock is. The rule is nevertheless plausible for this layout, because a knock is
 impact: within the first milliseconds the motion is concentrated near the knock, and the
 peak, unlike the later ringing, is dominated by that local motion. Whether the peak within
 a window of \qty{37.5}{\milli\second} is the early local peak or a later modal one is an
-empirical question. \todo{From recorded windows, determine at what time after the trigger
-the peak occurs on the nearest sensor and on the others, and whether a shorter window
-improves the zone accuracy.}
+empirical question, which the next subsection answers.
+
+\subsection{Peak or early energy}
+\label{sec:b1-feature}
+
+The recordings of the gain calibration (\cref{sec:t07}) contain the raw windows of ten runs of
+20 knocks, nine beside a sensor and one at the centre. They show that the nearest sensor is
+the loudest only at first. Its own peak falls on one of the first three samples from the
+trigger on in 188 of 200 knocks; after about \qty{10}{\milli\second} the whole plate rings, and
+sensors far from the knock can be as loud as the nearest one. \Cref{tab:b1-features} compares
+features on these recordings.
+
+\begin{table}[htbp]
+  \centering
+  \caption{How often the largest value belongs to the knocked sensor, without gains and
+  without guard. Offline analysis of the recordings of 16~December
+  (\file{data/bench/t07-20261216/}): 200 knocks beside the nine sensors and at the centre.}
+  \label{tab:b1-features}
+  \begin{tabular}{@{}L{8.2cm}rr@{}}
+    \toprule
+    Feature $A_i$ & Correct & Share \\
+    \midrule
+    Peak, whole window (\cref{eq:peak}) & 158 & \qty{79.0}{\percent} \\
+    Energy, whole window & 179 & \qty{89.5}{\percent} \\
+    Energy, first 4 samples (\qtyrange{0}{7.5}{\milli\second}) & 196 & \qty{98.0}{\percent} \\
+    Energy, 4 samples, starting one sample later & 126 & \qty{63.0}{\percent} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+The firmware therefore got a second feature, the RMS value of the dynamic acceleration over
+the first four samples (the \emph{early RMS}, build option \code{early-rms}), with $r = 1.10$
+and without gains. The table also shows its weakness: the result depends on where the window
+starts, and the windows are aligned to about one sample only. The length of the window was
+chosen on the same knocks, so the \qty{98}{\percent} is not a prediction. On the board the
+early RMS showed no clear advantage (\cref{sec:b1-results}), and the peak remained the
+default.
 
 \subsection{Gain calibration}
 \label{sec:b1-gains}
@@ -81,8 +119,28 @@ sensitivity, the plate's response at that place, and the strength of the knocks.
 first two are wanted. The procedure removes the third only to the extent that the person
 knocks equally hard nine times twenty times; the mean over twenty knocks reduces the
 scatter but not a systematic difference, for example knocking more carefully near an edge.
-\todo{Run T7 on the assembled plate; report the nine gains, the coefficients of variation
-and the symmetry check. Until then all gains are 1.}
+
+\paragraph{Result.} The run of 16~December did not meet the criterion (\cref{sec:t07}).
+\Cref{tab:b1-gains} gives the solved gains and those in the firmware. I3 had been knocked too
+close to the module, which made its gain much too small; the gains of I3 and I4 were
+therefore set by hand on the board. The result is a set of working values, not a calibration.
+The gains were also solved from peaks over the whole window, so they even out the ringing of
+the plate as much as the sensors. For the early RMS all gains are 1.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Gains $c_i$ of 16~December 2026: solved from the recordings, and used in the
+  firmware with the peak feature.}
+  \label{tab:b1-gains}
+  \begin{tabular}{@{}lrrrrrrrrr@{}}
+    \toprule
+    & I0 & I1 & I2 & I3 & I4 & I5 & I6 & I7 & I8 \\
+    \midrule
+    Solved & 1.089 & 1.078 & 1.125 & 0.713 & 0.954 & 0.996 & 0.878 & 0.955 & 1.212 \\
+    Firmware & 1.089 & 1.078 & 1.125 & 0.980 & 1.005 & 0.996 & 0.878 & 0.955 & 1.212 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \subsection{Implementation}
 \label{sec:b1-impl}
@@ -96,16 +154,18 @@ is built.
 
 \begin{table}[htbp]
   \centering
-  \caption{Settings of the Benchmark~1 firmware and where each value is to come from.}
+  \caption{Settings of the Benchmark~1 firmware (\code{knock_live}~0.3.0) and where each value
+  comes from.}
   \label{tab:b1-settings}
   \begin{tabular}{@{}L{3.8cm}L{2.6cm}L{7.6cm}@{}}
     \toprule
-    Setting & Present value & To be set from \\
+    Setting & Value & Origin \\
     \midrule
-    Trigger threshold & \qty{300}{\milli\gee} & Noise on the assembled plate (t06) and recorded knocks; first guess \\
-    Guard ratio $r$ & 1.3 & Recorded knocks at known zones; first guess \\
-    Gains $c_i$ & all 1 & T7 \\
-    Hold-off & \qty{300}{\milli\second} & Ring-down (T11); first guess \\
+    Trigger threshold & \qty{300}{\milli\gee} & First guess, kept; 60 times the noise on the plate (t06) \\
+    Feature & peak & Default; early RMS as a build option \\
+    Guard ratio $r$ & 1.05 & Set on the plate, 16~December; 1.10 with the early RMS \\
+    Gains $c_i$ & \cref{tab:b1-gains} & T7, two set by hand; all 1 with the early RMS \\
+    Hold-off & \qty{300}{\milli\second} & First guess; T11 was not run \\
     Window & 4 + 16 samples & Proposal; the 16 samples are the largest part of the latency \\
     Collection time limit & \qty{200}{\milli\second} & As in the capture test t07 \\
     Failed rounds before a sensor leaves the readout & 3 & Not from a test \\
@@ -120,10 +180,9 @@ is built.
 window is reported as \code{nan} and cannot win. Knocks in its cell are then attributed to
 a neighbour or come out as uncertain; the other eight cells keep working.
 
-\paragraph{Not in this version.} The piezo features and a piezo trigger; the collection
-mode for the data set; rejection of table bumps with the onboard accelerometer (a bump
-that exceeds the threshold on any sensor counts as a knock); the further features of the
-proposal (peak of the $z$ axis alone, window energy); output over Wi-Fi.
+\paragraph{Not built.} The piezo features and a piezo trigger in this program (raw windows are
+recorded by \code{knock_collect}, \cref{sec:collect}); rejection of table bumps with the onboard accelerometer (a bump
+that exceeds the threshold on any sensor counts as a knock); the peak of the $z$ axis alone as a feature; output over Wi-Fi.
 
 \subsection{Latency budget}
 \label{sec:b1-latency}
@@ -154,24 +213,22 @@ program.
   \end{tabular}
 \end{table}
 
-Outside the firmware, and not yet measured: the time from the physical knock to the first
+Outside the firmware, and not measured: the time from the physical knock to the first
 sample above the threshold (up to one sample period plus the delay of the sensor's
 filter), the forwarding of the serial data by the debug probe over USB, and the laptop's
-next screen refresh (up to \qty{17}{\milli\second} at \qty{60}{\hertz}). The target is
-therefore met typically, with little to spare in the worst case.
+next screen refresh (up to \qty{17}{\milli\second} at \qty{60}{\hertz}). By this budget the
+target is met typically, with little to spare in the worst case. The end-to-end latency (T12,
+video at 240 frames per second) was not measured, so it is not shown that the target is met.
 
-The largest term is the window. If recorded knocks show the peak within the first
-\qty{20}{\milli\second}, halving the post-trigger part to 8 samples saves
-\qty{20}{\milli\second}; the gains must then be measured with the same window.
-\todo{Measure the end-to-end latency (T12, video at 240 frames per second) and compare it
-with this budget.}
+The largest term is the window. The early RMS needs only the samples up to
+\qty{7.5}{\milli\second}; a version that decides with it as soon as they are there would
+save about \qty{30}{\milli\second}. It was not built.
 
 \subsection{Laptop program}
 \label{sec:b1-host}
 
-The laptop side consists of two Python programs in \file{host/live/}. Both were developed
-without the board and \textbf{have not been run with it}: everything below has been tried
-with simulated and replayed lines only.
+The laptop side consists of two Python programs in \file{host/live/}. They were developed with
+simulated and replayed lines and have been in use with the board since 16~December.
 
 \paragraph{The display (\code{knock_live.py}).} The program reads the lines of
 \cref{app:live-format} from the serial port and shows three things: an animated figure, a
@@ -214,9 +271,10 @@ unplugged and plugged in again.
 
 For every \code{HIT} line the program measures the time from the line's arrival to the end
 of the first screen frame that shows it. This is the laptop's share of the
-\qty{100}{\milli\second} budget. It does not include the board or the USB link, and it has
-not been measured on a real display. \todo{Measure the laptop's share of the latency on the
-demonstration laptop and screen.}
+\qty{100}{\milli\second} budget. It does not include the board or the USB link. In a test
+with a simulated port and without a real display the median was
+\qtyrange{4}{5}{\milli\second} and the largest value \qty{9}{\milli\second}
+(\file{host/live/README.md}); on the demonstration screen it was not measured.
 
 \paragraph{The evaluation (\code{evaluate.py}).} A guided session in the terminal asks for
 knocks zone by zone, by default ten per zone in shuffled order with a recorded seed, and
@@ -229,30 +287,143 @@ the mean distance between the centre of the knocked cell and that of the reporte
 and the $9 \times 9$ confusion matrix with a column for uncertain results. It saves the
 log, the labels, the trials and the matrix. A saved log can be scored again later.
 
+\paragraph{A trained classifier.} As an alternative to the board's rule, the laptop can
+classify the knock itself from the \code{FEAT} line (option \code{--classifier}; the
+board and its \code{HIT} line are unchanged). The gains are divided out, the features are the
+logarithms of each sensor's share in the sum, $\ln(A_i/\sum_k A_k)$, standardised, and a
+multinomial logistic regression (L2 regularisation, $C = 1$, not tuned) gives a probability
+per zone. The answer is \enquote{uncertain} below a probability of 0.40. This is not the rule
+of the proposal: it has to be trained with labelled knocks and applies only to the plate, and
+the way of knocking, it was trained on. The model used live was trained on the two sessions
+S1 and S2 of \cref{tab:b1-sessions}, 20 knocks per zone, all on the sensor marks.
+
 \paragraph{Structure and tests.} The program is divided so that everything except the
 window and the serial port is free of side effects and can be tested directly: the line
 parser, the state machine and poses of the figure (time is an argument), the bookkeeping
 of what the screen shows, and the scoring. The serial path is tested with a simulated
-stream and the drawing without a screen. \verify{The test suite is reported as 186 tests,
-all passing; it was not re-run for this draft.}
-
-\todo{Run the display and the evaluation with the board: the port at
-\qty{921600}{\baud} without damaged lines, the full-screen display on the projector, and
-whether the nine actions can be told apart from the back of the room.}
+stream and the drawing without a screen. The laptop tools have 440 automatic tests, 196 of them for this program and its classifier; all passed
+when they were run again for this report.
 
 \subsection{Results}
 \label{sec:b1-results}
 
-\begin{placeholder}{Benchmark~1 results}
-To be filled from the evaluation session and the data set of \cref{sec:dataset}:
-(1) the nine gains and the symmetry check (T7);
-(2) accuracy over nine classes, for knocks near the cell centres and for the full test
-grid, with all gains at 1 and with calibrated gains;
-(3) the confusion matrix (a $9 \times 9$ table plus a column for \enquote{uncertain});
-(4) accuracy and share of uncertain knocks as functions of the guard ratio $r$ from 1.0 to
-2.0;
-(5) the position error in centimetres against the floor of \cref{sec:floor};
-(6) the latency and false-trigger measurements (T12).
-\end{placeholder}
+\paragraph{Sessions.} Five guided sessions were recorded, each with 90 knocks, ten per zone in
+shuffled order, on the assembled plate. \Cref{tab:b1-sessions} gives
+the conditions and results of each. In S1 to S4 the knocks were on the sensor marks, that is
+at the cell centres; in S5 they were spread over the whole cell up to its borders. An
+uncertain answer counts as not correct. The persons are called A and B.
 
-\todo{Benchmark~1 results: items (1) to (6) above.}
+\begin{table}[htbp]
+  \centering
+  \caption{Benchmark~1 on the plate, 90 knocks per session, trigger \qty{300}{\milli\gee}.
+  Distance: mean distance between the centres of the knocked and the reported cell, over the
+  answered knocks. Files: S1 \logfile{2026-12-16_152935_eval.json} in
+  \file{docs/app/results/}; S2 to S5 \logfile{2026-12-17_164022}, \logfile{2026-12-17_165730},
+  \logfile{2026-12-18_131629} and \logfile{2026-12-18_132111} (\code{_eval.json}) in
+  \file{data/live/}.}
+  \label{tab:b1-sessions}
+  \small
+  \setlength{\tabcolsep}{4.5pt}
+  \begin{tabular}{@{}lL{1.5cm}L{4.5cm}L{1.6cm}rrrrr@{}}
+    \toprule
+    & Date, person & Method & Knocks & Correct & \enquote{?} & Wrong & Accuracy & Distance \\
+    \midrule
+    S1 & 16 Dec, B & Board: peak, $r=1.05$, $c_4 = 0.954$ & marks & 84 & 4 & 2 & \qty{93.3}{\percent} & \qty{0.23}{\centi\metre} \\
+    S2 & 17 Dec, A & Board: peak, $r=1.05$ & marks & 77 & 3 & 10 & \qty{85.6}{\percent} & \qty{1.26}{\centi\metre} \\
+    S3 & 17 Dec, A & Board: early RMS, $r=1.10$, gains 1 & marks & 78 & 8 & 4 & \qty{86.7}{\percent} & \qty{0.49}{\centi\metre} \\
+    S4 & 18 Dec, A & Board: peak, $r=1.05$ & marks & 76 & 12 & 2 & \qty{84.4}{\percent} & \qty{0.41}{\centi\metre} \\
+       &           & Laptop: classifier & same knocks & 87 & 1 & 2 & \qty{96.7}{\percent} & \qty{0.32}{\centi\metre} \\
+    S5 & 18 Dec, A & Board: peak, $r=1.05$ & whole cell & 70 & 11 & 9 & \qty{77.8}{\percent} & \qty{1.27}{\centi\metre} \\
+       &           & Laptop: classifier & same knocks & 65 & 5 & 20 & \qty{72.2}{\percent} & \qty{2.28}{\centi\metre} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{itemize}
+  \item \textbf{The board's rule} is right for \qtyrange{84}{93}{\percent} of the knocks on the
+        marks. The best session, S1, has a \qty{95}{\percent} confidence interval of 86.2 to
+        \qty{96.9}{\percent}, so one session of 90 knocks does not separate these numbers well. S1
+        and S2 differ in the day, the person and one gain; which of these matters was not
+        separated.
+  \item \textbf{Peak against early RMS} (S2 and S3, same person, one after the other): 77
+        against 78 correct. The early RMS turns some wrong answers into uncertain ones. The
+        \qty{98}{\percent} of the recordings was not reproduced.
+  \item \textbf{The classifier} is better on the marks (87 against 76 correct), mostly because
+        it answers where the board's rule is uncertain. For knocks spread over the cells it is
+        worse (65 against 70, and 20 wrong answers against 9): it was trained on the marks only.
+  \item \textbf{Towards the cell borders} the board's rule loses about 7 points of accuracy
+        (S4 against S5) and gives more wrong answers.
+\end{itemize}
+
+\paragraph{Which cells are confused.} \Cref{tab:b1-confusion} shows S1 and S5. In S1 the two
+wrong answers are knocks on zones 4 and~7. In S5 zone~4 (top centre) is the weakest, with 5 of
+10 right, and three of its four wrong answers name cells of the bottom row, on the other side of
+the plate. That fits a plate that vibrates as a whole better than a wave that only decays with
+distance.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Confusion matrices of the board's rule: knocked zone (rows), reported zone
+  (columns). Left: S1, knocks on the marks. Right: S5, knocks over the whole cell.}
+  \label{tab:b1-confusion}
+  \small
+  \setlength{\tabcolsep}{3.4pt}
+  \begin{tabular}{@{}r|*{9}{R{1.15em}}|r@{}}
+    \toprule
+    S1 & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & ? \\
+    \midrule
+    0 & \textbf{9} &  &  &  &  &  &  &  &  & 1 \\
+    1 &  & \textbf{10} &  &  &  &  &  &  &  &  \\
+    2 &  &  & \textbf{10} &  &  &  &  &  &  &  \\
+    3 &  &  &  & \textbf{9} &  &  &  &  &  & 1 \\
+    4 &  &  &  &  & \textbf{7} & 1 &  &  &  & 2 \\
+    5 &  &  &  &  &  & \textbf{10} &  &  &  &  \\
+    6 &  &  &  &  &  &  & \textbf{10} &  &  &  \\
+    7 & 1 &  &  &  &  &  &  & \textbf{9} &  &  \\
+    8 &  &  &  &  &  &  &  &  & \textbf{10} &  \\
+    \bottomrule
+  \end{tabular}\hspace{1.2cm}
+  \begin{tabular}{@{}r|*{9}{R{1.15em}}|r@{}}
+    \toprule
+    S5 & 0 & 1 & 2 & 3 & 4 & 5 & 6 & 7 & 8 & ? \\
+    \midrule
+    0 & \textbf{6} &  &  &  &  &  &  &  &  & 4 \\
+    1 &  & \textbf{9} &  &  &  &  &  &  &  & 1 \\
+    2 &  &  & \textbf{10} &  &  &  &  &  &  &  \\
+    3 &  &  & 1 & \textbf{7} &  &  &  &  & 2 &  \\
+    4 &  & 2 &  &  & \textbf{5} &  &  & 1 & 1 & 1 \\
+    5 &  &  &  &  &  & \textbf{7} & 2 &  &  & 1 \\
+    6 &  &  &  &  &  &  & \textbf{10} &  &  &  \\
+    7 &  &  &  &  &  &  &  & \textbf{8} &  & 2 \\
+    8 &  &  &  &  &  &  &  &  & \textbf{8} & 2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\paragraph{The guard ratio.} The scaled amplitudes of every knock are stored, so the decision
+can be repeated with other values of $r$ (\cref{fig:b1-guard}). Without a guard ($r = 1$) S1
+has 86 right and 4 wrong answers, S2 79 and 11. A ratio of 1.2 leaves at most two wrong
+answers per session but only 57 to 74 of 90 correct ones on the marks, and at $r = 1.5$ only
+16 to 30 are left. The range foreseen in the proposal does not suit this plate; 1.05 to 1.10 is
+a compromise.
+
+\ownfig{b1-guard}{The five sessions of \cref{tab:b1-sessions} decided again with other guard
+ratios, from the stored amplitudes (\file{scripts/extract_b1.py}). Left: correct answers,
+right: wrong answers; the rest is \enquote{uncertain}. At the ratio a session was run with
+(1.05; S3: 1.10) the values are the board's own.}{fig:b1-guard}
+
+\paragraph{Position error.} The distances in \cref{tab:b1-sessions} compare cell centres. They
+are not position errors: where exactly each knock landed was not recorded. The floor of
+\cref{sec:floor} applies to a rule that is always right and to knocks spread evenly over the
+cells. The rule of Benchmark~1 applied to the knocks of the data set, whose positions are
+known, is compared with the other methods in \cref{sec:results}.
+
+\paragraph{Other observations.} In S2 to S5 two of 1072 lines on the serial port were damaged, and the
+board was never reset by its watchdog. Once, on
+16~December, the board started with only I0 and I8 in the readout: the multiplexer had not
+answered at start-up. After the next start all nine were read; the cause is not known.
+
+\paragraph{Not measured.} The end-to-end latency, the rate of false triggers over a longer
+time or while typing on the table, and the effect of table bumps (test T12). While the plate
+was left alone on 16~December no \code{HIT} line without a knock was seen, but this was
+observed, not counted.

@@ -9,8 +9,9 @@ framework~\cite{embassy}. Embassy supplies three things: a hardware abstraction 
 the STM32 family (\code{embassy-stm32}), a time base with timers and deadlines
 (\code{embassy-time}), and an executor that runs \code{async} functions as cooperative
 tasks. Each program here is a single task: one \code{async fn main} that awaits timers,
-bus transfers and DMA buffers in sequence. There are no interrupt handlers of our own and
-no shared mutable state between tasks, so there is nothing to lock.
+bus transfers and DMA buffers in sequence. The interrupts, such as the one of the DMA channel when half of the ADC buffer is full, are
+served by Embassy's own handlers, which only wake the task. There is no shared mutable state
+between tasks, so there is nothing to lock.
 
 The compiler version is pinned (\code{rust-toolchain.toml}: Rust 1.99.1 with the target
 and the formatting and lint tools), as are all dependencies through the lock file, so that
@@ -29,14 +30,15 @@ microcontroller must not depend on it}.
     Crate & Contents & Depends on \\
     \midrule
     \code{knock-drivers} & Sensor drivers (BMI160, TCA9548A, LSM6DSL), buffer parsing,
-      statistics, the knock trigger and window extraction, piezo signal processing, bus
-      recovery sequence, the zone decision and its text lines &
+      statistics, the knock triggers and window extraction, piezo signal processing, bus
+      recovery sequence, the zone decision, the text lines of both programs &
       Only the portable \code{embedded-hal} traits. Unit-tested on a PC against a simulated bus \\
     \code{knock-bench} & Board support (clocks, pins, the two buses, serial port, ADC with
       DMA, watchdog), the nine-sensor array (bring-up, round-robin readout), test-report
       helpers, and one binary per bench test & \code{knock-drivers}, Embassy \\
-    \code{knock-app} & \code{knock_live}, the Benchmark~1 program, and its settings &
-      Both of the above. On the branch \code{feat/b1-firmware}, not merged and not yet run on hardware \\
+    \code{knock-app} & The two final programs, version 0.3.0: \code{knock_live} (Benchmark~1)
+      and \code{knock_collect} (recording of raw windows for Benchmark~2), and their settings &
+      Both of the above \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -104,9 +106,9 @@ configuration in eight steps:
   \item read \reg{ERR\_REG} and fail if the chip reports an error.
 \end{enumerate}
 The wait after the soft reset (\qty{10}{\milli\second}) is a conservative choice.
-\verify{The datasheet gives no explicit time for the soft reset; the
-\qty{10}{\milli\second} are a margin over the \qty{1}{\milli\second} that the
-manufacturer's reference driver is remembered to wait.}
+According to the datasheet a soft reset together with starting a sensor again takes
+\qty{300}{\micro\second} plus the time of the mode change, which for the accelerometer is at
+most \qty{3.8}{\milli\second} \cite[section~2.11.38]{bmi160}.
 
 At the full scale of \qty{\pm16}{\gee} the sensitivity is 2048 counts per \unit{\gee}
 \cite[table~2]{bmi160}, so one count is \qty{0.488}{\milli\gee}.
@@ -125,17 +127,16 @@ normal mode}, \enquote{FIFO\_LENGTH reads 0 although the FIFO is enabled}, and s
 The line makes a fault report from the bench self-contained; an example from a real event
 is in \cref{sec:t05}.
 
-\paragraph{Values the driver marks as unverified.} Besides the reset time, the source
-marks three points of the BMI160 driver that the datasheet leaves open.
+\paragraph{Points the datasheet leaves open.} Three points of the BMI160 driver rest on our
+own choice or measurement.
 \begin{itemize}
-  \item \verify{The wait of \qty{25}{\milli\second} before the buffer is checked is ten
-        output periods, a margin; the datasheet gives no time to the first buffered
-        frame.} In every saved run all nine sensors passed this check.
-  \item \verify{Reading more bytes than the buffer holds returns invalid frames marked by
-        the value \texttt{0x80} \cite{bmi160}; the datasheet does not say where in the
-        frame it appears. The parser assumes the $x$ value reads $-32768$, as the
-        manufacturer's reference driver is remembered to do; this has not been observed
-        on hardware.} The readout never relies on it, because it reads only as many bytes
+  \item The wait of \qty{25}{\milli\second} before the buffer is checked is ten output
+        periods, a margin of our own. In every saved run all nine sensors passed this check.
+  \item Reading more bytes than the buffer holds returns the value \texttt{0x80}, after which
+        the data is undefined \cite[section~2.5.2.2]{bmi160}. For frames without header the
+        datasheet does not say where in the frame the value appears; the parser assumes
+        that the $x$ value reads $-32768$. This was never observed, and the readout never
+        relies on it, because it reads only as many bytes
         as the fill level announces.
   \item For the register \reg{FIFO\_DOWNS} the datasheet contradicts itself: the line
         \enquote{RESET} of the register's description gives \texttt{0x00}, its bit table
@@ -157,9 +158,11 @@ not from its datasheet.}
 Three decisions define how the firmware uses the sensor bus.
 
 \paragraph{Blocking transfers.} Transfers on the sensor bus are blocking: the processor
-waits in a loop for each byte. Nothing else runs during a transfer, which is acceptable
-because the program has nothing else to do during a readout round, and it makes the timing
-of a round easy to reason about. The driver still presents the asynchronous bus interface,
+waits in a loop for each byte. DMA was tried first and failed; the cause was not isolated
+(\cref{sec:i2c-clock}). Nothing else runs during a transfer. That is acceptable: \code{knock_live}
+has nothing else to do during a readout round, and \code{knock_collect} uses the bus only when
+the piezo window of a knock is complete. It also makes the timing of a round easy to reason
+about. The driver still presents the asynchronous bus interface,
 so the code above it would not change if the transfers became DMA-driven again.
 
 \paragraph{Every transfer has a time limit.} A stuck bus (data line held low, a missing
@@ -183,7 +186,8 @@ built afterwards.
 \subsection{Readout timing}
 \label{sec:readout}
 
-All programs that acquire accelerometer data use the same loop: a ticker fires every
+\code{knock_live} and the bench tests that acquire accelerometer data use the same loop
+(\code{knock_collect} works differently, \cref{sec:collect}): a ticker fires every
 \qty{20}{\milli\second}, and each tick starts one round over the nine sensors in the order
 I0 to I8 (\cref{fig:readout-timing}). For each sensor the round selects its multiplexer
 channel, reads the fill level, notes the microcontroller time, and reads that many bytes,
@@ -216,10 +220,9 @@ channels.
 The measured rates range from \qtyrange{388.6}{405.1}{\per\second}
 (\cref{tab:modules}), so over one second the fastest sensor delivers 16 samples more than
 the slowest. Nothing in the design assumes exactly \qty{400}{\hertz}: every burst is
-stamped with the microcontroller's time, and the laptop-side analysis is to use each
-sensor's measured rate. \todo{The firmware does not yet read the BMI160's own
-\qty{39}{\micro\second} sample-time counter; using it would remove the one-sample
-uncertainty of the stamps.}
+stamped with the microcontroller's time, and \code{knock_collect} measures the sample period
+of each sensor. The BMI160's own \qty{39}{\micro\second} sample-time counter is not used; it
+could remove the one-sample uncertainty of the stamps.
 
 \paragraph{Overflow detection.} A buffer overflow would silently drop samples. The
 readout flags one if a fill level of \qty{1000}{\byte} or more is seen, or if the time
@@ -247,11 +250,11 @@ if that persists for 400 samples (one second), the plate has been moved, and the
 restarts from the current sample.
 
 \paragraph{Trigger.} A knock is declared when $d$ of any sensor exceeds the threshold. The
-threshold is \qty{300}{\milli\gee}, a first guess that is far above the measured noise:
-the dynamic acceleration of a resting sensor has a standard deviation of about
-\qty{4.5}{\milli\gee} (\cref{sec:t06}), and five times that, \qty{22.6}{\milli\gee}, is
-the lowest threshold the noise would allow. \todo{Set the threshold from the noise
-measured on the assembled plate and from recorded knocks.} If several sensors cross in the
+threshold is \qty{300}{\milli\gee}. It was a first guess and was kept: on the assembled plate
+the dynamic acceleration of a resting sensor has an RMS value of \qty{4.6}{\milli\gee} in the
+median and \qty{5.0}{\milli\gee} for the noisiest sensor (\cref{sec:plate-tests}), so the
+threshold is 60 times the noise. The noise alone would allow about \qty{23}{\milli\gee}.
+How soft a knock may be before it is missed was not measured. If several sensors cross in the
 same round, the earliest crossing by time stamp defines the trigger instant.
 
 \paragraph{Window and peak.} For each sensor a window of 20 samples is cut from its ring
@@ -269,8 +272,9 @@ detected, so the program waits for them; if a sensor has not delivered its windo
 
 \paragraph{Hold-off.} For \qty{300}{\milli\second} after a trigger no new knock is
 accepted, so that the ringing of the plate is not counted as further knocks. The value is
-a first guess. \todo{Set the hold-off from the measured ring-down time of the plate (test
-T11).}
+a first guess: the ring-down time of the plate, from which it should be set (test T11), was
+not measured. In the evaluation sessions one knock gave one \code{HIT} line: 90 lines for 90
+knocks in each of the four sessions of 17 and 18~December.
 
 \Cref{fig:knock-fsm} summarises the sequence as implemented in the Benchmark~1 program.
 
@@ -281,25 +285,99 @@ collected.}{fig:knock-fsm}
 \subsubsection{Piezo channels}
 \label{sec:piezo-processing}
 
-The piezo processing exists in the drivers and is used by the bench tests t09 and t10; it
-is not yet part of the live program.
+The piezo processing is part of the drivers and is used by the bench tests t09 and t10 and by
+\code{knock_collect}. \code{knock_live} does not use the piezo discs.
 
 \begin{itemize}
   \item \textbf{Trigger:} each channel has its own baseline (its idle level); a knock is
-        declared when any channel deviates from its baseline by more than 60 counts. This
-        fixed threshold is the one that the mains interference defeats (\cref{sec:hum}).
+        declared when any channel deviates from its baseline by more than 60 counts
+        (\qty{48}{\milli\volt}), on the same side, for three samples in a row. The time of the
+        first of the three is the trigger time. The rule of three rejects the one-sample
+        spikes (\cref{sec:spikes}); mains interference still defeats the fixed threshold
+        (\cref{sec:hum}).
   \item \textbf{Recorder:} on a trigger, a window from \qty{1}{\milli\second} before to
         \qty{10}{\milli\second} after is kept from the circular buffer. A long-window mode
         records \qty{500}{\milli\second} with peak-hold decimation, for measuring the
         ring-down.
   \item \textbf{Onset:} the arrival time on a channel is the first sample that leaves that
         channel's own pre-trigger noise band, defined as 8 standard deviations and at least
-        6 counts, linearly interpolated between samples. Channel $k$ is converted
+        6 counts, for three samples in a row, linearly interpolated between samples. The
+        noise band is taken from the first half of the \qty{1}{\milli\second} before the
+        trigger, and the search starts \qty{0.5}{\milli\second} before the trigger, because
+        the disc that triggers passes the lower onset level earlier: in 35 recorded windows
+        by 0.8 to 27.7 samples, 3.0 in the median. Channel $k$ is converted
         $k \times \qty{2.5}{\micro\second}$ after channel 0, and the onset times are
         corrected for this skew.
   \item \textbf{Limiting:} a window is flagged if at least five consecutive samples sit at
         its extreme value (a flat top) or if a sample equals 0 or 4095 (the ADC's limits).
 \end{itemize}
+
+\subsection{The recording program \code{knock_collect}}
+\label{sec:collect}
+
+\code{knock_collect} sends, for every knock, the raw samples of all nine accelerometers and
+all four piezo discs around the same instant. It computes no features; the laptop does.
+The data set of \cref{sec:dataset} was recorded with version 0.3.0, and the live position
+estimate of Benchmark~2 reads the same stream. \Cref{fig:collect-sequence} shows the course
+of one knock.
+
+\ownfig{fw-collect-sequence}{One knock in \code{knock_collect}~0.3.0. The bus is silent from
+the restart of the piezo sampling until the piezo window of the next knock is complete.
+Times are medians over 1708 knocks, except the \qty{50}{\milli\second} wait, which is a
+setting.}{fig:collect-sequence}
+
+\begin{enumerate}
+  \item \textbf{Armed.} The ADC fills a circular buffer of 2048 scans by DMA
+        (\cref{sec:adc}). Each time half of it, \qty{10.24}{\milli\second}, is full, an
+        interrupt wakes the program, which copies that half and searches it for the trigger.
+        The accelerometers record into their own buffers, which overflow and always hold the
+        newest \qty{357}{\milli\second}. The program does not talk to them: traffic on the
+        bus disturbs the piezo inputs (\cref{sec:bus-coupling}).
+  \item \textbf{Trigger.} The software trigger of \cref{sec:piezo-processing}. The piezo
+        window has 100 scans before the trigger and 1000 from it on (\qty{-1}{\milli\second}
+        to \qty{+10}{\milli\second}).
+  \item \textbf{Reading the accelerometers.} \qty{50}{\milli\second} after the trigger, when
+        every sensor has taken its 16 samples after it, the nine buffers are read one after
+        the other, which takes \qty{271}{\milli\second}. From each a window of 4 samples
+        before and 16 from the trigger on is cut.
+  \item \textbf{Sending.} One line for the knock, 180 accelerometer lines, 1100 piezo lines
+        and a closing line with the row counts and flags (\cref{app:formats}): about
+        \qty{33}{\kilo\byte} in \qty{0.40}{\second}.
+  \item \textbf{Arming again.} Sensors that failed are set up again, the piezo sampling is
+        restarted, a new baseline is taken, and when the inputs have been quiet for about
+        \qty{50}{\milli\second} the program reports \code{# ready}, about
+        \qty{0.81}{\second} after the trigger. A knock before that is not recorded.
+\end{enumerate}
+
+\paragraph{Reading a buffer that has overflowed.} In the format without headers used by the
+other programs, the loss of a single byte would turn all following samples into nonsense
+without any sign of it. \code{knock_collect} therefore switches the sensors to header mode
+(\reg{FIFO\_CONFIG\_1} $=$ \texttt{0x50}): each sample is preceded by the byte \texttt{0x84},
+a \enquote{skip} frame (\texttt{0x40}) reports overwritten samples, and \texttt{0x80} marks
+the end of the data \cite[section~2.5]{bmi160}. The program checks every frame. Each sensor
+is read twice in a row: first the full buffer, then the 10 to 12 frames that arrived during
+the first read. The second is an ordinary read of a buffer with room in it, and its time
+stamp is the one that counts.
+
+\paragraph{Placing the window.} The trigger sample lies 32 (I0) to 131 (I8) frames before the
+newest one. Over 131 frames a module that is \qty{2.9}{\percent} slow would be misplaced by
+3.8 samples if the nominal period were used. The program therefore measures each module's
+period: it empties the buffer, asks for the fill level \qty{300}{\milli\second} later, and
+repeats this after every knock while the piezo lines are being sent. One such measurement is
+good to \qty{0.35}{\percent} RMS, the average of five to \qty{0.15}{\percent} (calculated).
+The windows are then aligned to about one sample, as in \code{knock_live}. In the 18 knocks
+of the check sessions of 21~December with a clear signal, the first movement was at
+sample 1 or 2 in 148 of 162 windows, at 0 in one and at 3 in 13.
+
+\paragraph{How it performed.} In the five sessions of 23 and 24~December (1708 knocks) every
+knock has the windows of all nine sensors, no piezo sample was lost and no buffer readout was
+damaged. Once, on 21~December, one piece of the piezo stream was lost during four hours in
+which the program ran unattended. The processor time is given in
+\cref{tab:present-budget}.
+
+\paragraph{Limits.} A knock too weak for the piezo trigger is not recorded, even if an
+accelerometer would have seen it. The fixed threshold requires the laptop to run on battery.
+And the program notices a failed sensor only when it reads it, that is after the next knock.
 
 \subsection{Fault handling}
 \label{sec:fault-handling}
@@ -373,11 +451,59 @@ round.}{fig:fault-fsm}
   \item The watchdog also runs while a debugger halts the program.
 \end{itemize}
 
+\paragraph{Reset and power cycle.} The reset button, the watchdog and
+flashing restart only the microcontroller. The accelerometers and the multiplexer stay
+powered and keep the state they are in. At start-up the firmware sends every sensor a soft
+reset, but that reaches only a sensor that still answers on the I\textsuperscript{2}C bus, and
+the multiplexer's reset pin is not wired. Only unplugging the USB cable, which supplies the
+whole system, returns every chip to its power-on state. A full power cycle (unplug, wait about
+\qty{5}{\second}, plug in) is therefore the most important operating step of the system (\cref{sec:discussion}; the steps
+are in \cref{app:power-cycle}). Three cases are known:
+\begin{itemize}
+  \item on the first bench run it brought back seven modules that had switched to SPI
+        (\cref{sec:module-prep});
+  \item the fault of I5 lasted until the board was unplugged and flashed
+        (\cref{sec:i5-fault}); which of the two steps cured it is not known;
+  \item on 24~December, shortly before the demonstration, the board sent nothing after it had
+        been flashed, and worked after a power cycle. The cause was not determined. The
+        debugger may have left the microcontroller halted, a state that a power cycle also
+        ends, so this case does not show that a sensor or the multiplexer was at fault. It was
+        observed at the bench; no log was saved.
+\end{itemize}
+
 \paragraph{Evidence.} The handling of an unplugged sensor has a dedicated 30-minute test
-(t13), which has not been run yet. The silent-sensor and timeout paths ran for the first
+(t13), which was not run. The silent-sensor and timeout paths ran for the first
 time on hardware, unplanned, in the run of 9 December described in \cref{sec:t05}: one
 sensor was re-initialised \qty{1.05}{\second} after a reset, and after a hung bus another
 was back in service after \qty{2.36}{\second}, with the remaining sensors read throughout.
+
+\subsubsection{A sensor that answers but delivers unusable data}
+\label{sec:i5-fault}
+
+The mechanisms above did not cover one fault, and it cost data. On 23~December, between 17:42
+(1449 knocks since the start of the board, all good) and 17:50, sensor I5 went into a state in
+which every readout of its buffer held bytes that are not frames. By the counter of damaged
+readouts it began at about knock 1521. The sensor answered on the bus the whole time, so the
+program neither took it out of the readout nor set it up again. The state lasted more than
+sixteen hours, until the board was unplugged and flashed. Two sessions of the next morning
+were recorded without I5. The laptop programs did not make the fault conspicuous either.
+
+The cause is not proven. The likely one is mechanical: at about that time the border points
+were being marked on the plate, and knocks were counted while no recording was
+running. The counter of bus errors rose from 0 to 10 in the period without I5. The damaged
+bytes themselves were not logged.
+
+The repair has three parts. After a readout that cannot be used, \code{knock_collect} logs
+where the data stops being frames, dumps the sensor's registers and sets the sensor up again
+(soft reset, configuration, flush, header mode) before it arms, at most every
+\qty{5}{\second}. The status line has a new field, \code{unusable=}, with one digit per
+sensor. And the recording program on the laptop shows a red warning from the third knock in a
+row without data from a sensor. This was tested on the board on 24~December with a provoked
+fault: a test build leaves I5 in the wrong buffer format, so that its bytes really are no
+frames. The first knock had no data from I5, the program set the sensor up again, and the
+next two knocks had all nine sensors. Ten knocks with the normal build followed without a
+warning. The original fault has not come back, so whether this repair would have cleared it,
+or only removing the supply does, is not known.
 
 \subsection{ADC and DMA}
 \label{sec:adc}
@@ -405,10 +531,13 @@ for it. \verify{The position and encoding of this field (\reg{ADC\_CCR.PRESC}) a
 12.5 clock periods of the conversion phase are from memory of the reference manual
 (RM0351), which is not in the reference folder.} Because of this, the test of the front
 end measures the delivered rate against the system time base and fails if it is off by
-more than \qty{1}{\percent}. It measured \qty{100006}{\sample\per\second}
-(\cref{sec:t09}), which confirms both remembered values in practice.
+more than \qty{1}{\percent}. It measured \qty{100006}{\sample\per\second} on the breadboard and
+\qty{100010}{\sample\per\second} on the plate
+(\cref{sec:t09,sec:plate-tests}), which confirms both remembered values in practice.
 
-The circular buffer holds 2048 scans (\qty{20.48}{\milli\second}) and is read in halves.
+The circular buffer holds 2048 scans (\qty{20.48}{\milli\second}) and is read in halves: the DMA controller raises an interrupt when the first half is full and
+another when the second is, and the program copies one half while the other is being written.
+There is no hardware trigger; the search for a knock is done in software on each half.
 If the reader falls a whole buffer behind, the next read reports an overrun and
 resynchronises on a scan boundary, so the channels never shift relative to each other. The
 conversion from counts to volts assumes a supply of exactly \qty{3.3}{\volt}; the actual
@@ -417,7 +546,7 @@ analog supply is not measured.
 \subsection{Serial protocols}
 \label{sec:protocols}
 
-Two line-oriented text protocols are used on the serial port. Both are described in full
+Three line-oriented text protocols are used on the serial port. They are described in full
 in \cref{app:formats}.
 
 \paragraph{Recorded data (bench tests).} A stream starts with a header line naming the
@@ -428,11 +557,15 @@ follow. Lines are limited to 192 bytes.
 
 \paragraph{Live knocks (Benchmark~1).} Every knock produces exactly one \code{HIT} line
 with the decided zone (or \code{?}), sent as soon as the decision exists, followed by one
-\code{FEAT} line with the knock number and the nine scaled peaks, with fields reserved for
-the piezo arrival times and amplitudes. Comment lines carry the settings in use and the
+\code{FEAT} line with the knock number and the nine scaled amplitudes. Eight further fields,
+reserved for piezo arrival times and amplitudes, are always \code{nan}. Comment lines carry the settings in use and the
 state of the sensors. The exact text of each line is fixed by unit tests, and its maximum
 length is checked at compile time against the line buffer.
 
-Text was chosen over a binary format because the data rates are small (a knock is a few
-hundred bytes), a text stream can be inspected and saved with any terminal program, and a
+\paragraph{Raw knocks (Benchmark~2).} \code{knock_collect} sends a \code{K} line, the
+\code{I} and \code{P} lines with the samples, and an \code{E} line with the number of rows sent
+and the flags, so the laptop can tell a complete knock from a damaged one.
+
+Text was chosen over a binary format because the amounts are small enough (a live knock is
+about a hundred bytes, a raw one \qty{33}{\kilo\byte}), a text stream can be inspected and saved with any terminal program, and a
 damaged line is easy to recognise and skip.

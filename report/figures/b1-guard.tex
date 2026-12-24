@@ -1,0 +1,32 @@
+% Benchmark 1: the five sessions decided again with other guard ratios.
+% Data: figures/plotdata/b1_guard.csv (scripts/extract_b1.py).
+\begin{tikzpicture}
+  \begin{axis}[
+      report, name=left, width=0.52\linewidth, height=6.4cm,
+      xmin=1, xmax=1.6, ymin=0, ymax=92,
+      xlabel={Guard ratio $r$}, ylabel={Knocks out of 90}, title={Correct}, title style={font=\small},
+    ]
+    \addplot[cA, thick, mark=*, mark size=1.4pt] table[col sep=comma, x=ratio, y=s1_correct]{figures/plotdata/b1_guard.csv};
+    \addplot[cB, thick, mark=square*, mark size=1.4pt] table[col sep=comma, x=ratio, y=s2_correct]{figures/plotdata/b1_guard.csv};
+    \addplot[cC, thick, dashed, mark=triangle*, mark options={solid}, mark size=1.8pt] table[col sep=comma, x=ratio, y=s3_correct]{figures/plotdata/b1_guard.csv};
+    \addplot[cD, thick, mark=diamond*, mark size=1.8pt] table[col sep=comma, x=ratio, y=s4_correct]{figures/plotdata/b1_guard.csv};
+    \addplot[cGrey, thick, densely dotted, mark=o, mark options={solid}, mark size=1.6pt] table[col sep=comma, x=ratio, y=s5_correct]{figures/plotdata/b1_guard.csv};
+  \end{axis}
+  \begin{axis}[
+      report, at={(left.east)}, anchor=west, xshift=1.5cm, width=0.46\linewidth, height=6.4cm,
+      xmin=1, xmax=1.6, ymin=0, ymax=18,
+      xlabel={Guard ratio $r$}, title={Wrong}, title style={font=\small},
+      legend pos=north east,
+    ]
+    \addplot[cA, thick, mark=*, mark size=1.4pt] table[col sep=comma, x=ratio, y=s1_wrong]{figures/plotdata/b1_guard.csv};
+    \addlegendentry{S1}
+    \addplot[cB, thick, mark=square*, mark size=1.4pt] table[col sep=comma, x=ratio, y=s2_wrong]{figures/plotdata/b1_guard.csv};
+    \addlegendentry{S2}
+    \addplot[cC, thick, dashed, mark=triangle*, mark options={solid}, mark size=1.8pt] table[col sep=comma, x=ratio, y=s3_wrong]{figures/plotdata/b1_guard.csv};
+    \addlegendentry{S3 (early RMS)}
+    \addplot[cD, thick, mark=diamond*, mark size=1.8pt] table[col sep=comma, x=ratio, y=s4_wrong]{figures/plotdata/b1_guard.csv};
+    \addlegendentry{S4}
+    \addplot[cGrey, thick, densely dotted, mark=o, mark options={solid}, mark size=1.6pt] table[col sep=comma, x=ratio, y=s5_wrong]{figures/plotdata/b1_guard.csv};
+    \addlegendentry{S5 (whole cell)}
+  \end{axis}
+\end{tikzpicture}
