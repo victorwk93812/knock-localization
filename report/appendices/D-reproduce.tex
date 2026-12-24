@@ -14,14 +14,14 @@ documentation with the saved logs, and this report. Paths below are relative to 
         documentation).
   \item \code{uv} for the Python tools; the dependencies are pinned by a lock file.
   \item For this report: a \TeX{} distribution with \code{latexmk}, \code{pdflatex} and
-        \code{biber}; Python~3 for the two scripts (standard library only).
+        \code{biber}; Python~3 for the scripts (standard library only).
 \end{itemize}
 
 \subsection{Firmware}
 
 \begin{logtext}
 cd firmware
-cargo build --release                                            # all bench tests
+cargo build --release --bins                                     # everything
 cargo test -p knock-drivers --target x86_64-unknown-linux-gnu   # unit tests on a PC
 cargo run --release --bin t02_mux_scan                           # build, flash, run one test
 \end{logtext}
@@ -29,10 +29,16 @@ The firmware and the laptop tools are separate workspaces. The hardware-independ
 is tested on the PC, for which the target of the PC is named explicitly (the line above is
 for Linux on x86-64, from \file{firmware/README.md}).
 
-The Benchmark~1 program is on the branch \code{feat/b1-firmware} at the time of writing:
+The two final programs:
 \begin{logtext}
-cargo run --release -p knock-app --bin knock_live
+cargo run --release -p knock-app --bin knock_live  # Benchmark 1
+cargo run --release -p knock-app --bin knock_live --features early-rms  # with the early RMS
+cargo run --release -p knock-app --bin knock_collect  # Benchmark 2
 \end{logtext}
+The board keeps the program that was flashed last. The live programs on the laptop need the
+matching one: \code{knock_live} for \file{host/live/}, \code{knock_collect} for
+\file{host/collect/} and \file{host/locate/}. For \code{knock_collect} the laptop has to run on
+battery (\cref{sec:hum}).
 
 \subsection{Laptop tools}
 
@@ -43,12 +49,42 @@ uv run pytest                                              # tests, no hardware 
 uv run bench/capture.py --port <port> --out ../data/bench  # record a bench test
 uv run bench/capture.py --replay ../data/bench/<file>.csv  # analyse a recording again
 \end{logtext}
-On the branch \code{feat/b1-host}:
+Benchmark~1:
 \begin{logtext}
 uv run live/knock_live.py --sim                 # the display, knocks from the keyboard
 uv run live/knock_live.py --port <port>         # the display, knocks from the board
 uv run live/evaluate.py --port <port>           # guided accuracy session
+uv run live/train_zones.py <a>_eval.json <b>_eval.json --out ../data/live/zone_model.json
+uv run live/evaluate.py --port <port> --classifier ../data/live/zone_model.json
 \end{logtext}
+Benchmark~2 (all options: \file{host/collect/README.md}, \file{host/locate/README.md}):
+\begin{logtext}
+uv run collect/knock_collect.py --port <port> --person A          # guided recording session
+uv run python -m locate evaluate ../data/collect/<session>... --out ../data/locate/<run>
+uv run python -m locate train ../data/collect/<session>... --method 2d-gp \
+    --out ../data/locate/model.npz
+uv run python -m locate live --port <port> --model ../data/locate/model.npz
+uv run python -m locate live-eval --port <port> --model ../data/locate/model.npz --person A
+\end{logtext}
+The recordings themselves are not in the repository.
+
+\subsection{Before a session: power cycle}
+\label{app:power-cycle}
+
+\begin{enumerate}
+  \item Close every program that uses the serial port or the debug probe.
+  \item Unplug the USB cable of the Discovery board, wait about \qty{5}{\second}, and plug it in
+        again. The board starts the program that was flashed last.
+  \item Start the laptop program and wait for the settings line of the firmware, which is
+        repeated every \qty{5}{\second}. The status line after it must read
+        \code{sensors=111111111}.
+  \item Knock once and check that the knock arrives.
+\end{enumerate}
+The same power cycle is the first remedy when the board is silent (the laptop shows
+\enquote{no board yet}) or when a sensor is missing or delivers no usable data. The
+reset button is not a substitute: it does not remove power from the accelerometers and the
+multiplexer (\cref{sec:fault-handling}). If a sensor is still missing afterwards, run t02, which
+checks every cable in less than a second.
 
 \subsection{Bench tests}
 
@@ -63,15 +99,16 @@ hardware with the open points (\file{STATUS.md}), and the saved logs with their 
 \begin{logtext}
 python3 report/scripts/extract_logs.py   # measured values from the logs -> figures/plotdata
 python3 report/scripts/model_curves.py   # computed curves; prints every calculated number
+python3 report/scripts/extract_b1.py     # Benchmark 1 sessions; needs data/live/
+uv run --project host python report/scripts/b2_results.py data/locate/<run>   # Benchmark 2
 cd report && latexmk                     # builds main.pdf
 \end{logtext}
-The first script reads the logs in \file{docs/bench/results/}. Logs that are not in the
-working tree are read from the branch \code{origin/docs/t09-result} through \code{git};
-once that branch is merged the fallback is not used. The generated tables are committed,
+The first script reads the logs in \file{docs/bench/results/}; the last two need recordings or
+evaluation results that are not in the repository. The generated tables are committed,
 so the report builds without running the scripts. \file{report/README.md} describes the
 markers for open items and the names of the shared figures.
 
-\subsection{Versions used for this draft}
+\subsection{Versions}
 
 \begin{table}[htbp]
   \centering
@@ -84,11 +121,14 @@ markers for open items and the names of the shared figures.
     \code{embassy-stm32} & 0.6.0 \\
     \code{embassy-executor} & 0.10.0 \\
     \code{embassy-time} & 0.5.1 \\
-    Benchmark~1 firmware & 0.1.0 (from its settings line; not merged) \\
-    Repository state & main branch at the bias-network change, plus the unmerged branches \code{docs/t09-result}, \code{feat/b1-firmware} and \code{feat/b1-host} \\
+    \code{knock_live}, \code{knock_collect} & 0.3.0 \\
+    Repository state & main branch after pull request 60, 24~December 2026 (\code{267dcaf}) \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\todo{Record the commit of the firmware with which each result of
-\cref{sec:results} was obtained.}
+The firmware prints its version, not its commit. The results of Benchmark~1
+(\cref{tab:b1-sessions}) were obtained with \code{knock_live}~0.1.0 (S1) and 0.2.0 (S2 to S5);
+with the default options 0.3.0 decides in the same way as 0.2.0, only the version number
+changed. The idle session of 18~December and the check sessions of 21~December report
+\code{knock_collect}~0.2.0, the recordings of 23 and 24~December 0.3.0.

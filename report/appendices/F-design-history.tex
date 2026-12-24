@@ -1,12 +1,13 @@
 \section{Design history}
 \label{app:history}
 
-Five changes shaped the design described in this report: the second version of the
-proposal; the change of the piezo bias network after the first bench measurement; and three
-decisions taken on 10 December 2026, while the plate was being assembled and before
-anything was glued: all parts go on the underside of the plate, the piezo discs move
+Six changes shaped the design described in this report: the second version of the
+proposal; the change of the piezo bias network after the first bench measurement; three
+decisions taken on 10 December 2026, before anything was glued: all parts go on the underside
+of the plate, the piezo discs move
 towards the short edges, and the sensors and discs are numbered in the order of the pins
-they are wired to. A
+they are wired to; and the silent sensor bus of the recording program, after the first
+version had recorded knocks that nobody made. A
 number of smaller changes followed from individual tests; they are collected at the end.
 
 \subsection{From the first to the second proposal}
@@ -86,7 +87,7 @@ low high-pass corner and a small divider current.
 
 In the first assembly plan the modules, the discs and their cables were on the top face,
 the cables taped flat to the plate every few centimetres on their way to the exit edge,
-and the plate stood on feet \qtyrange{10}{12}{\milli\metre} high.
+and the plate was to stand on feet \qtyrange{10}{12}{\milli\metre} high.
 
 \begin{enumerate}
   \item \textbf{Problem.} The top face is also the knocking surface. Parts and taped
@@ -99,7 +100,7 @@ and the plate stood on feet \qtyrange{10}{12}{\milli\metre} high.
         it is drawn, and no part can be hit. And less mass is taped to the plate: under
         the plate each bundle drops to the base in a slack arc and is taped there, instead
         of lying taped along a \qty{143}{\gram} sheet.
-  \item \textbf{Consequences for the build.} The feet are taller, about
+  \item \textbf{Consequences for the build.} The feet are taller, planned at about
         \qty{30}{\milli\metre} instead of \qtyrange{10}{12}{\milli\metre}, set by the
         measured height of a connector and its wire bend plus \qty{5}{\milli\metre}. The
         cell lines, part positions and test points are copied from the template to the
@@ -112,9 +113,11 @@ and the plate stood on feet \qtyrange{10}{12}{\milli\metre} high.
         grid points on parts (\cref{sec:dataset-grid}). The saturation test (t05) knocks
         on the top face right above each module, which is the worst case and now a place
         that will be hit in use.
-  \item \textbf{Not known yet.} How much the hanging connectors and wire arcs load each
-        module, and whether the supply contacts that opened under knocks on the
-        breadboard (\cref{sec:t05}) hold when the connector hangs free.
+  \item \textbf{Outcome.} The supply contacts that had opened under knocks on the
+        breadboard (\cref{sec:t05}) gave no trouble on the plate, where the supply leads are
+        soldered: no sensor was reset in the knock test of 16~December
+        (\cref{sec:plate-tests}). How much the hanging connectors and wire arcs load each
+        module was not measured.
 \end{enumerate}
 
 \subsection{The positions of the piezo discs}
@@ -136,8 +139,8 @@ $(\pm5, \pm3.33)$~\unit{\centi\metre}.
         A$k$ as before. The centre of each disc is \qty{2}{\centi\metre} from a short
         edge and \qty{5}{\centi\metre} from a long edge.
   \item \textbf{Result, computed.} Median 1.55, largest value 4.9 (the four corner points
-        of the grid), 21 points at 2 or below (\cref{tab:dop}). This is geometry and has
-        not been measured.
+        of the grid), 21 points at 2 or below (\cref{tab:dop}). This is geometry; what the
+        arrival-time method achieved on the plate is in \cref{sec:results}.
   \item \textbf{Cost.} The factor at the plate centre rises from 1.08 to 1.49. The first
         edge reflection follows the direct wave after
         \qtyrange{0.09}{0.18}{\milli\second} instead of \qtyrange{0.3}{0.6}{\milli\second}.
@@ -184,10 +187,34 @@ P2 $(+13, -5)$, P3 $(-13, -5)$.
         sensor number means a multiplexer channel, not a place on the plate.
 \end{enumerate}
 
-\subsection{Smaller changes from the bring-up}
+\subsection{The silent sensor bus}
+\label{sec:history-silent-bus}
+
+\begin{enumerate}
+  \item \textbf{First version} of \code{knock_collect} (16 to 18~December). While it waited for
+        a knock it read one accelerometer buffer every \qty{10}{\milli\second}, between two
+        searches of the piezo samples. A knock could also be triggered by an accelerometer
+        alone. The program was ready again about \qty{0.6}{\second} after a knock.
+  \item \textbf{Observation} (18~December). Seventeen knocks in \qty{82}{\second} with nobody at
+        the plate; every read of a buffer puts a burst on all four piezo inputs
+        (\cref{sec:bus-coupling}). The bursts also fell into the windows of real knocks, where
+        they spoil the arrival times, and made the search of one half of the ADC buffer take
+        \qty{4}{\milli\second} instead of \qty{1.1}{\milli\second}.
+  \item \textbf{Change} (21~December). No transfer on the bus while waiting. The sensors'
+        buffers are allowed to overflow and are read after the piezo window is complete, in
+        the format with headers, and each sensor's sample period is measured, because the
+        samples now have to be counted back over up to 131 frames (\cref{sec:collect}).
+  \item \textbf{Cost.} Ready after \qty{0.8}{\second}; a knock that only the accelerometers would
+        have noticed is not recorded; a failed sensor is noticed only at the next knock.
+  \item \textbf{Not chosen.} A change of the hardware (other wiring, a separate supply for the
+        input circuit), because the coupling path is not known and the plate was already in
+        use.
+\end{enumerate}
+
+\subsection{Smaller changes}
 
 \begin{longtable}{@{}L{2.3cm}L{5.4cm}L{6.4cm}@{}}
-  \caption{Design changes made during the bring-up.}\label{tab:changes}\\
+  \caption{Smaller design changes, in order of time.}\label{tab:changes}\\
   \toprule
   When & Change & Reason \\
   \midrule
@@ -211,4 +238,14 @@ P2 $(+13, -5)$, P3 $(-13, -5)$.
   10 Dec & Modules, discs and wires on the underside; feet about \qty{30}{\milli\metre} & Knocking surface free; less mass taped to the plate (\cref{sec:history-underside}) \\
   10 Dec & Piezo discs moved to $(\pm13, \pm5)$~cm & Geometric dilution of the arrival-time method (\cref{sec:history-discs}) \\
   10 Dec & Sensors and discs renumbered: I0 bottom centre, counter-clockwise; P0 and P2 exchanged & Cable bundles in the order of the pins, without crossing (\cref{sec:history-numbering}) \\
+  10 Dec & Piezo trigger: three samples in a row & Spikes one sample wide (\cref{sec:spikes}) \\
+  16 Dec & Onset search starts \qty{0.5}{\milli\second} before the trigger & The nearest disc passes the onset level before the trigger level; its first samples counted as noise (\cref{sec:piezo-processing}) \\
+  16 Dec & Supply leads of the sensors soldered; plate assembled & Resets under knocks (\cref{sec:dips}) \\
+  16 Dec & Guard ratio 1.3 $\rightarrow$ 1.05; gains of I3 and I4 set by hand & Most knocks were \enquote{uncertain}; T7 failed (\cref{sec:b1-gains}) \\
+  17 Dec & Early RMS as a second feature, off by default & The nearest sensor is the loudest only at first (\cref{sec:b1-feature}) \\
+  17 Dec & Trained zone classifier on the laptop & Better at the sensor marks (\cref{sec:b1-results}) \\
+  18 Dec & Loose wire of piezo input A2 reseated & P2 was never first (\cref{sec:t10}) \\
+  21 Dec & Silent bus in \code{knock_collect} & Above \\
+  22 Dec & Constants for 143 instead of 146 frames in a full buffer & Observed on the board, agrees with the datasheet (\cref{sec:present-budget}) \\
+  24 Dec & A sensor with unusable data is set up again; warning on the laptop & I5 without data for more than sixteen hours (\cref{sec:i5-fault}) \\
 \end{longtable}

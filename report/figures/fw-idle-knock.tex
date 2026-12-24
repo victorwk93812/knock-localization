@@ -1,0 +1,20 @@
+% A knock nobody made: bus traffic on the piezo inputs, 18 December 2026.
+% Data: figures/plotdata/fw_idle_knock.csv (scripts/extract_b1.py) from
+% slides/final/data/excerpts/idle-20261218.log, knock 33.
+\begin{tikzpicture}
+  \begin{axis}[
+      report, width=0.92\linewidth, height=8.2cm,
+      xmin=-0.5, xmax=2.5, ymin=-1100, ymax=250,
+      ytick={0,-300,-600,-900}, yticklabels={A0,A1,A2,A3},
+      xlabel={Time from the trigger (\unit{\milli\second})},
+      ylabel={Deviation from the idle level},
+      restrict x to domain=-0.6:2.6, unbounded coords=discard,
+    ]
+    \addplot[cA, line width=0.5pt] table[col sep=comma, x=t_ms, y=a0]{figures/plotdata/fw_idle_knock.csv};
+    \addplot[cB, line width=0.5pt] table[col sep=comma, x=t_ms, y expr=\thisrow{a1}-300]{figures/plotdata/fw_idle_knock.csv};
+    \addplot[cC, line width=0.5pt] table[col sep=comma, x=t_ms, y expr=\thisrow{a2}-600]{figures/plotdata/fw_idle_knock.csv};
+    \addplot[cD, line width=0.5pt] table[col sep=comma, x=t_ms, y expr=\thisrow{a3}-900]{figures/plotdata/fw_idle_knock.csv};
+    \draw[thick, black!75, |-|] (axis cs:-0.38,70) -- (axis cs:-0.38,170);
+    \node[font=\scriptsize, anchor=west] at (axis cs:-0.36,120) {100 counts};
+  \end{axis}
+\end{tikzpicture}

@@ -60,7 +60,7 @@ A saved file can be analysed again with \code{--replay}.
 \label{app:live-format}
 
 \begin{logtext}
-# knock_live 0.1.0 thr_mg=300.0 ratio=1.30 gains=1.0000,1.0000,...,1.0000
+# knock_live 0.3.0 thr_mg=300.0 ratio=1.05 gains=1.0890,1.0780,...,1.2120 feature=peak
 # status sensors=111111111 i2c_errors=0 bus_recoveries=0 reinits=0
 HIT:3
 FEAT:1,101.2,80.4,512.9,1630.5,498.0,77.3,64.0,95.1,240.6,nan,nan,nan,nan,nan,nan,nan,nan
@@ -82,9 +82,9 @@ FEAT:2,90.0,85.5,700.3,812.4,301.9,66.6,nan,70.2,410.0,nan,nan,nan,nan,nan,nan,n
   \endhead
   \bottomrule
   \endfoot
-  \code{# knock_live <version>} \code{thr_mg=<f> ratio=<f>} \code{gains=<c0>,...,<c8>} & The settings in use. Sent at start-up and again every \qty{5}{\second} while no knock is being collected, so that a program attached late learns them \\
+  \code{# knock_live <version>} \code{thr_mg=<f> ratio=<f>} \code{gains=<c0>,...,<c8>} \code{feature=<name>} & The settings in use. \code{feature} is \code{peak} or \code{early_rms samples=4}; a line without it is from version 0.1.0, which used the peak. Sent at start-up and again every \qty{5}{\second} while no knock is being collected, so that a program attached late learns them \\
   \code{HIT:<zone>} & \code{0} to \code{8}, or \code{?} when no zone was chosen (the guard rejected the knock, or no sensor delivered a window). Sent first, as soon as the decision exists \\
-  \code{FEAT:<n>,<A0>,...,<A8>,}\newline\code{<t0>,...,<t3>,<P0>,...,<P3>} & Knock number from 1; nine scaled peaks $c_i A_i$ in \unit{\milli\gee} with one decimal, \code{nan} for a sensor that is absent or has no complete window; four piezo onset times and four piezo amplitudes, always \code{nan} in the present version \\
+  \code{FEAT:<n>,<A0>,...,<A8>,}\newline\code{<t0>,...,<t3>,<P0>,...,<P3>} & Knock number from 1; nine scaled amplitudes $c_i A_i$ in \unit{\milli\gee} with one decimal, \code{nan} for a sensor that is absent or has no complete window; four piezo onset times and four piezo amplitudes, always \code{nan} \\
   \code{# knock <n> saturated on I<k> ...} & An axis of the listed sensors reached \qty{15.5}{\gee} in the window; their peaks are too small. Sent after the knock's \code{FEAT} line \\
   \code{# status sensors=<9 digits>} \code{i2c_errors=<n>} \code{bus_recoveries=<n>} \code{reinits=<n>} & One digit per sensor, I0 first: 1 = in the readout. Sent after every settings line and when the state changes, at most once per second \\
   \code{# restarted by the watchdog: ...} & Once after a reset by the watchdog \\
@@ -102,13 +102,80 @@ start and the source, separated by tabs, to a file under \file{data/live/}:
 \begin{logtext}
 ## host log of knock_live.py, started <date> <time>
 ## columns: seconds since the start, source, line (tab-separated)
-0.000000    port    # knock_live 0.1.0 thr_mg=300.0 ratio=1.30 gains=...
+0.000000    port    # knock_live 0.3.0 thr_mg=300.0 ratio=1.05 gains=...
 3.412345    port    HIT:3
 3.415012    port    FEAT:1,101.2,80.4,...
 \end{logtext}
 An evaluation session saves, beside such a log, a label file with the true zone of every
 \code{HIT} line (\code{-} for a knock that does not count), a JSON file with the settings,
-every trial and the score, and the confusion matrix as a picture.
+every trial (the zone asked for, the answer, the nine scaled amplitudes) and the score, and the
+confusion matrix as a picture. With \code{--classifier} the JSON file holds the scores of the
+classifier and of the board.
+
+\subsection{Raw knocks (\code{knock_collect})}
+\label{app:collect-format}
+
+\begin{logtext}
+# knock_collect 0.3.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400
+  piezo_pre=100 piezo_post=1000 piezo_hz=100000                  (one line)
+# ready
+K:1,P2,81234
+I:0,-4,-10830,12,-31,1002
+...
+P:-100,1908,1907,1894,1893
+...
+E:1,180,1100,ok
+# ready
+\end{logtext}
+(Example lines from the format description, not measurements.)
+
+\begin{longtable}{@{}L{5.6cm}L{9.4cm}@{}}
+  \caption{Lines of the recording protocol.}\label{tab:collect-lines}\\
+  \toprule
+  Line & Meaning \\
+  \midrule
+  \endfirsthead
+  \toprule
+  Line & Meaning \\
+  \midrule
+  \endhead
+  \bottomrule
+  \endfoot
+  \code{# knock_collect <version> ...} & Settings: thresholds, window lengths, rates. Sent at start-up and every \qty{5}{\second} while no knock is in progress. \code{thr_mg} is printed but triggers nothing \\
+  \code{# status ...} & Four lines after every settings line, below \\
+  \code{# ready} & Armed. Sent every time the program arms \\
+  \code{K:<n>,<src>,<t_ms>} & Knock number from 1, the disc that triggered (\code{P0} to \code{P3}), time of the trigger since start-up in milliseconds \\
+  \code{I:<sensor>,<sample>,<t_us>,}\newline\code{<x>,<y>,<z>} & One accelerometer sample: sensor 0 to 8, sample $-4$ to 15, time relative to the trigger in microseconds, acceleration in whole \unit{\milli\gee} with gravity. 20 lines per sensor, or none if its window is not complete \\
+  \code{P:<sample>,}\newline\code{<a0>,<a1>,<a2>,<a3>} & One scan of the piezo inputs in ADC counts, sample $-100$ to 999, \qty{10}{\micro\second} apart; channel $k$ is converted $k \times \qty{2.5}{\micro\second}$ later. All 1100 lines or none \\
+  \code{E:<n>,<imu_rows>,}\newline\code{<piezo_rows>,<flags>} & End of the knock, number of lines sent, flags \\
+  \code{# paused adc_lost} & Piezo samples were lost while armed; nothing is recorded until the next \code{# ready} \\
+  \code{# waiting: ...} & Not able to arm for \qty{3}{\second}, because the piezo inputs are not quiet \\
+\end{longtable}
+
+Between a \code{K} line and its \code{E} line only that knock's samples are sent.
+
+\paragraph{Flags.} \code{ok}, or words joined by \code{+}, in this order: \code{adc_lost}
+(piezo samples were lost since the previous knock), \code{fifo_overflow} (the buffer of a
+sensor held data that cannot be used), \code{imu_missing} (a sensor is out of the readout),
+\code{imu_short} (a sensor has no complete window), \code{imu_clip} (an axis reached
+\qty{15.5}{\gee}), \code{no_piezo} (no piezo lines), \code{piezo_clip} (a sample at 0 or 4095),
+\code{tx_error} (a line could not be sent).
+
+\paragraph{Status lines.} Lists of nine are per sensor, I0 first; pairs \code{r/e} are the
+largest value since the last status line and since start-up.
+\begin{itemize}
+  \item \code{# status sensors=}\ldots: sensors in the readout, state, knocks, bus errors, bus
+        recoveries, re-initialisations, pauses, failed transmissions.
+  \item \code{# status acq}: lost piezo data, incomplete windows, extra reads, rejected period
+        measurements, and \code{period_us}, the measured sample period of each sensor.
+  \item \code{# status fifo}: unusable readouts (\code{broken}), re-synchronisations, skip
+        frames, reads past the end, the frames of the first and second read of each sensor, and
+        \code{unusable}, one digit per sensor (since 24~December).
+  \item \code{# status timing}: age of the piezo data, time for the search and for the readout
+        of the nine buffers, in microseconds.
+\end{itemize}
+The files the recording program writes on the laptop are described in
+\file{host/collect/README.md}.
 
 \subsection{Bench logs}
 
