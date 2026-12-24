@@ -1,0 +1,42 @@
+% The knock points of the Benchmark 2 recordings: test grid, points between
+% the grid points, points near the border, and the positions of the live test.
+% Data: figures/plotdata/b2_points.csv and b2_live.csv (scripts/b2_results.py).
+% Scale: 0.40 cm on paper per cm on the plate.
+\begin{tikzpicture}
+  \begin{axis}[
+      width=12cm, height=8cm, scale only axis,
+      xmin=-15, xmax=15, ymin=-10, ymax=10,
+      xtick={-15,-10,-5,0,5,10,15}, ytick={-10,-5,0,5,10},
+      xlabel={$x$ (cm)}, ylabel={$y$ (cm)},
+      tick label style={font=\small}, label style={font=\small},
+      legend style={at={(0.5,-0.17)}, anchor=north, legend columns=2, font=\small, draw=none,
+        /tikz/every even column/.append style={column sep=6mm}},
+      legend cell align=left,
+      clip=false,
+    ]
+    \draw[black!30] (axis cs:-5,-10) -- (axis cs:-5,10) (axis cs:5,-10) -- (axis cs:5,10);
+    \draw[black!30] (axis cs:-15,-3.333) -- (axis cs:15,-3.333) (axis cs:-15,3.333) -- (axis cs:15,3.333);
+    \foreach \px/\py/\n/\dx in {13/-5/0/0, 13/5/1/0, -13/5/2/0, -13/-5/3/0} {
+      \edef\temp{\noexpand\draw[black!45] (axis cs:\px,\py) circle[radius=1.35];
+        \noexpand\node[font=\noexpand\scriptsize, black!60] at (axis cs:\px,\py) {P\n};}
+      \temp
+    }
+    \foreach \sx/\sy/\n in {0/-6.667/0, 10/-6.667/1, 10/0/2, 10/6.667/3, 0/6.667/4, -10/6.667/5, -10/0/6, -10/-6.667/7, 0/0/8} {
+      \edef\temp{\noexpand\draw[black!45] (axis cs:\sx-0.45,\sy-0.45) rectangle (axis cs:\sx+0.45,\sy+0.45);
+        \noexpand\node[font=\noexpand\scriptsize, black!60, anchor=west] at (axis cs:\sx+0.45,\sy) {I\n};}
+      \temp
+    }
+    \addplot[only marks, mark=*, mark size=2.2pt, cB]
+      table[col sep=comma, x=x_cm, y=y_cm, restrict expr to domain={abs(\thisrow{x_cm}/4-round(\thisrow{x_cm}/4)) + abs(\thisrow{y_cm}/4-round(\thisrow{y_cm}/4))}{-0.01:0.01}]{figures/plotdata/b2_points.csv};
+    \addlegendentry{test grid, 35 points}
+    \addplot[only marks, mark=square*, mark size=2.0pt, cA]
+      table[col sep=comma, x=x_cm, y=y_cm, restrict expr to domain={(abs(\thisrow{x_cm})<11)*(abs(\thisrow{y_cm})<7)*(abs(\thisrow{x_cm}/4-round(\thisrow{x_cm}/4))>0.1)}{0.5:1.5}]{figures/plotdata/b2_points.csv};
+    \addlegendentry{between the grid points, 24}
+    \addplot[only marks, mark=triangle*, mark size=2.8pt, cC]
+      table[col sep=comma, x=x_cm, y=y_cm, restrict expr to domain={max(abs(\thisrow{x_cm})/12.5, abs(\thisrow{y_cm})/8.5)}{1:3}]{figures/plotdata/b2_points.csv};
+    \addlegendentry{near the border, 12}
+    \addplot[only marks, mark=x, mark size=2.8pt, thick, black]
+      table[col sep=comma, x=x_cm, y=y_cm]{figures/plotdata/b2_live.csv};
+    \addlegendentry{live test, 30 (never trained on)}
+  \end{axis}
+\end{tikzpicture}

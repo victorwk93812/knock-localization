@@ -1,68 +1,75 @@
 \section{Conclusion and future work}
 \label{sec:conclusion}
 
-\subsection{Conclusion so far}
+\subsection{Conclusion}
 
-The conclusions that can be drawn on \draftstate{} concern the instrument, not yet the
-localization.
+The plate, its electronics, the firmware and both benchmarks were built and run. A knock on
+the plate is answered with a zone or with a position on the screen. How well this works
+depends on how close the knock is to places the system has been taught.
 
-The acquisition hardware and firmware do what the design asked of them: nine accelerometers
-are read without loss over one multiplexed bus, four piezo channels are sampled at exactly
-the intended rate, and the firmware keeps running when sensors drop out. The design
-calculations held where they were made (bus budget, filter corners, clamp currents) and
-failed where one was missing: the load of a sampling ADC on a high-impedance bias network.
-That fault was found because the test had a numerical criterion written before the
-measurement, and it was understood because one earlier test happened to measure the same
-node without the sampling load.
+\textbf{Which zone?} The rule of the proposal, the sensor with the largest amplitude wins, named the
+right cell for 84 to \qty{93}{\percent} of the knocks at the cell centres and did not reach the
+\qty{95}{\percent} asked for. A classifier trained on labelled knocks reached \qty{96.7}{\percent}
+there, in one session. For knocks anywhere in a cell both are right about three times in four.
 
-The more general lesson of the bring-up is about tests. Both tests that passed on faulty
-hardware checked for the absence of errors, and a sensor that delivers nothing produces no
-errors. A test must check that the expected data arrived.
+\textbf{Where exactly?} At positions left out of the training the best method has a median error of
+\qty{2.64}{\centi\metre}. The target of \qty{2}{\centi\metre} is not met. In a live test at new
+positions that each had a trained point within \qty{2}{\centi\metre}, the median was
+\qty{1.32}{\centi\metre}. That is a real but easier test, with one person and one run.
 
-Two analyses of this report qualify the expectations of the proposal before any knock is
-recorded. The perfect zone classifier scores a mean error of \qty{3.03}{\centi\metre} on
-the planned test grid, not the \qty{3.2}{\centi\metre} of uniformly distributed knocks
-(\cref{sec:floor}). And with the piezo discs where the proposal put them, the
-arrival-time method would have been well conditioned only in the central part of the plate.
-This was computed before the discs were glued, and they were moved towards the short
-edges, where the same calculation gives a factor of 2 or less at 21 of the 35 test points
-instead of 9 (\cref{sec:b2-tdoa}). That is geometry; the measurement is still to come.
+\textbf{Why the learned methods win.} At the accelerometers the plate does not behave like a medium in
+which a wave fades with distance. It rings in a few patterns, and the loudest sensor can be on the
+wrong side. The formula that assumes a decay fitted a decay of zero. A regression on the same amplitudes together with
+the piezo signals needs no such assumption. It pays for this with the need to be taught: more
+knocks at the same points hardly helped, more points did, and beyond the last trained point it
+fails.
 
-\begin{placeholder}{conclusion}
-The conclusion on the localization itself: which criteria of \cref{tab:criteria} were met,
-by which method, and what the comparison of methods says about the physics of the plate.
-\end{placeholder}
+\textbf{Two calculations made in advance.} The dilution of precision gave a reason to move the piezo
+discs before they were glued. The move was right as geometry, but the arrival-time method still failed, with
+a median error of \qty{5.57}{\centi\metre}, because the onsets scatter by about
+\qty{140}{\micro\second} and not by the few sample periods that were assumed. The calculation of the
+quantization floor held, and it kept the comparison honest: a perfect zone answer scores
+\qty{2.83}{\centi\metre} on our knock points, hardly worse than our best method at unseen points.
 
-\todo{Conclusion on the localization results.}
+\textbf{On building it.} The faults that cost the most time were those that no check reported: a sensor
+that answers but delivers nothing, an input with a loose wire that looks quiet, a bus that disturbs the inputs beside it. A
+test must check that the expected data arrived, not only that no error was seen. The firmware now does
+this for the accelerometers while it records. And when the board misbehaves, the first step is a full power
+cycle, because a reset of the microcontroller does not reset the sensors.
 
-\subsection{Remaining work}
+\subsection{What was not done}
 
-In the order in which each item unblocks the next:
-\begin{enumerate}
-  \item Finish the plate; secure the supply contacts; repeat t02, t03, t05 and t06 on it.
-  \item First run of the Benchmark~1 firmware and laptop program; gain calibration (T7);
-        ring-down and wave speed (T10, T11); latency and false triggers (T12); recovery
-        test (t13).
-  \item A piezo trigger that rejects mains interference; piezo features in the live
-        program; the collection mode.
-  \item Record the data set.
-  \item Implement and evaluate methods 2a to 2d; write the results and the discussion.
-\end{enumerate}
+\begin{itemize}
+  \item \textbf{Tests.} The latency from the knock to the screen and the false triggers in ten minutes (T12), the
+        ring-down (T11), the mounting comparison (T8), the recovery test (t13) and the supply current (T14)
+        were not measured.
+  \item \textbf{Data.} No robustness set was recorded: no other tool, force or person, no object on the plate, no
+        activity on the table.
+  \item \textbf{Open causes.} How the sensor bus reaches the piezo inputs, what upset accelerometer I5, where the
+        one-sample spikes and the rare common shifts of the piezo inputs come from.
+  \item \textbf{Functions.} Rejection of table bumps with the onboard accelerometer, a piezo trigger that ignores mains
+        interference, output over Wi-Fi, and the animated figure that points at the knock.
+\end{itemize}
 
 \subsection{Future work}
 
-Beyond the scope of the project as proposed:
+In the order in which we expect the most from it:
 \begin{itemize}
-  \item \textbf{Layout.} Piezo discs near the corners for a better-conditioned arrival-time
-        estimate (\cref{sec:b2-tdoa}).
-  \item \textbf{Bus.} The bus is at \qty{72}{\percent} of its period on average
-        (\cref{sec:bus-budget}). A second bus for some of the sensors, or SPI, would allow
-        a higher output rate and with it a wider band for the accelerometers.
-  \item \textbf{Time stamps.} Reading the sensors' own sample-time counters would align the
-        windows of different sensors to better than a sample (\cref{sec:readout}).
-  \item \textbf{Hardware robustness.} Soldered connections instead of jumper wires; the
-        multiplexer's reset line wired to the microcontroller, so that a stuck sensor can
-        be isolated (\cref{sec:fault-handling}).
-  \item \textbf{On-board localization.} The best light-weight method of Benchmark~2 on the
-        microcontroller; output over Wi-Fi.
+  \item \textbf{More positions, above all at the border.} The errors are largest where no trained point lies
+        further out. Points on a finer grid up to the edge are the cheapest improvement.
+  \item \textbf{Better onsets.} The arrival times are too uncertain to be used alone. Filtering in a fixed band, a
+        model of the dispersive front, or a comparison of whole wave shapes could be tried on the
+        existing recordings. The program already contains a filter and a cross-correlation; only the filter was
+        tried, on one session.
+  \item \textbf{Which features matter.} Training the regressions on the accelerometers alone and on the discs alone
+        would show whether both sensor types are needed.
+  \item \textbf{The model settings.} A larger $k$, a perceptron trained to convergence, and the estimates of 2b and
+        2c as additional features.
+  \item \textbf{The missing tests} listed above, first of all a person whom the model does not know.
+  \item \textbf{Latency.} Most of the \qty{0.46}{\second} on the laptop is the transfer of raw windows. Computing the 21
+        features on the board would reduce the transfer to one line. The readout of the
+        accelerometers, about \qty{0.3}{\second}, would then be the next limit.
+  \item \textbf{Hardware.} A second bus or SPI for the accelerometers; separate supply and ground for the
+        piezo inputs; soldered connections in place of jumper wires; the multiplexer's reset line wired to the
+        microcontroller.
 \end{itemize}

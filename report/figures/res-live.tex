@@ -1,0 +1,19 @@
+% The live test of 24 December 2026: an arrow from every knock position to
+% its estimate. Data: figures/plotdata/b2_live.csv.
+\begin{tikzpicture}
+  \begin{axis}[
+      width=12cm, height=8cm, scale only axis,
+      xmin=-15, xmax=15, ymin=-10, ymax=10,
+      xtick={-15,-10,-5,0,5,10,15}, ytick={-10,-5,0,5,10},
+      xlabel={$x$ (cm)}, ylabel={$y$ (cm)},
+      tick label style={font=\small}, label style={font=\small},
+    ]
+    \draw[black!25] (axis cs:-5,-10) -- (axis cs:-5,10) (axis cs:5,-10) -- (axis cs:5,10);
+    \draw[black!25] (axis cs:-15,-3.333) -- (axis cs:15,-3.333) (axis cs:-15,3.333) -- (axis cs:15,3.333);
+    \addplot[cA, semithick, quiver={u=\thisrow{est_x_cm}-\thisrow{x_cm}, v=\thisrow{est_y_cm}-\thisrow{y_cm}}, -{Stealth[length=1.8mm]}]
+      table[col sep=comma, x=x_cm, y=y_cm, restrict expr to domain={\thisrow{error_cm}}{0:2}]{figures/plotdata/b2_live.csv};
+    \addplot[cB, semithick, quiver={u=\thisrow{est_x_cm}-\thisrow{x_cm}, v=\thisrow{est_y_cm}-\thisrow{y_cm}}, -{Stealth[length=1.8mm]}]
+      table[col sep=comma, x=x_cm, y=y_cm, restrict expr to domain={\thisrow{error_cm}}{2:20}]{figures/plotdata/b2_live.csv};
+    \addplot[only marks, mark=*, mark size=1.8pt, black] table[col sep=comma, x=x_cm, y=y_cm]{figures/plotdata/b2_live.csv};
+  \end{axis}
+\end{tikzpicture}

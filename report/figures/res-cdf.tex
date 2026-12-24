@@ -1,0 +1,32 @@
+% Share of knocks with at most a given error. (a) methods on unseen points;
+% (b) 2d-gp on the four splits and live. Data: figures/plotdata/b2_cdf.csv.
+\begin{tikzpicture}
+  \pgfplotsset{
+    cdf/.style={
+      report, width=0.395\linewidth, height=6.2cm, scale only axis,
+      xmin=0, xmax=12, ymin=0, ymax=100,
+      xtick={0,2,...,12}, ytick={0,20,...,100},
+      xlabel={error (cm)},
+      title style={font=\small},
+      legend style={at={(0.5,-0.22)}, anchor=north, legend columns=2, draw=none, font=\footnotesize},
+    }}
+  \newcommand{\cdfplot}[2]{%
+    \addplot[#1] table[col sep=comma, x=#2, y=share_pct]{figures/plotdata/b2_cdf.csv};}
+  \begin{axis}[cdf, name=l, ylabel={share of knocks (\%)}, title={(a) methods, unseen points}]
+    \draw[black!60, dashed] (axis cs:2,0) -- (axis cs:2,100);
+    \cdfplot{black!55, thick, densely dotted}{floor}\addlegendentry{perfect zone answer}
+    \cdfplot{cGrey, thick}{b1}\addlegendentry{Benchmark 1 rule}
+    \cdfplot{cC, thick}{2a}\addlegendentry{2a}
+    \cdfplot{cD, thick}{2b_gains}\addlegendentry{2b with gains}
+    \cdfplot{cB, thick, dashed}{2c}\addlegendentry{2c}
+    \cdfplot{cA, very thick}{2d_gp}\addlegendentry{2d, Gaussian process}
+  \end{axis}
+  \begin{axis}[cdf, at={(l.east)}, anchor=west, xshift=13mm, title={(b) 2d, Gaussian process}]
+    \draw[black!60, dashed] (axis cs:2,0) -- (axis cs:2,100);
+    \cdfplot{cA, very thick}{2d_gp}\addlegendentry{unseen points}
+    \cdfplot{cD, thick}{gp_person}\addlegendentry{unseen person}
+    \cdfplot{cC, thick, dashed}{gp_later}\addlegendentry{next morning}
+    \cdfplot{cGrey, thick}{gp_random}\addlegendentry{known points}
+    \cdfplot{cB, very thick, densely dashdotted}{live}\addlegendentry{live, new positions}
+  \end{axis}
+\end{tikzpicture}

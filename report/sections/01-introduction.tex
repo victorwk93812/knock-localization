@@ -18,9 +18,10 @@ Rust on the Embassy asynchronous framework; the laptop-side tools are written in
 
 \subsection{Two benchmarks}
 
-The work is organised as two benchmarks on the same hardware, the same acquisition
-firmware and the same recorded knocks, so that their results can be compared directly
-(\cref{tab:benchmarks}).
+The work is organised as two benchmarks on the same hardware (\cref{tab:benchmarks}). Each has its
+own firmware program: \code{knock_live} decides the zone on the board, \code{knock_collect} sends the raw
+signals of every knock to the laptop. The rule of Benchmark~1 is also applied to the knocks
+recorded for Benchmark~2, so that the two can be compared directly.
 
 \begin{table}[htbp]
   \centering
@@ -34,8 +35,8 @@ firmware and the same recorded knocks, so that their results can be compared dir
     Principle & The sensor with the largest vibration amplitude is the nearest one &
       An amplitude model, arrival times at the piezo discs, and regression on recorded knocks \\
     Output & One of nine zones, mapped to an avatar action &
-      A point on the plate, shown as a ripple and as the direction in which the avatar looks \\
-    Computed on & The microcontroller, in real time & The laptop; the simplest method may be moved to the microcontroller \\
+      A point on the plate, shown on a plan view \\
+    Computed on & The microcontroller, in real time & The laptop \\
     \bottomrule
   \end{tabular}
 \end{table}
@@ -63,8 +64,10 @@ The criteria were fixed in the project proposal before any measurement:
         activity on the same table.
 \end{itemize}
 
-None of these has been measured yet. \Cref{sec:dataset} gives the protocol with which they
-will be.
+In short: the first was met only by a trained classifier, in one session; the second was not met at
+positions left out of the training, and was met in one live test between trained positions; the
+latency of Benchmark~2 is far above the third; the ten-minute test of the fourth was not run.
+\Cref{tab:verdict} gives the numbers.
 
 \subsection{What this report contributes}
 
@@ -78,29 +81,33 @@ will be.
         average current like a resistor of \qtyrange{1.7}{2}{\mega\ohm}. The section derives
         the effect, compares it with the measurements and documents the redesign
         (\cref{sec:frontend}).
-  \item Firmware in Rust that reads nine sensors every \qty{20}{\milli\second} over one bus,
-        detects knocks, and keeps running when a sensor is unplugged, resets itself or
-        blocks the bus (\cref{sec:firmware}).
+  \item Firmware in Rust in two programs: one reads nine sensors every
+        \qty{20}{\milli\second} over one bus and decides the zone; the other watches the piezo discs
+        with the bus silent and then collects the raw windows of all thirteen sensors. Both keep
+        running when a sensor resets itself or blocks the bus (\cref{sec:firmware}).
   \item A bring-up method of one firmware binary per test, each with a written pass
         criterion and a saved log, and the findings it produced, including two cases in which
         a test passed although the hardware was faulty, and how the tests were changed
         (\cref{sec:bringup}).
+  \item A data set of 1705 labelled knocks by two people, at 71 positions, and an evaluation that
+        separates positions the model has seen from positions it has not (\cref{sec:dataset}).
   \item The physical background that explains why the two sensor types see different
         regimes of the same plate: a few standing modes below \qty{200}{\hertz} for the
         accelerometers, travelling dispersive waves in the kilohertz range for the piezo
         discs (\cref{sec:physics}).
-  \item \todo{Results of Benchmark~1 and Benchmark~2 and the comparison of the localization
-        methods (\cref{sec:results}).}
+  \item A comparison of the zone rule, three formula-based and three learned localization methods on
+        the same knocks. The learned methods win, and the comparison with the theory shows why
+        the others fail on this plate (\cref{sec:b2,sec:results}).
 \end{enumerate}
 
 \subsection{State of the work}
 
-As of \draftstate{} the electronics have been built and tested on a breadboard with the
-sensor modules loose on the table. The tests of the board, each module, the multiplexer,
-the bus, the readout rate, the sensors' noise and the piezo input circuit have run (t00 to
-t06 and t09 in \cref{sec:bringup}). The plate is being assembled. The Benchmark~1 firmware
-exists and its decision logic is unit-tested on a PC, but it has not run on the hardware;
-its laptop program is written and tested with simulated and replayed knocks only.
-Benchmark~2 has not been started.
-\Cref{sec:dataset,sec:b1,sec:b2,sec:results,sec:conclusion} therefore describe methods and
-plans and contain placeholders where results will go.
+This report describes the finished project as of \draftstate. The array was first tested on a
+breadboard; the plate was assembled and its tests repeated on 16~December 2026. Benchmark~1 ran on
+the board on 16, 17 and 18~December. The data set of Benchmark~2 was recorded on 23 and
+24~December, and its live test ran on 24~December. Several tests of the plan were not
+run; \cref{sec:not-run,sec:conclusion} list them.
+
+The sensors and discs were renumbered on 10~December 2026, before anything was glued. The report uses
+the new numbers. In logs from before that date a number stands for a channel, not for the present
+place on the plate (\cref{sec:history-numbering}).

@@ -4,58 +4,71 @@
 \subsection{Milestones}
 
 \Cref{tab:milestones} gives the milestones of the proposal and their state on
-\draftstate. The dates that are stated come from the dated logs and notes in the
-repository.
+\draftstate, and \cref{tab:timeline} the course of the project. The dates come from the dated
+logs, sessions and commits of the project.
 
 \begin{table}[htbp]
   \centering
   \caption{Milestones of the proposal and their state.}
   \label{tab:milestones}
-  \begin{tabular}{@{}lL{6.4cm}L{6.6cm}@{}}
+  \begin{tabular}{@{}lL{6.0cm}L{7.4cm}@{}}
     \toprule
     & Content & State \\
     \midrule
-    M1 & Module preparation; breadboard bring-up (T1 to T6, T9) & Done. Logs of 3, 4, 5 and 9 December 2026 (\cref{sec:bringup}) \\
-    M2 & Mounting test (T8); plate assembly; T7, T10, T11 & Assembly in progress; T8 not possible without a spare module; T7, T10, T11 not run \\
-    M3 & Acquisition firmware and collection mode; record the data set & Acquisition done; collection mode and data set not started \\
-    M4 & Benchmark~1 live demonstration & Firmware and laptop program written, not run on the hardware \\
-    M5 & Benchmark~2 methods offline; best method live & Not started \\
-    M6 & Evaluation, report, rehearsal (T12, T13) & This draft; evaluation not started \\
+    M1 & Module preparation; breadboard bring-up (T1 to T6, T9) & Done, 3 to 9 December (\cref{sec:bringup}) \\
+    M2 & Mounting test (T8); plate assembly; T7, T10, T11 & Plate assembled by 16 December. T7 run, its criterion not
+      met; T10 run on 18 December. T8 and T11 not run \\
+    M3 & Acquisition firmware and collection mode; record the data set & Done, 23 and 24 December. The robustness
+      sets were not recorded \\
+    M4 & Benchmark~1 live demonstration & Done, first evaluation on 16 December \\
+    M5 & Benchmark~2 methods offline; best method live & Done, 24 December \\
+    M6 & Evaluation, report, rehearsal (T12, T13) & Evaluation and this report done. T12 and T13 not run \\
     \bottomrule
   \end{tabular}
 \end{table}
 
-\begin{placeholder}{timeline}
-A dated timeline of the project (parts bought, first bench run, each milestone reached,
-data set recorded, demonstration), to be filled in by the authors. Dates known from the
-repository: parts bought on 1 November 2026; first saved log on 3 December 2026; bias
-network changed and piezo test passed on 9 December 2026; mounting on the underside and
-the new disc positions decided on 10 December 2026.
-\end{placeholder}
-
-\todo{Timeline with dates.}
+\begin{table}[htbp]
+  \centering
+  \caption{Course of the project, 2026.}
+  \label{tab:timeline}
+  \begin{tabular}{@{}lL{11.6cm}@{}}
+    \toprule
+    Date & Event \\
+    \midrule
+    1 Nov & Parts bought \\
+    20 Nov & Repository started with the project proposal \\
+    24 Nov & Second version of the proposal; first firmware and bench tests \\
+    3--9 Dec & Tests on the breadboard. On 9 December the piezo bias network is changed and test t09 passes \\
+    10 Dec & Mounting under the plate decided; new disc positions; sensors and discs renumbered \\
+    16 Dec & Tests repeated on the assembled plate; first evaluation of Benchmark~1 \\
+    17--18 Dec & Further evaluations of Benchmark~1, with the early RMS and with a trained classifier; test T10; the first
+      recording firmware reports knocks that did not happen \\
+    21 Dec & Recording firmware 0.3.0, which keeps the sensor bus silent while it waits \\
+    22 Dec & Check recording of 70 knocks \\
+    23 Dec & Data set of Benchmark~2: 1410 knocks at 59 points; I5 begins to fail in the evening \\
+    24 Dec & I5 fault found and handled in the firmware; border points and next-morning set recorded again; live test of
+      Benchmark~2 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
 \subsection{Division of work}
 
-The proposal names four roles: electronics, assembly, firmware, and laptop software with
-analysis.
-
-The firmware, the laptop software, the slides and the first draft of this report were
-written by Claude (Anthropic's AI model, Claude Fable~5.2) under the authors' direction
-and review. The hardware, the assembly, every measurement on the board and the design
-decisions are the authors'.
-
-\begin{placeholder}{division of work}
-Who did what, by role and by section of this report, to be filled in by the authors.
-\end{placeholder}
-
-\todo{Division of work among the authors.}
+The authors are named in the order of the title page.
+\begin{itemize}
+  \item \textbf{The first author,} working with Claude, did almost all of the project: the design, the
+        firmware, the laptop software, the build, the measurements, the analysis, the slides and this report.
+  \item \textbf{The second author} contributed the fix found in test t01, wired the set-up for test t02, and made the
+        slides of the project preview, before any hardware existed. The fix is a patch from the first run of t01
+        on the board, where the sensor bus did not work with DMA transfers. It takes the bus clock from the
+        \qty{16}{\mega\hertz} oscillator and uses blocking transfers, and the test firmware has run with it since
+        (\cref{sec:i2c-clock}).
+\end{itemize}
 
 \subsection{Use of tools}
 
-\begin{placeholder}{statement on tools}
-A statement on the software tools and assistance used in writing the firmware, the laptop
-programs and this report, if the course requires one.
-\end{placeholder}
-
-\todo{Statement on tools and assistance, if required.}
+Claude, Anthropic's AI model, wrote the firmware, the laptop software, the slides of the progress and final
+talks and the text of this report, under the direction and review of the authors. The commits of the
+repository name the versions Claude Fable~5.2, Claude Opus~5.5 and Claude Opus~5.6. The hardware, the
+assembly, every measurement on the board and the design decisions are the authors'.
+Claude is named on the title page for this reason.
