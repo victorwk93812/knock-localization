@@ -393,7 +393,9 @@ have no log. The sample values are the session's (the accelerometer values
 rounded to whole mg, as the firmware sends them). **The times are made up:**
 the lines of a knock are spread over 0.4 s. A log from a synthetic session
 says so in its first line and in its labels, and results from it are marked
-synthetic.
+synthetic. A result counts as real only if the knocks and every session the
+model was trained on were recorded from the board; a model file from before
+23 December 2026 does not tell, so train it again.
 
 ## How it is built
 

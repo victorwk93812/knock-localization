@@ -581,3 +581,47 @@ def test_command_line_guided_rehearsal_and_errors(models, tmp_path, capsys):
     assert "no labels for points.csv" in capsys.readouterr().err
     assert locate_cli.main(["train", str(tmp_path / "runs"), "--method", "floor", "--out", str(tmp_path / "f")], io.StringIO()) == 2
     assert "reference line" in capsys.readouterr().err
+
+
+def test_a_result_is_real_only_if_model_and_knocks_are(tmp_path):
+    def session(name, **says):
+        return helpers.with_origin(helpers.session(tmp_path, name=name, knocks_per_point=1), **says)
+
+    real = session("real_main", source="/dev/ttyACM0", person="A")
+    sim = session("sim_main", source="simulation", person="A")
+    unmarked = session("unmarked_main")
+    made = {}
+    for name, paths in {"real": [real], "mixed": [real, sim], "unmarked": [real, unmarked]}.items():
+        model = trained.train(knockset.load(paths), "b1", folds=3)
+        made[name] = trained.load(trained.save(model, tmp_path / name)[0])
+    assert [made[n].synthetic for n in ("real", "mixed", "unmarked")] == [False, True, None]
+    assert "SYNTHETIC" in made["mixed"].describe() and "does not tell" in made["unmarked"].describe()
+    assert made["real"].describe() == made["real"].describe(tag=False)
+    # a model file from before the sessions were marked
+    made["real"].info["sessions"][0]["synthetic"] = None
+    assert made["real"].info["synthetic"] is False and made["real"].synthetic is None
+
+    def score(model, log_of):
+        out = tmp_path / f"{model}-{log_of.name}"
+        if not out.exists():
+            knock_stream.write_log(log_of, out, limit=2)
+        code = locate_cli.main(["live-eval", "--replay", str(out / ks.RAW_LOG), "--model", str(tmp_path / f"{model}.npz"), "--no-plots"], io.StringIO())
+        assert code == 0
+        return json.loads((out / "live_eval_replay.json").read_text())
+
+    result = score("real", real)
+    assert result["synthetic"] is False and result["model"]["synthetic"] is False and result["notice"] == ""
+    for model, log_of, mark in (("real", sim, True), ("mixed", real, True), ("unmarked", real, None), ("real", unmarked, None)):
+        assert score(model, log_of)["synthetic"] is mark, (model, log_of.name)
+
+
+def test_the_origin_of_a_log(tmp_path):
+    port, sim, replayed = (sources.LogEntry(0.0, source, "# x") for source in (sources.PORT, sources.SIM, sources.REPLAY))
+    beside = tmp_path / "session.json"
+    assert live_eval.log_mark([port], [], beside) is False
+    assert live_eval.log_mark([port, sim], [], beside) is True
+    assert live_eval.log_mark([replayed], [], beside) is None
+    beside.write_text(json.dumps({"source": "replay of raw.log", "person": "A"}))
+    assert live_eval.log_mark([port], [], beside) is True
+    beside.write_text(json.dumps({"source": "ttyACM0", "person": "A"}))
+    assert live_eval.log_mark([port], [], beside) is False

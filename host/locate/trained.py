@@ -77,8 +77,12 @@ class Trained:
         return self.info["method"]
 
     @property
-    def synthetic(self) -> bool:
-        return bool(self.info.get("synthetic"))
+    def synthetic(self) -> bool | None:
+        """As `KnockSet.synthetic`, from the marks of the sessions. The mark
+        of the whole file alone is not enough: before 23 December 2026 it
+        was False for unmarked sessions and for a mix as well."""
+        marks = [s.get("synthetic") for s in self.info["sessions"]]
+        return knockset.combine_marks([self.info.get("synthetic"), *marks])
 
     @property
     def windows(self) -> dict:
@@ -96,7 +100,7 @@ class Trained:
 
     def describe(self, tag: bool = True) -> str:
         """One line for the display and the result files; `tag` adds a
-        mark when the training data were synthetic."""
+        mark when the training data were synthetic, or are not marked."""
         k = self.info["knocks"]
         used = sum(1 for s in self.info["sessions"] if s.get("fitted_on"))
         text = f"{self.name}, fitted on {k['fitted']} knocks of {used} session(s)"
@@ -105,6 +109,8 @@ class Trained:
             text += f", {cv[0]} median {cv[1]:.2f} cm"
         if self.synthetic and tag:
             text += "  [SYNTHETIC training data]"
+        elif self.synthetic is None and tag:
+            text += "  [does not tell whether its training data were recorded: train it again]"
         return text
 
 

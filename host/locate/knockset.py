@@ -18,6 +18,7 @@ files, this module only reads them.
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field, fields
 from pathlib import Path
 from typing import Iterable, Sequence
@@ -55,8 +56,53 @@ SESSION_TAGS = ("set", "person", "tool", "force")
 POINT_ROUND_CM = 0.1
 
 
+#: A serial port as the recorder writes it to `source`: /dev/ttyACM0, COM5.
+#: `locate live-eval` leaves the directory out (ttyACM0).
+_SERIAL_PORT = re.compile(r"(/dev/)?(tty(ACM|USB|AMA|S)\d+|cu\.\S+)|/dev/serial/\S+|COM\d+", re.IGNORECASE)
+#: What `source` holds without a board: "simulation", "replay of raw.log",
+#: also behind a port ("/dev/ttyACM0 + simulation").
+_NO_BOARD = re.compile(r"\bsimulation\b|\breplay of\b", re.IGNORECASE)
+#: Person tags the recorder gives by itself without a board.
+_NO_BOARD_PERSONS = ("sim", "replay")
+
+
 class FormatError(ValueError):
     """A session does not follow dataset format version 1."""
+
+
+def synthetic_mark(info: dict) -> bool | None:
+    """Whether a session is something else than a recording from the board,
+    from what its session.json says: True for a generated, simulated or
+    replayed session, False for one recorded from a serial port, None if the
+    file does not tell.
+
+    One sign of a session without a board is enough for True: the flag
+    `synthetic` (written by `locate synth`), the `source`, the source of any
+    later part (`resumed`), or the person tag. Only without such a sign
+    does the flag False, or a serial port as every source, give False."""
+    resumed = info.get("resumed") or []
+    if not isinstance(resumed, list):
+        return None
+    parts = [info.get("source")] + [r.get("source") if isinstance(r, dict) else None for r in resumed]
+    sources = [str(s or "").strip() for s in parts]
+    if (
+        info.get("synthetic") is True
+        or any(_NO_BOARD.search(s) for s in sources)
+        or str(info.get("person", "")).strip().lower() in _NO_BOARD_PERSONS
+    ):
+        return True
+    if info.get("synthetic") is False or all(_SERIAL_PORT.fullmatch(s) for s in sources):
+        return False
+    return None
+
+
+def combine_marks(marks: Iterable[bool | None]) -> bool | None:
+    """The mark of several sessions together: True if any is synthetic,
+    False only if every one is known to be recorded, None otherwise."""
+    marks = list(marks)
+    if any(m is True for m in marks):
+        return True
+    return False if marks and all(m is False for m in marks) else None
 
 
 @dataclass
@@ -96,9 +142,11 @@ class KnockSet:
         return len(self.xy_cm)
 
     @property
-    def synthetic(self) -> bool:
-        """True if every session says it was generated, not recorded."""
-        return bool(self.sessions) and all(s.get("synthetic") is True for s in self.sessions)
+    def synthetic(self) -> bool | None:
+        """True if any session was generated, simulated or replayed, False if
+        all were recorded from the board, None if a session does not tell
+        (`synthetic_mark`). A mix never counts as recorded."""
+        return combine_marks(s.get("synthetic") for s in self.sessions)
 
     def take(self, index: np.ndarray) -> "KnockSet":
         """The knocks selected by an index or boolean array."""
@@ -173,6 +221,7 @@ def load_session(path: Path | str) -> tuple[dict, dict]:
         _check_array(name, a, n, dims, where)
     info = dict(info)
     info["name"] = path.name
+    info["synthetic"] = synthetic_mark(info)
     return info, {**arrays, **scalars}
 
 

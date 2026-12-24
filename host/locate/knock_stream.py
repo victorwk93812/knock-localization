@@ -64,7 +64,7 @@ def write_log(session: Path | str, out: Path | str, limit: int | None = None) ->
         "synthetic" if synthetic else "to-log", imu_pre=knocks.imu_pre, imu_post=knocks.imu_post,
         piezo_pre=knocks.piezo_pre, piezo_post=knocks.piezo_post, imu_hz=knocks.imu_hz, piezo_hz=knocks.piezo_hz,
     )  # fmt: skip
-    kind = f"{SYNTHETIC_MARK} knocks (generated, not recorded)" if synthetic else "recorded knocks"
+    kind = f"{SYNTHETIC_MARK} knocks (generated, not recorded)" if synthetic else "recorded knocks" if synthetic is False else "knocks of a session that does not tell whether it was recorded"
     log = ks.RawLog(log_path, 0.0, program=f"locate to-log from session {session.name}: {kind}; the times are made up")
     journal = ks.Journal(labels_path)
     journal.append({"ev": "note", "synthetic": synthetic, "session": session.name, "text": f"labels of a log written by locate to-log: {kind}"})

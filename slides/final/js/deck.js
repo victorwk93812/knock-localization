@@ -22,10 +22,13 @@
 //                           one false knock of the idle recording; t10 arrival
 //                           times against distance; every Benchmark 1 run
 //   <table data-table="b2"> method × split from data/b2/evaluate.json
+//   <svg data-chart="b2map">
+//                           the plate with the median error at every knock
+//                           point (any set of points); empty without a result
 //   [data-needs="b2.evaluate"], [data-without="b2.evaluate"] (also b2.live_eval)
 //                           kept only when that result exists / does not exist
 //                           yet; removed before the numbers are filled in
-//   <figure class="b2fig" data-file="cdf_leave-points-out.png">
+//   <figure class="b2fig" data-file="live_eval_map.png">
 //                           media/b2/<file> if it exists, a placeholder otherwise
 //   <figure class="photo" data-photo="file.jpg" data-what="...">
 //                           the photo if ../progress-1/media/photos/file.jpg exists,
@@ -180,17 +183,15 @@
         ...row.values.map((value, i) => (row.changed[i] ? el("b", { class: "changed" }, value) : value)),
       ]));
     } else if (kind === "b2" && results.b2 && results.b2.evaluate) {
-      // method × split: median (90th percentile) in cm, and the share without an estimate
-      const ev = results.b2.evaluate, splits = Object.keys(ev.splits);
-      const methods = results.b2_view.methods;
-      fillTable(table, ["Method", ...splits], methods.map((m) => [m, ...splits.map((sp) => {
+      // method × split: median (90th percentile) in cm
+      const ev = results.b2.evaluate, splits = Object.keys(ev.splits), view = results.b2_view;
+      const key = "leave-points-out";
+      fillTable(table, ["Method", ...view.split_labels], view.methods.map((m) => [m, ...splits.map((sp) => {
         const e = ev.splits[sp].methods[m];
-        if (!e || e.median_cm === null) return "–";
-        const none = e.no_estimate_share > 0 ? `, ${(100 * e.no_estimate_share).toFixed(0)} % none` : "";
-        return `${e.median_cm.toFixed(2)} (${e.p90_cm.toFixed(2)})${none}`;
+        return !e || e.median_cm === null ? "–" : `${e.median_cm.toFixed(2)} (${e.p90_cm.toFixed(1)})`;
       })]));
-      const col = splits.indexOf("leave-points-out");
-      if (col >= 0) for (const row of table.rows) row.cells[col + 1].classList.add("key-col");
+      for (const row of table.rows) row.cells[splits.indexOf(key) + 1].classList.add("key-col");
+      table.rows[1 + view.methods.indexOf(view.best_leave_points_out)]?.classList.add("best");
     } else {
       fail(`table "${kind}" is not in results.json`);
     }
@@ -433,7 +434,68 @@
     add("text", { x: x95, y: yEnd + 34, "text-anchor": "middle", class: "lbl-2" }, "95 % target");
   }
 
-  // ---- Benchmark 2 figures: the PNGs of `locate evaluate`, once imported -------
+  // ---- Benchmark 2: median error at every knock point -------------------------
+  // Two hues meet at the 2 cm target: teal up to it, coral beyond, darker =
+  // further away. The number is printed on every mark, so colour is never
+  // alone. A mark becomes a flat pill where a neighbour is close; two numbers that would
+  // touch are reported as a problem of the deck.
+  for (const svg of slides.querySelectorAll("svg[data-chart='b2map']")) {
+    const add = svgAdder(svg);
+    const map = have["b2.evaluate"] ? results.b2.evaluate.error_map : null;
+    const PX = 25.8, PLATE = [30, 20], target = Number(display["design.b2_target_cm"]);
+    const W = PLATE[0] * PX + 6, HP = PLATE[1] * PX + 6;
+    const xOf = (x) => W / 2 + x * PX, yOf = (y) => HP / 2 - y * PX;
+    svg.setAttribute("viewBox", `0 0 ${W} ${HP + 48}`);
+    svg.setAttribute("role", "img");
+    add("rect", { x: 3, y: 3, width: W - 6, height: HP - 6, rx: 4, class: map ? "map-plate" : "map-plate empty" });
+    // the accelerometers sit at the centres of the 3 × 3 cells
+    const box = (x, y, side) => add("rect", { x: x - side / 2, y: y - side / 2, width: side, height: side, class: "map-accel" });
+    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) box(xOf(i * PLATE[0] / 3), yOf(j * PLATE[1] / 3), 54);
+    const yKey = HP + 30;
+    if (!map) {
+      svg.setAttribute("aria-label", "The plate with its nine accelerometers; no result yet");
+      add("text", { x: W / 2, y: yOf(3.33) + 8, "text-anchor": "middle", "font-weight": 600, class: "accent-ink" }, "Not imported yet: median error at every knock point");
+    } else {
+      const bins = [target / 2, target, 2 * target, 3 * target, Infinity];
+      const label = (v) => (v === null ? "–" : v.toFixed(1));
+      const binOf = (v) => bins.findIndex((top) => Number(label(v)) <= top);   // the colour of the number that is printed
+      const width = (p) => 6 + 11 * label(p.median_cm).length;
+      svg.setAttribute("aria-label", `Median error of ${map.method} at ${map.points.length} knock points, cm: ` +
+        map.points.map((p) => `(${p.x_cm}, ${p.y_cm}) ${label(p.median_cm)}`).join("; "));
+      const near = map.points.map((p, i) => Math.min(...map.points.map((q, j) => (i === j ? Infinity : Math.hypot(p.x_cm - q.x_cm, p.y_cm - q.y_cm)))));
+      map.points.forEach((p, i) => {
+        const r = PX * Math.min(0.98, 0.47 * near[i]);
+        const half = Math.max(r, width(p) / 2 + 2);
+        const mark = add("rect", { x: xOf(p.x_cm) - half, y: yOf(p.y_cm) - r, width: 2 * half, height: 2 * r, rx: r, class: p.median_cm === null ? "map-none" : `map-b${binOf(p.median_cm)}` });
+        mark.appendChild(document.createElementNS(NS, "title")).textContent =
+          `(${p.x_cm}, ${p.y_cm}) cm: ${label(p.median_cm)} cm, ${p.knocks} knocks, ${p.no_estimate} without an estimate`;
+      });
+      const boxes = map.points.map((p) => ({ p, x: xOf(p.x_cm), y: yOf(p.y_cm), w: width(p) }));
+      boxes.forEach((a, i) => {
+        add("text", { x: a.x, y: a.y + 8, "text-anchor": "middle", class: "map-n" }, label(a.p.median_cm));
+        for (const b of boxes.slice(i + 1)) {
+          if (Math.abs(a.x - b.x) < (a.w + b.w) / 2 && Math.abs(a.y - b.y) < 20) {
+            fail(`error map: the numbers at (${a.p.x_cm}, ${a.p.y_cm}) and (${b.p.x_cm}, ${b.p.y_cm}) overlap`);
+          }
+        }
+      });
+      let x = 3;
+      const names = [`≤ ${bins[0]}`, `≤ ${target} cm`, `≤ ${bins[2]}`, `≤ ${bins[3]}`, `> ${bins[3]} cm`];
+      names.forEach((name, k) => {
+        add("circle", { cx: x + 11, cy: yKey - 8, r: 11, class: `map-b${k}` });
+        add("text", { x: x + 28, y: yKey, class: "lbl-2" }, name);
+        x += 28 + 12 * name.length + 16;
+        if (k === 1) {   // the target, between the two hues
+          add("line", { x1: x - 2, x2: x - 2, y1: yKey - 24, y2: yKey + 8, class: "limit" });
+          x += 14;
+        }
+      });
+    }
+    box(W - 172, yKey - 8, 22);
+    add("text", { x: W - 154, y: yKey, class: "lbl-2" }, "accelerometer");
+  }
+
+  // ---- Benchmark 2 live: the PNGs of `locate live-eval`, once imported ---------
   await Promise.all([...slides.querySelectorAll("figure.b2fig[data-file]")].map(async (fig) => {
     const url = "media/b2/" + fig.dataset.file;
     const frame = el("div", { class: "frame" });
@@ -565,6 +627,7 @@
         if (node.scrollWidth > node.clientWidth + 2 && getComputedStyle(node).overflow !== "visible") {
           overflow.push(`clipped ${node.tagName.toLowerCase()}.${node.className}`.slice(0, 60));
         }
+        if (node.tagName === "TABLE" && node.offsetWidth > node.parentElement.clientWidth + 1) overflow.push("table wider than its column");
         const own = [...node.childNodes].some((c) => c.nodeType === 3 && c.nodeValue.trim());
         if (own && !node.closest("svg")) {
           minFont = Math.min(minFont, parseFloat(getComputedStyle(node).fontSize));

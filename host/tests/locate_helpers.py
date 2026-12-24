@@ -3,6 +3,7 @@ constructed windows with known answers. No hardware, no serial port."""
 
 from __future__ import annotations
 
+import json
 from dataclasses import replace
 from pathlib import Path
 
@@ -46,3 +47,14 @@ def with_step(samples: np.ndarray, at: int, height: float) -> np.ndarray:
     out = samples.copy()
     out[at:] += height
     return out
+
+
+def with_origin(session: Path, **says) -> Path:
+    """The session with its flag `synthetic` taken out and `says` put into
+    its session.json: what a recording from the board or from the simulator
+    looks like to the loader."""
+    path = session / "session.json"
+    info = json.loads(path.read_text(encoding="utf-8"))
+    info.pop("synthetic", None)
+    path.write_text(json.dumps({**info, **says}), encoding="utf-8")
+    return session

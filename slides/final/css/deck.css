@@ -208,7 +208,24 @@ html, body, .reveal-viewport { background: var(--bg); }
 .b2fig .frame img { width: 100%; height: 100%; object-fit: contain; margin: 0; display: block; }
 .b2fig .frame .what { font-size: 22px; font-weight: 600; padding: 0 14px; }
 .b2fig .frame .file { font-family: var(--mono); font-size: 20px; margin-top: 6px; }
-.b2figs.low .frame { aspect-ratio: auto; height: 270px; }   /* under the result table */
+/* the result table beside the error map; teal = within the target, as in .chip.pass */
+.b2res { display: grid; grid-template-columns: minmax(0, 1fr) 780px; gap: 32px; align-items: start; }
+.reveal .b2res table th, .reveal .b2res table td { padding-right: 10px; font-variant-numeric: tabular-nums; }
+.reveal .b2res table td { white-space: nowrap; }
+.reveal .b2res table tr.best td { font-weight: 600; }
+.b2res figure { margin: 0; }
+.b2res figcaption { font-size: 22px; margin-bottom: 8px; }
+.b2res svg { display: block; width: 100%; height: auto; }
+.bars .map-plate { fill: var(--bg); stroke: var(--ink-2); stroke-width: 2; }
+.bars .map-plate.empty { fill: var(--surface); stroke: var(--accent); stroke-dasharray: 8 6; }
+.bars .map-accel { fill: var(--accel-soft); stroke: var(--accel); stroke-width: 1.5; }
+.bars .map-b0 { fill: #7cc9b0; }
+.bars .map-b1 { fill: #c3e8db; }
+.bars .map-b2 { fill: #f8dacf; }
+.bars .map-b3 { fill: #efa98f; }
+.bars .map-b4 { fill: #e27a55; }
+.bars .map-none { fill: var(--bg); stroke: var(--muted-2); stroke-dasharray: 4 3; }
+.bars .map-n { font-weight: 600; }
 .b2fig figcaption { font-size: 20px; color: var(--ink-2); margin-top: 6px; line-height: 1.25; }
 .reveal .status-line { font-size: 0.625em; color: var(--ink-2); margin-top: 26px; }
 .status-line b { color: var(--ink); }

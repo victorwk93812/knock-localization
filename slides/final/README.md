@@ -43,8 +43,8 @@ says how to set them (`tools/authors.py`); this deck reads the same file.
 | 18 | What went wrong | Bus traffic in the piezo samples: the idle recording |
 | 19 | What we changed | The silent bus, before and after |
 | 20 | Benchmark 2 methods | Methods and splits |
-| 21 | Benchmark 2 results | **Placeholder** |
-| 22 | Live demo | |
+| 21 | Benchmark 2 results | **Placeholder**; then the table and the error map of the best method on unseen points |
+| 22 | Live demo | Benchmark 2 first, then Benchmark 1; the notes hold the commands, the flash in between and the fallback |
 | 23 | Conclusions | |
 | 24–36 | Backup | Divider, pin map, parts, test list, bus budget, T7 gains, T7 study, ratio guard, breadboard, ADC loading, latency, collection timing, Benchmark 2 live (**placeholder**) |
 
@@ -68,7 +68,16 @@ python3 slides/final/tools/export_pdf.py
 and remove `test_no_benchmark_2_results_are_in_the_deck`, which guards the
 present state. `import_b2.py --clear` goes back to the placeholders.
 
-The importer refuses synthetic data and recordings of the simulator. Do not
+The deck draws the error map itself, from the points in the imported file;
+more points or splits need no change here. If two numbers on it would touch,
+the deck shows an error bar and `check_deck.py` fails.
+
+The importer refuses synthetic data and recordings of the simulator, and
+results that do not say what they are, and a `live-eval` replay of a session
+the model was trained on (its error is near zero and means nothing). `locate` tells from `session.json`
+(the source and the person tag). A `live-eval` made with a model file from
+before 23 December 2026 is refused as not marked: train the model again with
+the same command and score the run with `live-eval --replay`. Do not
 change a flag to try the layout: do that in a copy outside the repository.
 
 ## Numbers
