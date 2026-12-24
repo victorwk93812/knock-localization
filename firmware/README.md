@@ -159,6 +159,7 @@ mutex.
 | `lsm6dsl` | `Lsm6dsl::new(addr)`; `who_am_i`, `init_accel` (416 Hz, ±16 g), `read_accel`; `raw_to_mg_16g`. |
 | `fifo` | `frames(&bytes)` iterates headerless 6-byte frames as `Accel`; `.remainder()` is the trailing partial frame. |
 | `fifo_header` | `scan(&bytes)` looks through a header-mode FIFO readout (7-byte frames `0x84` + sample, skip frame `0x40`, over-read marker `0x80`) and returns the newest run of frames with nothing between them, for a FIFO that has overflowed: `Scan::frames()`, `continues()`, `follows_on()`, `is_plain()`, and the counts of skip frames, resyncs and dropped frames. |
+| `repair` | `RepairTracker::new(limit, retry_us)`: when to set up a sensor again that answers but whose FIFO data are unusable. `readout(usable)` after every readout, `due(now_us)`, `set_up(now_us)`, `is_unusable()`; used by `knock_collect`. |
 | `stats` | `mean`, `rms`, `std_dev`, `peak_abs`, `peak_abs_dev`, `magnitude`, `onset_index(samples, baseline_len, k_sigma)`; generic over `i16` and `f32` slices. |
 | `scan` | `probe(i2c, addr)`, `scan(i2c)` (0x08–0x77), `scan_range`; result type `AddressSet`. |
 | `recovery` | `recover_bus(scl, sda, delay, half_period_us)`: 9 SCL pulses + STOP on two open-drain pins; returns `BusState`. |

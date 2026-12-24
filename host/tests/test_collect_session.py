@@ -16,6 +16,7 @@ import kc_session as cs
 import kc_sim
 import kc_store as ks
 import kc_summary
+import kc_view
 import sources
 from collect_helpers import FOUR_POINTS, SMALL, Bench
 
@@ -514,6 +515,30 @@ def test_piezo_clipping_and_onsets():
     quiet[500, 2] = 2100  # with a one-sample spike, which is not an onset
     dead = kc_checks.check_knock(imu, quiet, s.imu_pre, s.piezo_pre, (12.0, -4.0))
     assert dead.onsets_found == 3 and np.isnan(dead.onsets[2]) and "NO ONSET on P2" in dead.piezo_text()
+
+
+def test_a_sensor_that_stays_without_data_is_called_out(tmp_path):
+    bench = Bench(tmp_path / "one", per_point=8, passes=1)
+    s = bench.session
+
+    def knock(missing=()):
+        bench.wait_for(cs.KNOCK)
+        for text in bench.sim.knock_lines((s.target.x_cm, s.target.y_cm), 100, missing=missing):
+            bench.feed(text)
+        bench.feed("# ready")
+        return [text for text in s.last.lines() if "in a row" in text]
+
+    s.take_notices()
+    assert knock((5,)) == [] and "no data from I5" in s.last.lines()
+    assert knock((5, 7)) == []
+    assert knock((5,)) == ["no data from I5 in 3 knocks in a row: pause (P), reset the board"]
+    assert [n.text for n in s.take_notices() if n.kind == "warn" and "in a row" in n.text] == s.last.lines()[-1:]
+    # Red in the window, like every line that begins so.
+    assert ("warn", s.last.lines()[-1]) in kc_view.panel_lines(s, bench.clock.now)
+    assert "I5 in 4 knocks" in knock((5,))[0]
+    assert knock() == []
+    assert knock((5,)) == []
+    bench.close()
 
 
 # ---------------------------------------------------------------- summary
