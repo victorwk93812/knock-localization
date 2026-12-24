@@ -398,8 +398,10 @@ which every readout of its FIFO held bytes that are no frame, and stayed in it
 for more than 16 hours, until the board was unplugged and flashed again. It
 answered on the bus the whole time (`sensors=111111111`, `reinits=0`), so
 nothing repaired it, and two sessions have no data from it. `i2c_errors` went
-from 0 to 9 in the same period. **The cause is not known, and neither are the
-bytes:** the firmware did not log them.
+from 0 to 9 in the same period. The likely cause is mechanical: the
+border points were being marked on the plate at about that time, which also fits
+the knocks counted while no program was running. **That is not proven, and the
+bytes are not known:** the firmware did not log them.
 
 Since then the firmware does this:
 
