@@ -236,6 +236,11 @@ class Notice:
     text: str
 
 
+#: A sensor that sent nothing in this many knocks in a row is a fault that
+#: the firmware did not repair (it sets a sensor up again after the first).
+SILENT_KNOCKS = 3
+
+
 @dataclass(frozen=True)
 class KnockReport:
     """The result of the last knock, for the display."""
@@ -246,6 +251,7 @@ class KnockReport:
     reason: str
     point: int | None
     check: kc_checks.KnockCheck | None
+    silent: tuple[tuple[int, int], ...] = ()  # (sensor, knocks in a row without its data), from SILENT_KNOCKS on
 
     @property
     def warn(self) -> bool:
@@ -264,6 +270,7 @@ class KnockReport:
             out += [self.check.label_text(), self.check.piezo_text()]
             if self.check.missing:
                 out.append(self.check.sensors_text())
+        out += [f"no data from I{k} in {n} knocks in a row: pause (P), reset the board" for k, n in self.silent]
         return out
 
 
@@ -320,6 +327,7 @@ class Collector:
         self.paused = False
         self.fw_ready = False
         self.last: KnockReport | None = None
+        self._no_data = [0] * kp.SENSORS  # knocks in a row without this sensor's window
         self.notices: list[Notice] = []
         self._decisions: dict[int, _Decision] = {}
         self._warned_mismatch = False
@@ -490,11 +498,13 @@ class Collector:
                 (point.x_cm, point.y_cm), self.max_cells,
             )  # fmt: skip
             self.stored.append(stored)
+            self._no_data = [n + 1 if k in check.missing else 0 for k, n in enumerate(self._no_data)]
+        silent = tuple((k, n) for k, n in enumerate(self._no_data) if n >= SILENT_KNOCKS)
         self.journal.append(label.entry())
         self.labels.append(label)
-        self.last = KnockReport(knock.n, status, knock.flags, label.reason, visit.point, check)
+        self.last = KnockReport(knock.n, status, knock.flags, label.reason, visit.point, check, silent)
         for i, text in enumerate(self.last.lines()):
-            self._note("warn" if self.last.warn and (i == 0 or "LABEL?" in text) else "knock", text)
+            self._note("warn" if self.last.warn and (i == 0 or "LABEL?" in text) or "knocks in a row" in text else "knock", text)
         self._moved(now)
 
     # -- commands ---------------------------------------------------------

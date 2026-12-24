@@ -169,7 +169,7 @@ Serial, 921 600 baud, text lines ending in `\n` (`kc_protocol.py`):
         Settings. At start-up and again every 5 s while idle.
 # status <free text>
         Four lines after every settings line (the firmware's counters and
-        times); stored, not interpreted.
+        times); stored, not interpreted. Fields may be added at the end.
 # ready
         The firmware is armed again.
 K:<n>,<src>,<t_ms>

@@ -118,6 +118,9 @@ pub struct Scan<'a> {
     /// separated from it by a skip frame, an input-config frame or
     /// unreadable bytes.
     pub dropped: u16,
+    /// Where the first bytes are that are no frame (the over-read marker
+    /// included), counted from the start of the readout. For the log.
+    pub unreadable: Option<usize>,
 }
 
 impl<'a> Scan<'a> {
@@ -228,6 +231,7 @@ pub fn scan(bytes: &[u8]) -> Scan<'_> {
     let mut skipped = 0u16;
     let mut resyncs = 0u16;
     let mut dropped = 0u16;
+    let mut unreadable = None;
     // A new run begins at `at`; the frames of the one before are dropped.
     let restart = |start: &mut usize, pos: usize, at: usize, dropped: &mut u16| {
         *dropped = dropped.saturating_add(((pos - *start) / FRAME_LEN) as u16);
@@ -252,8 +256,10 @@ pub fn scan(bytes: &[u8]) -> Scan<'_> {
             restart(&mut start, pos, pos + INPUT_CONFIG_FRAME_LEN, &mut dropped);
             pos += INPUT_CONFIG_FRAME_LEN;
         } else if header == HEADER_OVERREAD || header == HEADER_SENSORTIME {
+            unreadable = unreadable.or(Some(pos));
             break End::Overread;
         } else {
+            unreadable = unreadable.or(Some(pos));
             match (pos + 1..bytes.len()).find(|&at| frames_begin_at(bytes, at)) {
                 Some(at) => {
                     resyncs = resyncs.saturating_add(1);
@@ -271,6 +277,7 @@ pub fn scan(bytes: &[u8]) -> Scan<'_> {
         skipped,
         resyncs,
         dropped,
+        unreadable,
     }
 }
 
@@ -461,6 +468,40 @@ mod tests {
         let scan = super::scan(&bytes);
         assert_eq!(xs(&scan), vec![10, 11, 12]);
         assert_eq!((scan.end, scan.resyncs, scan.dropped), (End::Whole, 1, 10));
+    }
+
+    #[test]
+    fn a_second_read_that_begins_with_junk_is_not_usable() {
+        // The fault of 23 December 2026: every readout of one sensor held
+        // bytes that are no frame, then whole frames to its end ("Whole
+        // after 11 frames, 1 resyncs"). The junk itself was not recorded;
+        // these bytes are made up.
+        let mut bytes = vec![0x13, 0x37, 0x00, 0xFF];
+        bytes.extend(frames(0..11));
+        let scan = scan(&bytes);
+        assert_eq!((scan.len(), scan.end), (11, End::Whole));
+        assert_eq!((scan.resyncs, scan.dropped), (1, 0));
+        assert_eq!(scan.unreadable, Some(0));
+        // As a first read it would do, as a second it does not.
+        assert!(scan.continues() && !scan.follows_on());
+    }
+
+    #[test]
+    fn the_first_unreadable_byte_is_reported() {
+        let plain = frames(0..5);
+        assert_eq!(scan(&plain).unreadable, None);
+        assert_eq!(scan(&plain[..33]).unreadable, None, "a frame cut short");
+        // After a skip frame and five frames; the second place is not it.
+        let mut bytes = vec![HEADER_SKIP, 1];
+        bytes.extend(&plain);
+        bytes.push(0x00);
+        bytes.extend(&plain);
+        bytes.push(0x11);
+        let found = scan(&bytes);
+        assert_eq!((found.unreadable, found.end), (Some(37), End::Broken));
+        let mut bytes = plain.clone();
+        bytes.push(HEADER_OVERREAD);
+        assert_eq!(scan(&bytes).unreadable, Some(35));
     }
 
     #[test]

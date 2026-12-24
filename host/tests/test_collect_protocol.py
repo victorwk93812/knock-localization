@@ -63,6 +63,10 @@ def test_comment_lines():
     assert kp.parse_line("# ready") == kp.Ready()
     assert kp.parse_line("#ready") == kp.Ready()
     assert kp.parse_line("# status sensors=111111111 i2c_errors=0") == kp.Status("sensors=111111111 i2c_errors=0")
+    # The third status line before and after `unusable=` was added to it.
+    old = "fifo broken=61 resyncs=122 skips=14223 overreads=0 frames=143,143,143,143,143,142,143,143,143 tail=11,11,10,11,11,0,11,11,10"
+    for text in (old, old + " unusable=000001000"):
+        assert kp.parse_line("# status " + text) == kp.Status(text)
     assert kp.parse_line("# something new in a later firmware") == kp.Comment("something new in a later firmware")
     assert kp.parse_line("# ready or not") == kp.Comment("ready or not")
     assert kp.parse_line("#") == kp.Comment("")

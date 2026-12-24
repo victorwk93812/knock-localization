@@ -19,7 +19,7 @@
 //! # knock_collect 0.3.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
 //! # status sensors=111111111 state=armed knocks=3 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
 //! # status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2573,2548,2500,2470,2500,2500,2531,2500
-//! # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,143 tail=12,12,13,12,12,12,12,13,12
+//! # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,143 tail=12,12,13,12,12,12,12,13,12 unusable=000000000
 //! # status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 readout_us=268400/271900 align_us=1498 copy_us=1004
 //! # ready
 //! K:1,P2,81234
@@ -114,7 +114,8 @@
 //! first read began met a full FIFO, and the chip reports that with the
 //! next read; it is logged). If it is not, or the first read ends in bytes
 //! that are no frame, the sensor has no rows for that knock (`imu_short`
-//! and `fifo_overflow`, `broken` in the status line).
+//! and `fifo_overflow`, `broken` and `unusable` in the status line), and it
+//! is set up again before the firmware arms (see "Faults").
 //!
 //! ## Placing the window
 //!
@@ -221,6 +222,17 @@
 //!   knock or pause.
 //! - A sensor that answers but whose FIFO was empty at a readout is
 //!   re-initialised; its registers are logged first (`DIAG` line).
+//! - A sensor that answers but whose FIFO data could not be used is
+//!   re-initialised in the same way (`knock_drivers::repair`), after the
+//!   first such readout (`REPAIR_AFTER`) and at most every `REINIT_RETRY`.
+//!   The log shows the first bytes that are no frame, for either read.
+//!   Seen on 23 December 2026 on I5: every readout unusable for 16 h, with
+//!   the sensor answering all the time and nothing repairing it; it was
+//!   good again after a restart. The cause and the bytes are not known, and
+//!   **this repair has not run on the board yet**. It does what a restart
+//!   does to the sensor, short of the supply: soft reset (all registers
+//!   back to their defaults), configuration, FIFO flush, and another flush
+//!   with the switch to header mode.
 //! - Piezo samples lost (the reader fell behind): counted, flagged on the
 //!   next `E` line, `# paused adc_lost`, and the stream is restarted.
 //! - The ADC stops delivering: `# error …`, and the watchdog resets the
@@ -259,15 +271,16 @@ use knock_drivers::fifo_header::{self, Scan};
 use knock_drivers::health::OutageTracker;
 use knock_drivers::knock::{self, SampleRing, WindowError};
 use knock_drivers::piezo::{self as sig, CHANNELS, IdleStats, Recorder, Trigger};
+use knock_drivers::repair::RepairTracker;
 use knock_drivers::{Accel, bmi160, zone};
 
 use crate::common::{Link, retry_after};
 use crate::config::{
     ALIGN_LEAD, ALIGN_RETRIES, ALIGN_TOLERANCE, BANNER_EVERY, BANNER_OVERDUE, COLLECT_RETRY,
-    FAIL_ROUNDS, FRONT_END_SETTLE, HISTORY, HISTORY_MIN, IMU_POST_WAIT, LATE_SLACK, NOT_QUIET_NOTE,
-    PIEZO_POST, PIEZO_PRE, PIEZO_TRIGGER_COUNTS, POST, PRE, PROBE_BACKOFF, PROBE_INTERVAL,
-    RATE_SPAN, RECOVERIES_LOGGED, REFRACTORY, REINIT_RETRY, SETTLE, SETTLE_QUIET_CHUNKS,
-    TOP_UP_LIMIT, TRIGGER_MG, WATCHDOG_TIMEOUT,
+    FAIL_ROUNDS, FRONT_END_SETTLE, HISTORY, HISTORY_MIN, IMU_POST_WAIT, JUNK_BYTES, JUNK_LINES,
+    LATE_SLACK, NOT_QUIET_NOTE, PIEZO_POST, PIEZO_PRE, PIEZO_TRIGGER_COUNTS, POST, PRE,
+    PROBE_BACKOFF, PROBE_INTERVAL, PROVOKE, RATE_SPAN, RECOVERIES_LOGGED, REFRACTORY, REINIT_RETRY,
+    REPAIR_AFTER, SETTLE, SETTLE_QUIET_CHUNKS, TOP_UP_LIMIT, TRIGGER_MG, WATCHDOG_TIMEOUT,
 };
 
 /// Version printed in the settings line.
@@ -646,6 +659,9 @@ struct Imu {
     /// The last readout found the FIFO empty: the sensor answers and
     /// delivers nothing.
     silent: bool,
+    /// The readouts whose data could not be used, and when the sensor is to
+    /// be set up again for them.
+    repair: RepairTracker,
     /// The sample period, measured.
     rate: RateEstimate,
     /// A period measurement is under way: the FIFO was emptied, or read to
@@ -662,6 +678,7 @@ impl Imu {
             fail_rounds: 0,
             header: false,
             silent: false,
+            repair: RepairTracker::new(REPAIR_AFTER, REINIT_RETRY.as_micros()),
             rate: RateEstimate::new(),
             gauge: None,
         }
@@ -713,6 +730,8 @@ struct Collector<W: Write> {
     adc_lost: bool,
     /// For the next `E` line: a readout could not be placed in time.
     fifo_broken: bool,
+    /// Lines about unreadable bytes logged for this knock (`JUNK_LINES`).
+    junk_lines: u8,
     /// No arming before this: the refractory time after a trigger.
     hold_off: Instant,
     /// No arming before this: the FIFOs must hold a pre-trigger history.
@@ -813,6 +832,7 @@ impl<W: Write> Collector<W> {
                 imu.gauge = None;
                 // If it comes back and delivers nothing, not at once again.
                 imu.next_probe = back + REINIT_RETRY;
+                imu.repair.set_up(back.as_micros());
                 self.reinits = self.reinits.saturating_add(1);
                 // The chip starts up again: no knock from those samples.
                 self.history_from = self.history_from.max(back + SETTLE + HISTORY_MIN);
@@ -844,16 +864,17 @@ impl<W: Write> Collector<W> {
 
     /// The bus work that is due, all of it, done while the firmware is not
     /// armed and before the piezo stream is restarted: probe the sensors
-    /// that are out, set up again those that came back or delivered nothing
-    /// at the last readout, and put every sensor's FIFO into header mode.
-    /// Returns true if the bus must be recovered.
+    /// that are out, set up again those that came back, delivered nothing at
+    /// the last readout or delivered data that could not be used, and put
+    /// every sensor's FIFO into header mode. Returns true if the bus must be recovered.
     async fn service(&mut self, i2c: &mut Bus<'_>) -> bool {
         for k in 0..SENSORS {
             let now = Instant::now();
-            if now < self.imus[k].next_probe {
-                continue;
-            }
+            let waited = now >= self.imus[k].next_probe;
             if self.imus[k].outage.is_down() {
+                if !waited {
+                    continue;
+                }
                 // A sensor that is out: does it answer again?
                 self.watchdog.pet();
                 self.imus[k].next_probe = now + PROBE_INTERVAL;
@@ -871,7 +892,25 @@ impl<W: Write> Collector<W> {
                         }
                     }
                 }
-            } else if self.array.is_ready(k) && self.imus[k].silent {
+            } else if self.array.is_ready(k) && self.imus[k].repair.due(now.as_micros()) {
+                // A sensor that answers and whose data are not frames. The
+                // registers first, for the diagnosis; then it is set up as
+                // at the start.
+                self.watchdog.pet();
+                note!(
+                    "I{} ({}): FIFO data not usable ({} readouts in a row), re-initialising; in the DIAG line FIFO_CONFIG_1 should be 0x50 (header mode)",
+                    k,
+                    imu::place(&self.array, k),
+                    self.imus[k].repair.in_a_row()
+                );
+                let hung = match self.array.log_diagnostics(i2c, k).await {
+                    Ok(()) => self.reinit(i2c, k).await,
+                    Err(fault) => self.sensor_fault(k, fault),
+                };
+                if hung {
+                    return true;
+                }
+            } else if waited && self.array.is_ready(k) && self.imus[k].silent {
                 // A sensor that answers and delivers nothing: it has
                 // usually reset itself after a supply dip. What the chip
                 // says before it is reset:
@@ -896,6 +935,13 @@ impl<W: Write> Collector<W> {
         // of `rearm` waits for the last of them).
         for k in 0..SENSORS {
             if !self.array.is_ready(k) || self.imus[k].header {
+                continue;
+            }
+            if PROVOKE == Some(k) && self.reinits == 0 {
+                // Test build: the FIFO stays headerless, as `init_sensor`
+                // left it, and is read as if it were not.
+                defmt::warn!("TEST BUILD: I{=usize} is left with a headerless FIFO", k);
+                self.imus[k].header = true;
                 continue;
             }
             self.watchdog.pet();
@@ -996,8 +1042,14 @@ impl<W: Write> Collector<W> {
     /// One read of sensor `k`'s FIFO into its history. `first` is the read
     /// that meets the FIFO as the knock left it (overflowed); every later
     /// one must be frames that go on where the one before ended.
-    /// Returns the frames added, or the fault.
-    async fn read_fifo(&mut self, i2c: &mut Bus<'_>, k: usize, first: bool) -> Result<u16, Fault> {
+    /// Returns the frames added, `None` if the data could not be used, or
+    /// the fault.
+    async fn read_fifo(
+        &mut self,
+        i2c: &mut Bus<'_>,
+        k: usize,
+        first: bool,
+    ) -> Result<Option<u16>, Fault> {
         let read = self.array.read_fifo_raw(i2c, k, &mut self.fifo).await?;
         let scan = fifo_header::scan(&self.fifo[..read.len]);
         tally(&mut self.fifos, &scan);
@@ -1017,6 +1069,21 @@ impl<W: Write> Collector<W> {
                 scan.skipped
             );
         }
+        if (scan.unreadable.is_some() || !usable) && self.junk_lines < JUNK_LINES {
+            // For the diagnosis, also when the frames were found again. A
+            // few short lines per knock at most; the piezo window is
+            // complete by now, and the FIFO has room while they are logged.
+            self.junk_lines += 1;
+            let at = scan.unreadable.unwrap_or(0);
+            defmt::warn!(
+                "I{=usize}: {=str} read, {=usize} bytes: not as expected from byte {=usize} on: {=[u8]:#04x}",
+                k,
+                if first { "first" } else { "second (or later)" },
+                read.len,
+                at,
+                &self.fifo[at..read.len.min(at + JUNK_BYTES)]
+            );
+        }
         if !usable {
             // What was read cannot be placed in time, and neither can what
             // follows it.
@@ -1031,7 +1098,7 @@ impl<W: Write> Collector<W> {
                 scan.len(),
                 scan.resyncs
             );
-            return Ok(0);
+            return Ok(None);
         }
         if first {
             imu.ring = SampleRing::new();
@@ -1046,7 +1113,7 @@ impl<W: Write> Collector<W> {
             // from now on are those that arrive from now on.
             imu.gauge = (!first && scan.end == fifo_header::End::Whole).then_some(read.at);
         }
-        Ok(scan.len() as u16)
+        Ok(Some(scan.len() as u16))
     }
 
     /// Read sensor `k` out after a knock: the FIFO as it is (full, and
@@ -1054,17 +1121,35 @@ impl<W: Write> Collector<W> {
     /// The second read is an ordinary one, and its time stamp is the one
     /// that places the frames. Returns true if the bus must be recovered.
     async fn read_sensor(&mut self, i2c: &mut Bus<'_>, k: usize) -> bool {
+        let mut usable = true;
         for first in [true, false] {
             match self.read_fifo(i2c, k, first).await {
-                Ok(frames) if first => self.fifos.frames[k] = frames,
-                Ok(frames) => self.fifos.tail[k] = frames,
+                Ok(frames) => {
+                    usable &= frames.is_some();
+                    let count = if first {
+                        &mut self.fifos.frames[k]
+                    } else {
+                        &mut self.fifos.tail[k]
+                    };
+                    *count = frames.unwrap_or(0);
+                }
                 Err(fault) => return self.sensor_fault(k, fault),
             }
         }
         let imu = &mut self.imus[k];
         imu.fail_rounds = 0;
         // Answers, and no frame in either read: no data.
-        imu.silent = self.fifos.frames[k] == 0 && self.fifos.tail[k] == 0;
+        imu.silent = usable && self.fifos.frames[k] == 0 && self.fifos.tail[k] == 0;
+        // An empty FIFO says nothing about the data (`silent` handles it).
+        if !imu.silent
+            && let Some(unusable) = imu.repair.readout(usable)
+        {
+            note!(
+                "I{}: FIFO data usable again after {} unusable readouts",
+                k,
+                unusable
+            );
+        }
         false
     }
 
@@ -1089,6 +1174,7 @@ impl<W: Write> Collector<W> {
         self.link.line(format_args!("{}", status)).await;
         self.acq.period_ns = core::array::from_fn(|k| self.imus[k].rate.period_ns());
         self.link.line(format_args!("{}", self.acq)).await;
+        self.fifos.unusable = core::array::from_fn(|k| self.imus[k].repair.is_unusable());
         self.link.line(format_args!("{}", self.fifos)).await;
         self.link.line(format_args!("{}", self.timing)).await;
         self.timing.restart();
@@ -1131,6 +1217,7 @@ impl<W: Write> Collector<W> {
         let started = Instant::now();
         self.fifos.frames = [0; SENSORS];
         self.fifos.tail = [0; SENSORS];
+        self.junk_lines = 0;
         let mut hung = false;
         for k in 0..SENSORS {
             self.watchdog.pet();
@@ -1159,11 +1246,18 @@ impl<W: Write> Collector<W> {
             self.watchdog.pet();
             for k in (0..SENSORS).filter(|&k| waiting[k]) {
                 self.acq.top_ups = self.acq.top_ups.saturating_add(1);
-                if let Err(fault) = self.read_fifo(i2c, k, false).await
-                    && self.sensor_fault(k, fault)
-                {
-                    hung = true;
-                    break;
+                match self.read_fifo(i2c, k, false).await {
+                    Ok(Some(_)) => {}
+                    Ok(None) => {
+                        // `None`: an unusable readout ends no episode.
+                        let _ = self.imus[k].repair.readout(false);
+                    }
+                    Err(fault) => {
+                        if self.sensor_fault(k, fault) {
+                            hung = true;
+                            break;
+                        }
+                    }
                 }
             }
         }
@@ -1400,6 +1494,12 @@ async fn main(_spawner: Spawner) {
         REFRACTORY.as_millis(),
         WATCHDOG_TIMEOUT.as_millis()
     );
+    if let Some(k) = PROVOKE {
+        defmt::warn!(
+            "TEST BUILD: a FIFO fault is provoked on I{=usize}; do not record data with it",
+            k
+        );
+    }
     // Before the sensors are set up (which takes about 0.4 s), so a host
     // program sees the settings right after a reset.
     link.line(format_args!("{}", BANNER)).await;
@@ -1469,6 +1569,7 @@ async fn main(_spawner: Spawner) {
         timing: Timing::default(),
         adc_lost: false,
         fifo_broken: false,
+        junk_lines: 0,
         hold_off: started,
         history_from: started,
         // The settings line has just been sent; the status lines follow

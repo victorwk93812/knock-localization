@@ -119,6 +119,41 @@ pub const COLLECT_RETRY: Duration = Duration::from_millis(5);
 /// status line counts them.
 pub const TOP_UP_LIMIT: Duration = Duration::from_millis(20);
 
+/// A sensor is set up again after this many unusable FIFO readouts in a row
+/// (`broken` in the status line), at the earliest `REINIT_RETRY` after it
+/// was last set up.
+///
+/// Not from a test: after the first, because a set-up costs about 42 ms and
+/// the settling time between two knocks, and an unusable readout costs a
+/// knock's window of that sensor.
+pub const REPAIR_AFTER: u32 = 1;
+
+/// Log lines per knock that show the bytes a FIFO readout could not be read
+/// from: both reads of two sensors.
+pub const JUNK_LINES: u8 = 4;
+
+/// Bytes shown in such a line: two frames and a bit.
+pub const JUNK_BYTES: usize = 16;
+
+/// **Test builds only**, `None` in a normal build. Built with
+/// `KNOCK_COLLECT_PROVOKE=<k>` (0 to 8) in the environment, the firmware
+/// leaves the FIFO of sensor I`<k>` headerless at start-up and reads it as if
+/// it were in header mode: the sensor answers and delivers bytes that are no
+/// frames, until it is set up again. This tries the detection and the
+/// repair on the board, once per reset; it is not the fault of 23 December
+/// 2026, whose cause is not known.
+pub const PROVOKE: Option<usize> = match option_env!("KNOCK_COLLECT_PROVOKE") {
+    Some(text) => {
+        let text = text.as_bytes();
+        assert!(
+            text.len() == 1 && text[0] >= b'0' && text[0] <= b'8',
+            "KNOCK_COLLECT_PROVOKE must be a sensor number, 0 to 8"
+        );
+        Some((text[0] - b'0') as usize)
+    }
+    None => None,
+};
+
 /// Samples kept per sensor from a readout: what a FIFO holds in header
 /// mode (143) and what arrives while it is read and topped up.
 pub const HISTORY: usize = 192;
