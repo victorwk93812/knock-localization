@@ -123,7 +123,8 @@ Each sensor is read twice in a row:
 
 If the second read is not frames from its first byte to its last, or the
 first ends in bytes that are no frame, the sensor has no rows for that knock
-(`imu_short` and `fifo_overflow`). A skip frame at the start of the second
+(`imu_short` and `fifo_overflow`), and it is set up again before the firmware
+arms, see [When something fails](#when-something-fails). A skip frame at the start of the second
 read is accepted and logged: a sample that arrives just as the first read
 begins still meets a full FIFO.
 
@@ -179,7 +180,7 @@ status lines have `frames=`). From 0.3.0 on it is always the present scheme.
 # knock_collect 0.3.0 thr_counts=60 thr_mg=300.0 imu_pre=4 imu_post=16 imu_hz=400 piezo_pre=100 piezo_post=1000 piezo_hz=100000
 # status sensors=111111111 state=armed knocks=0 i2c_errors=0 bus_recoveries=0 reinits=0 pauses=0 tx_failed=0
 # status acq adc_lost=0 adc_overruns=0 imu_short=0 top_ups=0 rate_rejected=0 period_us=2500,2573,2548,2500,2470,2500,2500,2531,2500
-# status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,143 tail=12,12,13,12,12,12,12,13,12
+# status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,143 tail=12,12,13,12,12,12,12,13,12 unusable=000000000
 # status timing late_us=1612/3950 unread_us=10480/13100 proc_us=1110/1330 readout_us=268400/271900 align_us=1498 copy_us=1004
 # ready
 K:1,P2,81234
@@ -258,7 +259,7 @@ Always in this order.
 ```text
 # status sensors=<9 × 0/1> state=<armed|settling> knocks=<n> i2c_errors=<n> bus_recoveries=<n> reinits=<n> pauses=<n> tx_failed=<n>
 # status acq adc_lost=<n> adc_overruns=<n> imu_short=<n> top_ups=<n> rate_rejected=<n> period_us=<9 values>
-# status fifo broken=<n> resyncs=<n> skips=<n> overreads=<n> frames=<9 values> tail=<9 values>
+# status fifo broken=<n> resyncs=<n> skips=<n> overreads=<n> frames=<9 values> tail=<9 values> unusable=<9 × 0/1>
 # status timing late_us=<r>/<e> unread_us=<r>/<e> proc_us=<r>/<e> readout_us=<r>/<e> align_us=<n> copy_us=<n>
 ```
 
@@ -283,6 +284,7 @@ lines as text and does not look into them.
 | `overreads` | Readouts that ended in the over-read marker | 0 |
 | `frames` | Frames in the first read of each sensor at the last knock | 143 (a full FIFO); 0 before the first knock |
 | `tail` | Frames in the second read | 10 to 13 |
+| `unusable` | One character per sensor, I0 first: `1` = the data of its last readout could not be used. It stays `1` after the sensor was set up again until a knock has shown that its data are good. New on 24 December 2026, at the end of the line; older recordings do not have it | `000000000` |
 | `late_us` | How old the newest piezo sample of a buffer was when the buffer had been read | about 1700 (2300 on 18 December); **samples are lost at 10 240** |
 | `unread_us` | Longest time between two reads of the piezo stream | 10 240 to about 11 000; **far from 20 480** |
 | `proc_us` | Time to search one buffer for the trigger and store it | about 1100 (it was 3953 with the bus traffic) |
@@ -358,6 +360,8 @@ source. The accelerometer trigger and window and the fault handling are
 | `RATE_SPAN` | 300 ms | 120 samples per measurement; under the 351 ms a fast module's FIFO holds |
 | `LATE_SLACK`, `ALIGN_LEAD`, `ALIGN_TOLERANCE` | 2 ms, 0.5 ms, 2 ms | not measured |
 | `HISTORY_MIN` | 25 ms | twice the pre-trigger part with its alignment |
+| `REPAIR_AFTER` | 1 unusable readout | not from a test: a set-up costs less than a lost window |
+| `JUNK_LINES`, `JUNK_BYTES` | 4 lines per knock, 16 bytes | log only |
 | fault handling, watchdog (2 s) | | `knock_live` (t05, t13) |
 
 ## When something fails
@@ -377,12 +381,91 @@ that knock has been sent, before it arms again:
 - A sensor that answers but whose FIFO was empty at a readout (it has usually
   reset itself after a supply dip) is set up again, at most every 5 s; its
   registers are logged first (`DIAG` line).
+- A sensor that answers but whose FIFO data are **not usable** (`broken`,
+  flag `fifo_overflow`) is set up again too, after the first such readout and
+  at most every 5 s; see [below](#a-sensor-that-delivers-unusable-data).
 - Setting a sensor up takes about 42 ms and happens while the firmware is not
   armed anyway, so there is no `# paused` line for it; `# ready` comes that
   much later.
 - The watchdog (2 s) resets a hung program; it is fed after every buffer of
   the piezo stream, before each sensor is read or set up, and while a knock
   is sent.
+
+### A sensor that delivers unusable data
+
+On 23 December 2026, between 17:42 and 17:50, sensor I5 went into a state in
+which every readout of its FIFO held bytes that are no frame, and stayed in it
+for more than 16 hours, until the board was unplugged and flashed again. It
+answered on the bus the whole time (`sensors=111111111`, `reinits=0`), so
+nothing repaired it, and two sessions have no data from it. `i2c_errors` went
+from 0 to 9 in the same period. **The cause is not known, and neither are the
+bytes:** the firmware did not log them.
+
+Since then the firmware does this:
+
+1. The knock is sent without that sensor's rows, as before. The log shows,
+   for each of the two reads, where the first byte is that is no frame, and
+   16 bytes from there (at most 4 such lines per knock).
+2. Before it arms again it logs the sensor's registers (`DIAG`) and sets the
+   sensor up again: soft reset, configuration, FIFO flush, header mode with a
+   second flush. According to the datasheet the soft reset puts all settings
+   back to their defaults (§2.11.38) and the flush clears all data in the FIFO
+   (§2.5.2.5). It does not say what happens to a readout position inside a
+   frame, and it is not known whether this clears the state of 23 December.
+3. The next knock shows whether it helped: `FIFO data usable again` in the
+   log and `0` in `unusable=`. If it did not, the sensor is set up again after
+   a later knock, at most every 5 s, and the others are recorded as usual. The
+   recorder then says `no data from I<k> in <n> knocks in a row` in red, from
+   the third knock on. What is left is to unplug the board.
+
+> **State on 24 December 2026: tested on the board with a provoked fault**
+> (the test below, one repair): the first knock had no data from I5, the
+> firmware set it up again (`reinits=1`, `broken=2`), and the next two knocks
+> had all nine sensors. The normal build then took ten knocks without a
+> warning. The fault of 23 December itself has not come back, so whether this
+> repair would have cleared it, or only removing the supply does, is not known.
+
+Log lines (the bytes are an example):
+
+```text
+WARN  I5: second (or later) read, 81 bytes: not as expected from byte 0 on: [0x13, 0x37, …]
+WARN  I5: FIFO readout not usable (Whole after 11 frames, 1 resyncs)
+INFO  I5 (mux ch5, 0x68): FIFO data not usable (1 readouts in a row), re-initialising; in the DIAG line FIFO_CONFIG_1 should be 0x50 (header mode)
+INFO  I5 (mux ch5, 0x68): DIAG: PMU_STATUS=0x10 (acc normal) … FIFO_CONFIG_1=0x50 (… NOT as written) … => FIFO_CONFIG_1 is not the value written (0x40)
+INFO  I5: back in service
+INFO  I5: FIFO data usable again after 1 unusable readouts
+```
+
+The `DIAG` line knows only the headerless setting, so its "NOT as written" is
+normal here; any value other than `0x50` is a finding.
+
+#### Test on the board
+
+Pulling a wire does not provoke this fault: the sensor then stops answering,
+which is another path. A test build does it without touching anything. It
+leaves one sensor's FIFO in the headerless format at start-up and reads it as
+if it had headers, so the bytes really are no frames until the sensor is set
+up again. It tests detection, repair and display, not the unknown cause.
+From `firmware/`, on battery, with no session running:
+
+```sh
+KNOCK_COLLECT_PROVOKE=5 cargo run --release -p knock-app --bin knock_collect
+```
+
+and in a second terminal, from `host/`:
+
+```sh
+uv run collect/knock_collect.py --port /dev/ttyACM0 --person A --per-point 2 --passes 1 --out ../data/collect-check
+```
+
+| # | Do | Expected |
+|---|---|---|
+| 1 | Read the log | `TEST BUILD: a FIFO fault is provoked on I5; …`, then `TEST BUILD: I5 is left with a headerless FIFO` |
+| 2 | Knock once | Recorder: `no data from I5` in red, flags `fifo_overflow+imu_short`. Log: up to two lines `not as expected from byte …`, `FIFO readout not usable`, `re-initialising`, a `DIAG` line (here with `FIFO_CONFIG_1=0x40`, that is the provoked fault), `I5: back in service`. LED2 comes back, a few tenths of a second later than usual |
+| 3 | Wait for the status lines (5 s) | `reinits=1`, `broken` 1 or 2, `unusable=000001000` |
+| 4 | Knock again | `flags ok`, no `no data` line; log `I5: FIFO data usable again after 1 unusable readouts`; then `unusable=000000000` and `broken` unchanged |
+| 5 | Press the black reset button | The same once more, from 1 |
+| 6 | **Flash the normal build again** (the command without `KNOCK_COLLECT_PROVOKE`) and knock ten times | No `TEST BUILD` line; `flags ok`; `broken=0`, `reinits=0`, `unusable=000000000`; `# ready` as soon after a knock as before |
 
 Not handled here: the limits of `knock_live` apply (multiplexer absent at
 start-up, a module that switched to SPI, 100 kHz builds but is too slow).

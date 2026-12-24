@@ -27,6 +27,8 @@
 //! - [`fifo`]: parser for headerless 6-byte accelerometer FIFO frames.
 //! - [`fifo_header`]: parser for header-mode FIFO data, for a FIFO that has
 //!   overflowed (collection mode).
+//! - [`repair`]: when a sensor whose FIFO data are unusable is set up again
+//!   (collection mode).
 //! - [`stats`]: mean / RMS / peak / onset helpers (pure functions, no alloc).
 //! - [`recovery`]: pin-level I2C bus recovery (9 SCL pulses + STOP).
 //! - [`scan`]: address probing, bus scan and the [`scan::AddressSet`] result type.
@@ -50,6 +52,7 @@ pub mod fifo_header;
 pub mod lsm6dsl;
 pub mod piezo;
 pub mod recovery;
+pub mod repair;
 pub mod scan;
 pub mod stats;
 pub mod tca9548a;

@@ -424,7 +424,7 @@ pub struct Status {
 
 /// Longest status line of any of the four kinds, in bytes, without the
 /// terminator.
-pub const STATUS_LINE_MAX: usize = 180;
+pub const STATUS_LINE_MAX: usize = 191;
 
 impl fmt::Display for Status {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -526,7 +526,7 @@ impl fmt::Display for Acquisition {
 /// those of the last knock, per sensor I0…I8.
 ///
 /// ```text
-/// # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,143 tail=12,12,13,12,12,12,12,13,12
+/// # status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,143 tail=12,12,13,12,12,12,12,13,12 unusable=000000000
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub struct Fifos {
@@ -549,6 +549,10 @@ pub struct Fifos {
     pub frames: [u16; SENSORS],
     /// Frames of the second read (those that arrived during the first).
     pub tail: [u16; SENSORS],
+    /// Per sensor: its last readout could not be used (counted in `broken`).
+    /// Stays set after the sensor was set up again until a readout is
+    /// usable.
+    pub unusable: [bool; SENSORS],
 }
 
 impl fmt::Display for Fifos {
@@ -562,7 +566,12 @@ impl fmt::Display for Fifos {
         // of the line.
         comma_list(f, self.frames.iter().map(|&n| u32::from(n.min(999))))?;
         f.write_str(" tail=")?;
-        comma_list(f, self.tail.iter().map(|&n| u32::from(n.min(999))))
+        comma_list(f, self.tail.iter().map(|&n| u32::from(n.min(999))))?;
+        f.write_str(" unusable=")?;
+        for unusable in self.unusable {
+            f.write_str(if unusable { "1" } else { "0" })?;
+        }
+        Ok(())
     }
 }
 
@@ -1137,7 +1146,7 @@ mod tests {
         );
         assert_eq!(
             Fifos::default().to_string(),
-            "# status fifo broken=0 resyncs=0 skips=0 overreads=0 frames=0,0,0,0,0,0,0,0,0 tail=0,0,0,0,0,0,0,0,0"
+            "# status fifo broken=0 resyncs=0 skips=0 overreads=0 frames=0,0,0,0,0,0,0,0,0 tail=0,0,0,0,0,0,0,0,0 unusable=000000000"
         );
         let mut fifos = Fifos {
             skips: 27,
@@ -1147,9 +1156,10 @@ mod tests {
         };
         fifos.frames[8] = 142;
         fifos.tail[2] = 13;
+        fifos.unusable[5] = true;
         assert_eq!(
             fifos.to_string(),
-            "# status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,142 tail=12,12,13,12,12,12,12,12,12"
+            "# status fifo broken=0 resyncs=0 skips=27 overreads=0 frames=143,143,143,143,143,143,143,143,142 tail=12,12,13,12,12,12,12,12,12 unusable=000001000"
         );
         let mut timing = Timing::default();
         timing.late.record(3950);
@@ -1202,6 +1212,7 @@ mod tests {
             overreads: u32::MAX,
             frames: [u16::MAX; SENSORS],
             tail: [u16::MAX; SENSORS],
+            unusable: [true; SENSORS],
         };
         assert!(fifos.to_string().len() <= STATUS_LINE_MAX);
         let mut timing = Timing::default();
