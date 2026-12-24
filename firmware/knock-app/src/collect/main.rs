@@ -229,7 +229,8 @@
 //!   Seen on 23 December 2026 on I5: every readout unusable for 16 h, with
 //!   the sensor answering all the time and nothing repairing it; it was
 //!   good again after a restart. The cause and the bytes are not known, and
-//!   **this repair has not run on the board yet**. It does what a restart
+//!   whether this repair would have cleared that state is not known either;
+//!   it cleared a provoked one (`PROVOKE`) on the board. It does what a restart
 //!   does to the sensor, short of the supply: soft reset (all registers
 //!   back to their defaults), configuration, FIFO flush, and another flush
 //!   with the switch to header mode.

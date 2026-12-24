@@ -418,8 +418,12 @@ Since then the firmware does this:
    recorder then says `no data from I<k> in <n> knocks in a row` in red, from
    the third knock on. What is left is to unplug the board.
 
-> **State on 24 December 2026: this repair has not run on the board.** Its
-> decision logic and the parser are tested on the host only.
+> **State on 24 December 2026: tested on the board with a provoked fault**
+> (the test below, one repair): the first knock had no data from I5, the
+> firmware set it up again (`reinits=1`, `broken=2`), and the next two knocks
+> had all nine sensors. The normal build then took ten knocks without a
+> warning. The fault of 23 December itself has not come back, so whether this
+> repair would have cleared it, or only removing the supply does, is not known.
 
 Log lines (the bytes are an example):
 
