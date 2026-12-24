@@ -57,7 +57,7 @@ still missing.
 |---|---|
 | Slides 2, 17, 20, 21, 23 | `python3 slides/final/tools/import_b2.py evaluate <folder>`, with the output folder of `locate evaluate` ([guide, section 7](../../docs/app/benchmark2-guide.md)) |
 | Slides 2, 20 to 23, 36 | `python3 slides/final/tools/import_b2.py live-eval <folder>`, with the output folder of `locate live-eval` |
-| Slide 12: missing photos | Put `plate-after.jpg`, `plate-underside.jpg` and `wiring.jpg` into `slides/progress-1/media/photos/`; `knock.jpg` (slide 2) is optional |
+| Slide 2: optional photo | `knock.jpg` in `slides/progress-1/media/photos/` |
 | Slide 22: video | Optional: `slides/final/media/demo.mp4` |
 
 After an import:
