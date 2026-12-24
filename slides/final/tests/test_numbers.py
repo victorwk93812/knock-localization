@@ -830,3 +830,12 @@ def test_the_bus_and_piezo_budget_of_the_present_firmware(results):
     assert (d["now.read_done_ms"], d["now.sent_s"], d["now.ready_s"]) == ("321", "0.72", "0.81")
     page = (DECK.parents[1] / "docs/app/collect.md").read_text(encoding="utf-8")
     assert "about 0.81 s |" in page and "33 kB in 396 ms" in page
+
+
+def test_settings_of_the_learned_methods(results):
+    d, splits = results["display"], results["b2"]["evaluate"]["splits"]
+    assert d["ml.features"] == "21" and d["ml.params"].replace("\xa0", " ") == "1 266"
+    assert d["ml.k"] == d["ml.k_grid"].split(", ")[-1] == "27" and d["ml.k_n"] == "4 of 5"
+    unseen = splits["leave-points-out"]["methods"]
+    assert d["b2r.knn_unseen"] == f"{unseen['2d-knn']['median_cm']:.2f}"
+    assert d["b2r.mlp_unseen"] == f"{unseen['2d-mlp']['median_cm']:.2f}"
