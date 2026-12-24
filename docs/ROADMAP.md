@@ -10,10 +10,10 @@ page that tells how to do it.
 |---|---|---|
 | M1 | Module preparation; breadboard bring-up (t00–t06, t09) | Done; results in [bench/STATUS.md](bench/STATUS.md) |
 | M2 | Plate assembly; tests on the plate | Assembled; t02, t09, t06, t05 and T7 ran on 16 December (T7 missed its symmetry criterion); t10 on 18 December (a loose wire on P2 found and fixed; then P2 first in 10 of 10 knocks at (−8, 4) cm, median 334 m/s); T11 open |
-| M3 | Collection mode; record the dataset | First version ran on 18 December and triggered without a knock (the sensor bus disturbed the piezo inputs); fixed by pull request #49, which ran in two short check sessions on 21 December without a false knock. The check session of 70 knocks and the dataset are still to record. Step by step: [app/benchmark2-guide.md](app/benchmark2-guide.md) |
+| M3 | Collection mode; record the dataset | First version ran on 18 December and triggered without a knock (the sensor bus disturbed the piezo inputs); fixed by pull request #49, which ran in two short check sessions on 21 December without a false knock. Dataset recorded on 23 and 24 December: 1530 knocks at 71 points by persons A and B, and 175 knocks by A the next morning. No third person yet. Step by step: [app/benchmark2-guide.md](app/benchmark2-guide.md) |
 | M4 | Benchmark 1 live with the avatar | Ran on the board on 16 December: 93.3 % of 90 knocks, target 95 %; the early RMS ran on 17 December and showed no clear advantage (86.7 % against 85.6 % in the same session). On 18 December with the trained classifier on the laptop: 87 of 90 at the marks (board rule 76), 65 of 90 spread over the whole cell (board rule 70) |
-| M5 | Benchmark 2 methods offline; best one live | Offline pipeline and live part ([app/benchmark2-live.md](app/benchmark2-live.md)) written, tested on synthetic data only. Running the evaluation and reading its outputs: [app/benchmark2-guide.md](app/benchmark2-guide.md), section 7 |
-| M6 | Evaluation, report, rehearsal | Report and slides drafted; result slots empty |
+| M5 | Benchmark 2 methods offline; best one live | Offline pipeline and live part ([app/benchmark2-live.md](app/benchmark2-live.md)) written and run on the board. Live on 24 December: median 1.32 cm at 30 new positions (60 knocks, person A); offline with whole points left out: 2.64 cm, target 2 cm. Results: [app/benchmark2.md](app/benchmark2.md). Running the evaluation and reading its outputs: [app/benchmark2-guide.md](app/benchmark2-guide.md), section 7 |
+| M6 | Evaluation, report, rehearsal | Slides hold the results; the report is a draft, its result slots empty |
 
 ## Order of work
 

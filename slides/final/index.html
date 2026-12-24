@@ -46,7 +46,7 @@
           <span class="name">Targets, and where we stand.</span>
           <br>Benchmark 1: at least {{design.accuracy_pct}}&nbsp;% of knocks near the cell centres in the right zone. Best run: {{run.dec18_a_clf.pct}}&nbsp;% at the centres with a trained classifier; {{run.dec18_b_rule.pct}}&nbsp;% and {{run.dec18_b_clf.pct}}&nbsp;% for knocks anywhere in a cell.
           <br>Benchmark 2: median error at most {{design.b2_target_cm}}&nbsp;cm. <span data-without="b2.evaluate">No result in the deck yet.</span><span data-needs="b2.live_eval">Live, at new positions between trained ones: <b>{{b2l.median}}&nbsp;cm, met</b> in one run of {{b2l.knocks}} knocks by one person.</span> <span data-needs="b2.evaluate">Stricter offline test, a fifth of all points left out of the training: <b>{{b2r.best_median}}&nbsp;cm, not met</b>.</span>
-          <br>Knock to screen: at most {{design.latency_ms}}&nbsp;ms. Not measured.
+          <br>Knock to screen: at most {{design.latency_ms}}&nbsp;ms. Benchmark 1: not measured. <span data-without="b2.live_eval">Benchmark 2: not measured.</span><span data-needs="b2.live_eval">Benchmark 2: <b>not met</b>, {{b2l.first_to_screen_ms}}&nbsp;ms from the first data on the laptop alone.</span>
         </p>
       </div>
       <figure class="photo single" data-photo="knock.jpg" data-optional data-what="a knock in progress"></figure>
@@ -909,7 +909,7 @@
           <tr><td>by {{i5.bad}}</td><td>Every FIFO readout of I5 is unusable. The sensor still answers and still measures; the status line says nine of nine.</td></tr>
           <tr><td>24 Dec, {{i5.sessions_time}}</td><td>{{i5.sessions}} sessions recorded without I5.</td></tr>
           <tr><td>the same morning</td><td>Found: the trained methods give no estimate for any of {{i5.later_knocks}} knocks.</td></tr>
-          <tr><td>after that</td><td>Board unplugged and flashed again: no damaged readout, no bus error in any later session.</td></tr>
+          <tr><td>after that</td><td>Board restarted with a new flash: no damaged readout, no bus error in any later session.</td></tr>
         </tbody>
       </table>
       <div class="rules">
