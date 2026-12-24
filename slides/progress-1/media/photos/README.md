@@ -5,11 +5,11 @@ loads. A photo that is there is shown; a missing one leaves a grey box with
 its name, and the optional one leaves nothing. Nothing in the deck has to be
 edited when a photo is added.
 
-All photos so far show the state **before assembly**: nothing is glued, the
+All photos but two show the state **before assembly**: nothing is glued, the
 parts lie on top of the plate, and the paper template is the first one, with
 the piezo circles at the inner grid crossings. The captions on the slides
-say so. The plate was assembled on 16 December 2026; **four photos of the
-finished plate are still to be taken** (the rows marked so below).
+say so. The plate was assembled on 16 December 2026; `plate-after.jpg` and
+`wiring.jpg` show it finished.
 
 | File | What it shows | Shown on | State |
 |---|---|---|---|
@@ -18,9 +18,9 @@ finished plate are still to be taken** (the rows marked so below).
 | `piezo.jpg` | One piezo disc: red lead on the ceramic, yellow lead on the brass rim (1760 × 1152) | 10, Assembly | there |
 | `plate-before.jpg` | Top view of the acrylic plate on the hand-drawn paper template (3 × 3 grid, labels I0–I8, circles at the four first piezo positions), nothing glued. It also serves as the template photo; there is no `template.jpg` | 10, Assembly, turned by 180° so that the labels read upright | there |
 | `base-feet.jpg` | Side view: the plate on its foam feet above the corrugated base, before assembly | 10, Assembly | there |
-| `plate-after.jpg` | The finished plate from straight above, whole plate in the frame, with the sensor marks and knock points on its top face readable | 10, Assembly | **to take**: grey box |
-| `plate-underside.jpg` | The underside: the glued modules and piezo discs and how the wires leave them (lift one long edge or shoot through the plate from below) | 10, Assembly | **to take**: grey box |
-| `wiring.jpg` | The wire bundles from the plate down to the base and on to the breadboards and the Discovery board, with the slack arcs visible | 10, Assembly | **to take**: grey box |
+| `plate-after.jpg` | The finished plate from above, 24 December 2026: modules, discs and wires seen through the acrylic, with the numbered knock points | 10, Assembly; slide 12 of the final deck | there |
+| `plate-underside.jpg` | Not taken: the finished plate is not to be moved, and `plate-after.jpg` shows the parts through it. The final deck has no place for it | 10, Assembly | not taken: grey box |
+| `wiring.jpg` | The wires from the edge of the plate over the breadboards to the Discovery board, 24 December 2026, from above (cropped) | 10, Assembly; slide 12 of the final deck | there |
 | `avatar.jpg` | The laptop screen with the avatar answering a knock, the plate in the same picture if possible. Nothing else on the screen | 14, Live demo | **to take**: grey box |
 | `breadboard.jpg` | The two breadboards with the multiplexer, the piezo front end and the wiring, seen at an angle | 21, backup: one piezo channel on the breadboard | there |
 | `knock.jpg` (optional) | A knock in progress | 2, Goal and benchmarks | not taken: the slide closes the gap |

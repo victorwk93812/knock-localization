@@ -12,17 +12,18 @@ replace them:
 - [benchmark2-live.md](benchmark2-live.md): the live part, which trains on
   the sessions recorded with this page.
 
-> **State on 21 December 2026.** t10 ran on the plate on 18 December
+> **State on 24 December 2026.** t10 ran on the plate on 18 December
 > (section 2.2). The first version of `knock_collect` ran the same evening
 > and counted knocks with nobody at the plate: reading the accelerometers
 > while it waited disturbed the piezo inputs. The present version keeps the
 > sensor bus silent while it waits (pull request #49,
 > [collect.md](collect.md), "Why the sensor bus is silent while armed"); it
 > ran in two short check sessions on 21 December without a knock that nobody
-> made. No full session has been recorded yet, and the evaluation has run on
-> simulated and synthetic data only. Every command on this page that does
-> not need the board was run on a PC; the commands that need the board are
-> marked **board**. What was seen on the board so far is in
+> made. On 23 and 24 December the sessions of two people were recorded with
+> this page and evaluated, 1705 knocks:
+> [benchmark2.md, Results](benchmark2.md#results-24-december-2026). The example
+> outputs below are still synthetic or simulated and say so. The commands
+> that need the board are marked **board**. What was seen on the board so far is in
 > [STATUS.md](../bench/STATUS.md), "Notes on knock_collect".
 
 Contents: [1 Overview](#1-overview) ·

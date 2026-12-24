@@ -31,5 +31,57 @@
       "largest_on": "P3",
       "what": "A few recorded events in which all four piezo inputs shift together, with no accelerometer signal. Source unknown."
     }
+  },
+  "b2_growth": {
+    "source": "`locate evaluate` of 22 to 24 December 2026, results.json in data/locate/check/, data/locate/a-main/ and data/locate/abc-gp/ (git-ignored): split leave-points-out, method 2d-gp, metrics.median_cm. The values of the full set are not typed here; they come from the import.",
+    "method": "2d-gp",
+    "steps": [
+      {
+        "knocks": 70,
+        "points": 35,
+        "people": 1,
+        "nearest_point_cm": 4.0,
+        "median_cm": 4.04
+      },
+      {
+        "knocks": 525,
+        "points": 35,
+        "people": 1,
+        "nearest_point_cm": 4.0,
+        "median_cm": 3.87
+      },
+      {
+        "knocks": 1410,
+        "points": 59,
+        "people": 2,
+        "nearest_point_cm": 2.8,
+        "median_cm": 2.59
+      }
+    ]
+  },
+  "i5_fault": {
+    "source": "Status lines (`# status`), E lines and start times in the raw logs of 23 and 24 December 2026 under data/locate/live/, data/collect/, data/collect-check/ and data/locate/live-eval/ (git-ignored), and the RTT log of knock 1533 as quoted in .agent-briefs/fifo-repair.md.",
+    "last_good": {
+      "time": "17:42",
+      "knocks": 1449,
+      "why": "last status line on file with broken=0 and i2c_errors=0"
+    },
+    "bad_by": "17:50",
+    "bad_by_why": "knock 1533, 15 010.5 s after the start of the board. The counter (broken=61 at knock 1581) puts the first unusable readout at about knock 1521, shortly before.",
+    "first_bad_knock_about": 1521,
+    "sessions_without": 2,
+    "sessions_time": "09:40 to 10:17",
+    "later_knocks": 175,
+    "bus_errors": 10,
+    "idle_before_h": 3,
+    "accuracy_without": {
+      "median_cm": 1.28,
+      "method": "2d-gp",
+      "knocks": 350,
+      "source": "Manager's evaluation of 24 December 2026 (git-ignored), repeated on the same day with host/locate: I5 set to missing in every session, trained on the four complete main sessions (1530 knocks), tested on both sessions of the next morning (350 knocks at the 35 grid points, all of them trained on)."
+    },
+    "repair_status": "tested on the board with a provoked fault (one repair)",
+    "repair_status_note": "The one place that says how far the repair is. Slides 11 and 37 print it as {{i5.repair}}; change it here, then run build_numbers.py.",
+    "repair_status_source": "Board test of 24 December 2026, 11:03, reported by the manager: a test build made I5's FIFO data unusable on purpose; knock 1 had no I5 data, the firmware set I5 up again (reinits=1, broken=2, unusable=000001000), knocks 2 and 3 had all nine sensors. The normal build then took 10 knocks without a warning."
   }
 }

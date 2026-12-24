@@ -16,12 +16,13 @@ Three commands of `host/locate`, plus a helper:
 | `live-eval` | A guided run at known points (or the replay of one): the error in cm, a summary and two figures |
 | `to-log` | Writes a session out as the lines the firmware would send, so that it can be replayed |
 
-> **Status: nothing on this page has run on the board, and no recorded
-> session has been through it.** Everything was written and tested against
-> synthetic sessions (`locate synth`) and the simulator of the recorder
-> (`host/collect/kc_sim.py`). Every number and every figure below is from
-> such data and is labelled so. They show that the programs do what they
-> say; they say nothing about the error on the real plate. See
+> **Status on 24 December 2026: all three commands have run on recorded
+> knocks, `live` and `live-eval` on the board.** `2d-gp`, fitted on 1530 knocks,
+> had a median error of 1.32 cm over 60 knocks at 30 positions it was not
+> trained on (one person, one run): [Results](benchmark2.md#results-24-december-2026).
+> The example numbers and figures **on this page** are still from synthetic
+> sessions (`locate synth`) and the simulator (`host/collect/kc_sim.py`), and
+> are labelled so. They say nothing about the error on the plate. See
 > [What is unverified](#what-is-unverified).
 
 ## The short way
@@ -81,8 +82,10 @@ about the real plate:
   nine normalised amplitudes clearly beat the largest-sensor rule
   ([`benchmark1.md`](benchmark1.md), last section). That speaks for learning
   the map from amplitudes to position (`2d-*-imu`) and against `2a` and
-  `2b`, which assume a decay. It is a reason to try them first, not a
-  result: no `2d-*-imu` model has seen a real knock.
+  `2b`, which assume a decay. On recorded knocks the regressions of 2d, with
+  both kinds of sensor, did beat `2a` and `2b`
+  ([results](benchmark2.md#results-24-december-2026)). The `2d-*-imu` rows
+  are not in that table.
 
 The accelerometer-only methods can be compared with the others offline:
 
@@ -233,7 +236,8 @@ rows at 921 600 baud ([`collect.md`](collect.md)); in the check sessions of
 the board: since pull request #49 the firmware reads the accelerometers only
 after the piezo window, and sends the `K:` line after that readout (about
 50 ms of waiting and 270 ms of reading). Both parts are the price of raw
-windows. They have not been measured with this program. What was measured, on synthetic knocks, is 2 → 3:
+windows. In the live run of 24 December 2026 (60 knocks, `2d-gp`) 1 → 2 took
+396.9 ms in the median and 1 → shown 458.5 ms, at most 536.5 ms. On synthetic knocks:
 
 | Run (synthetic) | 2 → estimate ready | 1 → shown |
 |---|---|---|
@@ -432,19 +436,13 @@ Tests: `host/tests/test_locate_live.py` (18 tests, headless, about 17 s).
 
 ## What is unverified
 
-1. **Nothing has run on the board.** `--port` uses the serial reader that
-   `knock_live.py` and the recorder use, but `locate live` and
-   `locate live-eval` themselves have only read simulated and replayed lines.
-2. **No recorded session has been through `train`.** Whether any method
-   reaches a useful error on the real plate is open. The synthetic numbers
-   here do not answer that.
-3. **The window has only been drawn without a display** (SDL's dummy
-   driver), as in the tests of the recorder. Sizes and colours on a real
-   screen, and full screen, were not looked at.
-4. **The 0.4 s per knock on the serial link** (and the 0.3 s before it on
-   the board) are the firmware's figures, not a measurement of this
-   program. Whether the laptop keeps up with 1281 lines
-   in 0.4 s is shown only by replay at that spacing.
+1. **More than one live run.** The error on the board is from one run of 60
+   knocks by person A, who is also in the training data.
+2. **The accelerometer-only methods live.** The live run used `2d-gp`.
+3. **The time from the tap to the first line** (about 0.3 s on the board) is
+   the firmware's figure, not a measurement of this program.
+4. **A sensor that stops delivering data.** `2d-*` then gives no estimate for
+   any knock; seen on 24 December with recordings that lack I5.
 5. **Knocks at the training points** are the default of `live-eval`. The
    number it gives is then optimistic for positions between them; see
    "Which points".

@@ -19,6 +19,11 @@ they only read its serial port.
 > generated, simulated or replayed, false if all came from a serial port,
 > null if `session.json` does not tell (`knockset.synthetic_mark`).
 
+On recorded knocks (24 December 2026): `2d-gp` has a median error of 1.32 cm
+live at new positions between trained ones, and 2.64 cm offline with whole
+points left out. Table and limits:
+[Results](../../docs/app/benchmark2.md#results-24-december-2026).
+
 ## Run
 
 From `host/`, after `uv sync` once:

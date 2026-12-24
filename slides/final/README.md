@@ -1,6 +1,6 @@
 # Final presentation
 
-reveal.js deck, 23 slides and 13 backup slides, planned for 15 to 20 minutes
+reveal.js deck, 23 slides and 14 backup slides, planned for 15 to 20 minutes
 with the demo. Built on the progress deck (`slides/progress-1/`), from which
 it loads the libraries, the fonts, the photos and the authors' names. The
 drawings come from `figures/out/`.
@@ -33,7 +33,7 @@ says how to set them (`tools/authors.py`); this deck reads the same file.
 | 8 | Accelerometer path | The sensor's own FIFO, the time of one read |
 | 9 | Two programs | `knock_live` polls, `knock_collect` waits for the discs |
 | 10 | Bench tests | Breadboard against plate |
-| 11 | Faults on the bench | Five faults and what we changed |
+| 11 | Faults | Six faults and what we changed; the sixth is on slide 37 |
 | 12 | Assembly | Photos |
 | 13 | Benchmark 1 | The rule and the evaluation of 16 December |
 | 14 | Early RMS | No clear advantage on the board, 17 December |
@@ -43,18 +43,21 @@ says how to set them (`tools/authors.py`); this deck reads the same file.
 | 18 | What went wrong | Bus traffic in the piezo samples: the idle recording |
 | 19 | What we changed | The silent bus, before and after |
 | 20 | Benchmark 2 methods | Methods and splits |
-| 21 | Benchmark 2 results | **Placeholder**; then the table and the error map of the best method on unseen points |
+| 21 | Benchmark 2 results | The table, the error map of the best method on unseen points, and the live result beside it |
 | 22 | Live demo | Benchmark 2 first, then Benchmark 1; the notes hold the commands, the flash in between and the fallback |
 | 23 | Conclusions | |
-| 24–36 | Backup | Divider, pin map, parts, test list, bus budget, T7 gains, T7 study, ratio guard, breadboard, ADC loading, latency, collection timing, Benchmark 2 live (**placeholder**) |
+| 24–37 | Backup | Divider, pin map, parts, test list, bus budget, T7 gains, T7 study, ratio guard, breadboard, ADC loading, latency, collection timing, Benchmark 2 live (arrow map), the fault of sensor I5 |
 
-## Placeholders and what fills them
+## Imported results and placeholders
+
+Both results of Benchmark 2 are imported (24 December 2026). The photos are
+still missing.
 
 | Where | Command (from the repository root) |
 |---|---|
-| Slides 2, 20, 21, 23 | `python3 slides/final/tools/import_b2.py evaluate <folder>`, with the output folder of `locate evaluate` ([guide, section 7](../../docs/app/benchmark2-guide.md)) |
-| Slides 22, 36 | `python3 slides/final/tools/import_b2.py live-eval <folder>`, with the output folder of `locate live-eval` |
-| Slides 12, 22: missing photos | Put `plate-after.jpg`, `plate-underside.jpg`, `wiring.jpg` and `avatar.jpg` into `slides/progress-1/media/photos/`; `knock.jpg` (slide 2) is optional |
+| Slides 2, 17, 20, 21, 23 | `python3 slides/final/tools/import_b2.py evaluate <folder>`, with the output folder of `locate evaluate` ([guide, section 7](../../docs/app/benchmark2-guide.md)) |
+| Slides 2, 20 to 23, 36 | `python3 slides/final/tools/import_b2.py live-eval <folder>`, with the output folder of `locate live-eval` |
+| Slide 2: optional photo | `knock.jpg` in `slides/progress-1/media/photos/` |
 | Slide 22: video | Optional: `slides/final/media/demo.mp4` |
 
 After an import:
@@ -65,10 +68,13 @@ python3 slides/final/tools/check_deck.py --shots   # then look at out/shots/
 python3 slides/final/tools/export_pdf.py
 ```
 
-and remove `test_no_benchmark_2_results_are_in_the_deck`, which guards the
-present state. `import_b2.py --clear` goes back to the placeholders.
+`test_the_deck_shows_the_imported_numbers` holds the present results: update it
+after a new import. `import_b2.py --clear` goes back to the placeholders.
 
-The deck draws the error map itself, from the points in the imported file;
+How far the repair of the I5 fault is (slides 11 and 37) is one phrase:
+`repair_status` in `data/manual.json`.
+
+The deck draws the error map, the arrow map and the histogram itself, from the imported files;
 more points or splits need no change here. If two numbers on it would touch,
 the deck shows an error bar and `check_deck.py` fails.
 
