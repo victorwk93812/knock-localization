@@ -1677,7 +1677,7 @@ def parse_b2_results() -> dict:
 
 def manual_final() -> dict:
     data = json.loads(MANUAL.read_text(encoding="utf-8"))
-    for key in ("idle_session", "first_collect", "after_fix", "b2_growth", "i5_fault"):
+    for key in ("idle_session", "first_collect", "after_fix", "b2_growth", "i5_fault", "knock_timing"):
         if key not in data or "source" not in data[key]:
             raise SourceError(f"slides/final/data/manual.json: {key} is missing or has no source")
     return data
@@ -1899,6 +1899,41 @@ def b2_skipped_text(skipped: dict) -> str:
     return "Not formed: " + "; ".join(parts) + "."
 
 
+def now_display(acq: dict, kt: dict, fixed: dict, bus: dict) -> dict:
+    """The sensor bus and the piezo path of the present firmware: knock_live's
+    readout round, and knock_collect's one readout per knock (each FIFO as the
+    knock left it, then what arrived meanwhile). `kt`: manual.json, knock_timing."""
+    pre_samples, wait_ms, sensors = 5, acq["imu_wait_ms"], 9     # 4 samples before the trigger, one for the stamp
+    live = bus["live_frames_per_round"] * 6 + 10
+    frame = acq["header_frame_bytes"]
+    sensor_bytes = (acq["header_frames"] + kt["tail_frames"]) * frame + 2 + 2 * (5 + 3)
+    readout = fixed["readout_us"][1] / 1e3
+    last_at = readout * (sensors - 1) / sensors
+    need = (pre_samples * 2.5 + wait_ms + last_at) * 2500 / kt["period_min_us"]
+    half = acq["ring_samples"] / acq["channels"] / 2 / acq["rate_per_channel_hz"] * 1e3
+    copy = acq["copy_us"] / 1e3
+    busy = copy + kt["scan_busy_us"] / 1e3
+    sent = wait_ms + readout + kt["send_ms"]
+    return {
+        "now.live_bytes": f"{live:.0f}",
+        "now.live_nominal_ms": f"{(sensors * live - 2) * bus['byte_us'] / 1e3:.1f}",     # I8 needs no mux write
+        "now.sensor_kb": f"{sensor_bytes / 1e3:.1f}",
+        "now.tail": str(kt["tail_frames"]),
+        "now.sensor_ms": f"{readout / sensors:.0f}",
+        "now.byte_us": f"{readout * 1e3 / sensors / sensor_bytes:.1f}",
+        "now.need_ms": f"{need:.0f}",
+        "now.spare_ms": f"{acq['header_ms'] - need:.0f}",
+        "now.busy_ms": f"{busy:.1f}",
+        "now.busy_pct": f"{100 * busy / half:.0f}",
+        "now.unread_ms": f"{kt['unread_max_us'] / 1e3:.1f}",
+        "now.send_ms": str(kt["send_ms"]),
+        "now.kb": f"{kt['knock_bytes'] / 1e3:.0f}",
+        "now.read_done_ms": f"{wait_ms + readout:.0f}",
+        "now.sent_s": f"{sent / 1e3:.2f}",
+        "now.ready_s": f"{(sent + kt['after_send_ms']) / 1e3:.2f}",
+    }
+
+
 def display_final(acq: dict, cf: dict, t10: dict, b1: dict, mf: dict, b2: dict, b2docs: dict, view: dict | None, fixed: dict) -> dict:
     p, bus, ic, tc = cf["piezo"], cf["bus"], cf["idle"], cf["t10"]
     d17 = b1["dec17"]
@@ -2113,6 +2148,8 @@ def display_final(acq: dict, cf: dict, t10: dict, b1: dict, mf: dict, b2: dict, 
     for key, step in zip(("first", "second", "third"), mf["b2_growth"]["steps"], strict=True):
         d.update({f"grow.{key}_knocks": thousands(step["knocks"]), f"grow.{key}_points": str(step["points"]),
                   f"grow.{key}_median": f"{step['median_cm']:.2f}", f"grow.{key}_near": f"{step['nearest_point_cm']:.1f}"})
+    # the sensor bus and the piezo path of the present firmware (backup slide)
+    d.update(now_display(acq, mf["knock_timing"], fixed, bus))
     i5 = mf["i5_fault"]
     d.update({
         "i5.good": i5["last_good"]["time"],

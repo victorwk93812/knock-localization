@@ -309,26 +309,33 @@ The first version spent another 6.4 ms of each half in the sensor bus and had
 the sensor readings (`visits_skipped`, `partial_reads`, `fifo_max`), are gone
 with the readings. `proc_us` was 3953 on 18 December because the trigger
 search leaves its fast path for every frame with a sample beyond the
-threshold, and during a burst most frames had one; on a quiet plate it should
-be near the 1.1 ms of the table. It has not been measured without the bursts.
+threshold, and during a burst most frames had one; on a quiet plate it is
+1120 to 1124 µs. In the buffer of a knock it is 2796 µs (median), so about
+4.0 ms of 10.24 ms with the copy.
 
 After a knock (times after the trigger; the bus taken as 1.25 times its
 nominal speed, t04 measured 1.23):
 
-| Step | Until |
-|---|---|
-| Piezo window complete | 10 to 21 ms |
-| Wait for the post-trigger samples of the accelerometers | 50 ms |
-| Nine sensors × (1024 + about 84 bytes and addressing): 9 × 32 ms | about 340 ms |
-| `K`, 180 `I` rows, 1100 `P` rows, `E`: about 36 kB at 921600 baud | about 0.73 s |
-| Restart of the piezo stream (up to 31 ms), 6 quiet buffers, `# ready` | about 0.83 s |
+| Step | Computed until | Measured until |
+|---|---|---|
+| Piezo window complete | 10 to 21 ms | |
+| Wait for the post-trigger samples of the accelerometers | 50 ms | |
+| Nine sensors × (1024 + about 84 bytes and addressing): 9 × 32 ms | about 340 ms | about 321 ms (`readout_us` 271 400) |
+| `K`, 180 `I` rows, 1100 `P` rows, `E`: about 36 kB at 921600 baud | about 0.73 s | about 0.72 s (33 kB in 396 ms) |
+| Restart of the piezo stream (up to 31 ms), 6 quiet buffers, `# ready` | about 0.83 s | about 0.81 s |
+
+Measured: `readout_us` and the recorder's time stamps of the `K`, `E` and
+`# ready` lines, medians over five sessions of 23 and 24 December 2026 (1708
+knocks); the 50 ms are the firmware's setting. A sensor takes 30 ms: 143
+frames, then the 10 to 12 that arrived meanwhile.
 
 The first version was ready after about 0.6 s. Nothing in the 0.8 s competes
 with the ADC: the piezo window is complete before the first transfer.
 
 One limit sits in the readout: I8 is read last, 310 ms after the trigger, and
 needs its samples from 12.5 ms before the trigger. For a module that runs 4 %
-fast that is 337 ms of samples, of the 357 ms its FIFO holds. A compile-time
+fast that is 337 ms of samples, of the 357 ms its FIFO holds
+(with the measured readout and our fastest module, 1.4 % fast: about 308 ms). A compile-time
 check in `main.rs` keeps that true for the settings; on the board,
 `readout_us` shows the real duration. If the bus is slower than assumed, the
 last sensors lose their windows first (`imu_short`).

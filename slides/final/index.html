@@ -199,11 +199,11 @@
         <ol class="step-notes">
           <li>Once set up, a BMI160 samples at {{design.odr}}&nbsp;Hz into its own {{ac.fifo_bytes}}-byte FIFO. When it is full, the oldest frame is overwritten.</li>
           <li class="fragment" data-fragment-index="0">The bus moves one byte per 9 clock pulses: {{ac.byte_us}}&nbsp;µs at {{t03.khz}}&nbsp;kHz. The processor waits for each one.</li>
-          <li class="fragment" data-fragment-index="1">A read of n frames is 10 + 6n bytes. {{ac.visit_frames}} frames: {{ac.visit_bytes}}&nbsp;B, {{ac.visit_nominal_ms}}&nbsp;ms nominal, about {{ac.visit_real_ms}}&nbsp;ms on our bus.</li>
+          <li class="fragment" data-fragment-index="1">A read of n frames is 10 + 6n bytes. In our first version, {{ac.visit_frames}} frames: {{ac.visit_bytes}}&nbsp;B, {{ac.visit_nominal_ms}}&nbsp;ms nominal, about {{ac.visit_real_ms}}&nbsp;ms on our bus.</li>
         </ol>
         <p class="math-anchor fragment" data-fragment-index="2">
           <span class="name">Measured.</span>
-          The bus runs at 1/{{ac.slowdown}} of its nominal speed (t04). A read of the {{ac.cap_frames}}-frame cap took up to {{ac.visit_measured_ms}}&nbsp;ms.
+          The bus runs at 1/{{ac.slowdown}} of its nominal speed (t04). In the first version a read of the {{ac.cap_frames}}-frame cap took up to {{ac.visit_measured_ms}}&nbsp;ms.
         </p>
       </div>
     </div>
@@ -215,6 +215,7 @@
       10 bytes of addressing per read: multiplexer write 2, FIFO length read 5, FIFO data read header 3 (knock_collect before PR #49; data/manual.json).
       {{ac.visit_frames}} frames: what nine sensors produce at {{design.odr}} Hz while knock_collect's first version waited {{ac.visit_every_ms}} ms between visits of one sensor. With the t04 factor {{ac.slowdown}}, {{ac.visit_bytes}} B take about {{ac.visit_real_ms}} ms; the {{ac.cap_frames}}-frame cap is {{ac.cap_bytes}} B, about {{ac.cap_real_ms}} ms; the idle recording's status line shows visit_us up to {{ac.visit_measured_ms}} ms.
       A full FIFO is 1024 B: {{ac.full_read_ms}} ms on the bus.
+      The present version reads a sensor once per knock, about {{now.sensor_kb}} kB in {{now.sensor_ms}} ms: backup slide 38.
     </aside>
   </section>
 
@@ -682,7 +683,7 @@
   <section class="big" id="backup">
     <h1>Backup</h1>
     <ol style="list-style: none; padding: 0;">
-      <li>Pin map · bill of materials · test list · bus budget · T7 gains · early-RMS study · ratio guard · breadboard · ADC loading · latency · collection timing · Benchmark 2 live · the fault of sensor I5</li>
+      <li>Pin map · bill of materials · test list · bus budget · T7 gains · early-RMS study · ratio guard · breadboard · ADC loading · latency · collection timing · Benchmark 2 live · the fault of sensor I5 · bus and piezo path now</li>
     </ol>
   </section>
 
@@ -924,6 +925,33 @@
       Why nobody saw it: the count of working sensors asked only whether a sensor answers. The damaged readouts were counted in another line.
       The repair test, 24 December: a test build makes I5's data unusable on purpose. Knock 1 had no I5 data, the firmware set the sensor up again, knocks 2 and 3 had all nine. The normal build then took 10 knocks without a warning.
       Without I5: 2d-gp, I5 taken out of training and test, {{i5.without_knocks}} knocks of the next morning on the grid points, which were also trained on. With I5, on the complete one of the two sessions: {{b2r.later_median}} cm. So one missing sensor costs little at known points if the model is trained without it. A model trained with it gives no estimate at all.
+    </aside>
+  </section>
+
+  <section id="bus-now">
+    <h2>Backup: the sensor bus and the piezo path in the present firmware</h2>
+    <table class="tight">
+      <thead><tr><th></th><th>knock_live (Benchmark 1)</th><th>knock_collect (Benchmark 2)</th></tr></thead>
+      <tbody>
+        <tr><td>I²C is read</td><td>every {{design.period_ms}} ms</td><td>once per knock, from {{kc.imu_wait_ms}} ms after the trigger</td></tr>
+        <tr><td>One accelerometer</td><td>{{ac.live_frames}} frames × 6 B + 10 B = {{now.live_bytes}} B</td><td>({{ac.header_frames}} + {{now.tail}}) frames × 7 B + addressing: {{now.sensor_kb}} kB, {{now.sensor_ms}} ms</td></tr>
+        <tr><td>All nine</td><td>{{now.live_nominal_ms}} ms nominal, <b>{{t04.loop_avg_ms}} ms</b> measured</td><td><b>{{fix.readout_ms}} ms</b> measured</td></tr>
+        <tr><td>Bus load while waiting for a knock</td><td><b>{{bus.loop_pct}} %</b></td><td><b>0 %</b></td></tr>
+        <tr><td>FIFO of the sensor read last</td><td class="dim">emptied every round</td><td>needs {{now.need_ms}} of the {{ac.header_ms}} ms it holds</td></tr>
+        <tr><td>Piezo: processor per {{pz.half_ms}} ms half</td><td class="dim">the ADC does not run</td><td>{{pz.budget_ms}} ms quiet, {{now.busy_ms}} ms with a knock ({{now.busy_pct}} %)</td></tr>
+        <tr><td>Piezo: longest time unread</td><td class="dim">–</td><td>{{now.unread_ms}} of {{pz.ring_ms}} ms</td></tr>
+        <tr><td>After the trigger</td><td class="dim">slide 34</td><td>read {{now.read_done_ms}} ms, sent {{now.sent_s}} s, ready again <b>{{now.ready_s}} s</b></td></tr>
+      </tbody>
+    </table>
+    <p class="status-line"><span class="meas">Measured:</span> rounds (t04), readout, processor and unread times, sending (five sessions, 23 and 24 December). <span class="ana">Computed:</span> bytes, the FIFO need, the sums.</p>
+    <aside class="notes">
+      The piezo discs are on no bus: the ADC converts them and DMA writes the results to RAM (slide 7). Only the accelerometers use I²C.
+      Sources: slides/final/data/manual.json, "knock_timing"; docs/app/collect.md, "The timing budget"; the t04 log of 5 December; docs/bench/STATUS.md (readout_us).
+      One byte: {{ac.byte_us}} µs nominal at 400 kHz; {{now.byte_us}} µs from the readout time here, as t04 found (factor {{ac.slowdown}}).
+      knock_live, all nine: the nominal time leaves out the multiplexer write for I8, which is on the trunk.
+      knock_collect reads each FIFO as the knock left it, then the {{now.tail}} or so frames that arrived meanwhile.
+      FIFO need: 4 samples before the trigger and one for the time stamp, the {{kc.imu_wait_ms}} ms wait, and eight sensors read before I8, for our fastest module. {{now.spare_ms}} ms to spare.
+      Sending: about {{now.kb}} kB in {{now.send_ms}} ms at 921 600 baud. Slide 17 gives {{kc.ready_s}} s until ready: that was computed before the recordings.
     </aside>
   </section>
 
