@@ -320,10 +320,10 @@
       </div>
       <div class="row fragment">
         <div>On the plate: every readout of accelerometer I5 unusable from 23 to 24 December, while the status line said nine of nine sensors. {{i5.sessions}} sessions without I5.</div>
-        <div>The firmware now sets such a sensor up again by itself; {{i5.repair}}. Cause not known.</div>
+        <div>New: automatic repair. The firmware names such a sensor and sets it up again by itself; {{i5.repair}}.</div>
       </div>
     </div>
-    <p class="status-line"><span class="meas">Measured:</span> each fault in a log of the board. The fifth is worked around, not fixed. The cause of the sixth is not known.</p>
+    <p class="status-line"><span class="meas">Measured:</span> each fault in a log of the board. The fifth is worked around, not fixed. The sixth probably came from marking points on the plate; not proven.</p>
     <aside class="notes">
       Sources: docs/bench/STATUS.md ("Modules after the first bench run", "Notes on the sensor bus", "Notes on t09"); logs 2026-12-03_t04_full.log and 2026-12-05_132410_t04.log.
       Row 1: {{first.t04_silent}} gave 0 frames; the fault moved with the module. There is no spare left.
@@ -351,7 +351,7 @@
       <figure class="photo" data-photo="plate-before.jpg" data-rotate="180" data-what="plate on its template"><figcaption>Before assembly: the plate on its first template</figcaption></figure>
       <figure class="photo" data-photo="base-feet.jpg" data-what="plate on its feet"><figcaption>Before assembly: the plate on its foam feet</figcaption></figure>
       <figure class="photo" data-photo="plate-after.jpg" data-what="finished plate from above, with the marks"><figcaption>Finished: modules and discs seen through the plate</figcaption></figure>
-      <figure class="photo" data-photo="wiring.jpg" data-what="wires from the plate to the breadboard"><figcaption>Finished: the wires to the breadboards and the STM32</figcaption></figure>
+      <figure class="photo" data-photo="wiring.jpg" data-what="wires from the plate to the breadboard"><figcaption>Finished: wires, breadboards, STM32, and a bag of 乖乖 for luck</figcaption></figure>
     </div>
     <aside class="notes">
       Source: proposal §3.4 and docs/bench/assembly.md. The photos come from slides/progress-1/media/photos/ (shared); a photo put there under the name in a grey frame appears by itself in both decks.
@@ -667,8 +667,8 @@
     <div class="cols4">
       <div><b>Which zone? (Benchmark 1)</b>{{run.dec18_a_clf.pct}}&nbsp;% right at the cell centres with a trained classifier: the {{design.accuracy_pct}}&nbsp;% target is met there, in one run. {{run.dec18_b_clf.pct}}–{{run.dec18_b_rule.pct}}&nbsp;% for knocks anywhere in a cell.</div>
       <div class="fragment"><b>Where exactly? (Benchmark 2)</b><span data-without="b2.evaluate">Results: not in yet.</span><span data-needs="b2.live_eval">Live, between trained points: {{b2l.median}}&nbsp;cm median, the {{design.b2_target_cm}}&nbsp;cm target is met (one person, one run). </span><span data-needs="b2.evaluate">With whole points left out of the training: {{b2r.best_median}}&nbsp;cm, not met. Learning the map from both kinds of sensor beat every formula we tried ({{b2r.physical}}&nbsp;cm).</span></div>
-      <div class="fragment"><b>What it took</b>Clean recordings. Bus traffic disturbs the piezo samples, so the bus stays silent while the discs are watched. And new knock positions: more knocks at the same points did not help.</div>
-      <div class="fragment open"><b>Open</b>Knocks near the border and in the corners. People other than A and B. Why bus traffic reaches the piezo inputs, and what happened to sensor I5. The charger's 60&nbsp;Hz. The time from knock to screen.</div>
+      <div class="fragment"><b>What it took</b>Clean recordings. Bus traffic disturbs the piezo samples, so the bus stays silent while the discs are watched. A firmware that repairs a sensor by itself. And new knock positions: more knocks at the same points did not help.</div>
+      <div class="fragment open"><b>Open</b>Knocks near the border and in the corners. People other than A and B. Why bus traffic reaches the piezo inputs, and what exactly upset sensor I5. The charger's 60&nbsp;Hz. The time from knock to screen.</div>
     </div>
     <aside class="notes">
       Benchmark 1: slides 13 to 15. The 95 % is from one run of {{cl.knocks}} knocks (interval {{run.dec18_a_clf.ci}} %) by one person.
@@ -912,15 +912,15 @@
         </tbody>
       </table>
       <div class="rules">
-        <div><b>Cause: not known</b>We suspect a contact. {{i5.bus_errors}} bus errors were counted in the bad period, none before. Not an idle problem: {{i5.idle_h}} hours idle earlier that afternoon did no harm.</div>
-        <div><b>Repair</b>The firmware now sets such a sensor up again by itself; {{i5.repair}}. The original fault has not come back, so we do not know whether this would have cleared it.</div>
+        <div><b>Likely cause: our hands</b>We were marking the border points on the plate at about that time. {{i5.bus_errors}} bus errors were counted in the bad period, none before. Likely, not proven.</div>
+        <div><b>New: automatic repair</b>The firmware now sets such a sensor up again by itself; {{i5.repair}}. The original fault has not come back, so we do not know whether this would have cleared it.</div>
         <div><b>How much I5 matters</b>With I5 left out of all sessions: {{i5.without}}&nbsp;cm median the next morning, at known points.</div>
       </div>
     </div>
-    <p class="status-line"><span class="meas">Measured:</span> status lines of the recordings; the error without I5. <span class="notrun">Not known:</span> the cause, and the bytes that could not be read.</p>
+    <p class="status-line"><span class="meas">Measured:</span> status lines of the recordings; the error without I5. <span class="notrun">Not proven:</span> the cause. <span class="notrun">Not known:</span> the bytes that could not be read.</p>
     <aside class="notes">
       Source: slides/final/data/manual.json, "i5_fault" (each value with its origin; the recordings are not in the repository).
-      The times: {{i5.good}} is the last status line without a fault. Knock 1533, at {{i5.bad}}, is the first bad one we have a log of; the counter of damaged readouts puts the first at about knock {{i5.first_bad}}, shortly before. So the fault came while somebody was knocking, not after the idle hours.
+      The times: {{i5.good}} is the last status line without a fault. Knock 1533, at {{i5.bad}}, is the first bad one we have a log of; the counter of damaged readouts puts the first at about knock {{i5.first_bad}}, shortly before. So the fault came while the plate was being touched, not after the idle hours ({{i5.idle_h}} hours earlier that afternoon did no harm). One of us remembers marking the border points on the plate at about that time; that fits the knocks the board counted while no program was running.
       Why nobody saw it: the count of working sensors asked only whether a sensor answers. The damaged readouts were counted in another line.
       The repair test, 24 December: a test build makes I5's data unusable on purpose. Knock 1 had no I5 data, the firmware set the sensor up again, knocks 2 and 3 had all nine. The normal build then took 10 knocks without a warning.
       Without I5: 2d-gp, I5 taken out of training and test, {{i5.without_knocks}} knocks of the next morning on the grid points, which were also trained on. With I5, on the complete one of the two sessions: {{b2r.later_median}} cm. So one missing sensor costs little at known points if the model is trained without it. A model trained with it gives no estimate at all.

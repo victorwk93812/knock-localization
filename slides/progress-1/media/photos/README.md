@@ -20,7 +20,7 @@ say so. The plate was assembled on 16 December 2026; `plate-after.jpg` and
 | `base-feet.jpg` | Side view: the plate on its foam feet above the corrugated base, before assembly | 10, Assembly | there |
 | `plate-after.jpg` | The finished plate from above, 24 December 2026: modules, discs and wires seen through the acrylic, with the numbered knock points | 10, Assembly; slide 12 of the final deck | there |
 | `plate-underside.jpg` | Not taken: the finished plate is not to be moved, and `plate-after.jpg` shows the parts through it. The final deck has no place for it | 10, Assembly | not taken: grey box |
-| `wiring.jpg` | The wires from the edge of the plate over the breadboards to the Discovery board, 24 December 2026, from above (cropped) | 10, Assembly; slide 12 of the final deck | there |
+| `wiring.jpg` | The wires from the edge of the plate over the breadboards to the Discovery board, 24 December 2026, from above, with the bag of 乖乖 (the snack put beside machines so that they behave); the label on the USB hub is blurred | 10, Assembly; slide 12 of the final deck | there |
 | `avatar.jpg` | The laptop screen with the avatar answering a knock, the plate in the same picture if possible. Nothing else on the screen | 14, Live demo | **to take**: grey box |
 | `breadboard.jpg` | The two breadboards with the multiplexer, the piezo front end and the wiring, seen at an angle | 21, backup: one piezo channel on the breadboard | there |
 | `knock.jpg` (optional) | A knock in progress | 2, Goal and benchmarks | not taken: the slide closes the gap |

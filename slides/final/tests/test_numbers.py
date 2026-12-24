@@ -802,7 +802,7 @@ def test_the_fault_of_i5(results):
     assert i5["repair_status"] not in html
     for sid in ("faults", "i5-fault"):
         shown = html.split(f'id="{sid}">')[1].split("<aside")[0]
-        assert "{{i5.repair}}" in shown and "not known" in shown, sid
+        assert "{{i5.repair}}" in shown and "not proven" in shown.lower(), sid
 
 
 def test_knock_collect_before_and_after_the_fix(results):

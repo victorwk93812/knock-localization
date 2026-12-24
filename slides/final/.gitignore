@@ -4,3 +4,5 @@
 /out/*.named.pdf
 __pycache__/
 .pytest_cache/
+# the demo video stays on the presenting laptop
+/media/demo.mp4
