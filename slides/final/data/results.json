@@ -756,6 +756,39 @@
    "unread_max_us_why": "unread_us, highest value of the five sessions; the ADC buffer holds 20 480",
    "period_min_us": 2466,
    "period_min_us_why": "shortest measured sample period of a module (period_us)"
+  },
+  "ml_fits": {
+   "source": "The output of `locate evaluate` of 24 December 2026 (data/locate/final/results.json, git-ignored): `folds` of 2d-knn, 2d-gp and 2d-mlp in the split leave-points-out, five folds each; and the meta data of data/locate/model-final.npz, the model of the live demo.",
+   "knn_k": [
+    27,
+    27,
+    27,
+    27,
+    9
+   ],
+   "gp_live": {
+    "amplitude": 0.571,
+    "length_scale": 2.72,
+    "noise": 0.00974
+   },
+   "gp_length_scales": [
+    2.86,
+    2.81,
+    2.81,
+    2.69,
+    2.81
+   ],
+   "mlp_at_iteration_limit": [
+    13,
+    13
+   ],
+   "mlp_at_iteration_limit_why": "fits that stopped at max_iter, of all fits in the four splits (5 + 5 + 2 + 1)",
+   "features": {
+    "imu": 9,
+    "tdoa": 4,
+    "piezo_amp": 4,
+    "clipped": 4
+   }
   }
  },
  "status": {
@@ -11468,6 +11501,8 @@
   "b2r.best_median": "2.64",
   "b2r.best_p90": "6.17",
   "b2r.best_none_pct": "0.1",
+  "b2r.knn_unseen": "2.85",
+  "b2r.mlp_unseen": "2.74",
   "b2r.b1_median": "4.22",
   "b2r.floor_median": "2.83",
   "b2r.points": "71",
@@ -11521,6 +11556,20 @@
   "now.read_done_ms": "321",
   "now.sent_s": "0.72",
   "now.ready_s": "0.81",
+  "ml.features": "21",
+  "ml.k_grid": "1, 2, 3, 5, 7, 9, 13, 19, 27",
+  "ml.inner": "4",
+  "ml.k": "27",
+  "ml.k_n": "4 of 5",
+  "ml.gp_amp": "0.57",
+  "ml.gp_len": "2.72",
+  "ml.gp_noise": "0.0097",
+  "ml.gp_len_range": "2.7–2.9",
+  "ml.layers": "32 and 16",
+  "ml.alpha": "0.01",
+  "ml.iter": "2 000",
+  "ml.params": "1 266",
+  "ml.limit": "13 of 13",
   "i5.good": "17:42",
   "i5.good_knocks": "1 449",
   "i5.bad": "17:50",

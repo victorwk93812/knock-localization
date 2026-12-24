@@ -79,6 +79,8 @@ html, body, .reveal-viewport { background: var(--bg); }
 .reveal section.title .sub { color: var(--ink-2); margin-top: 26px; font-size: 0.9em; }
 .reveal section.title .who { margin-top: 70px; font-size: 0.8em; }
 .reveal section.title .who .course { color: var(--ink-2); margin-top: 8px; }
+.reveal section.title .who .repo { margin-top: 28px; }
+.reveal section.title .who .repo a { color: var(--accent-ink); text-decoration: none; }
 .reveal section.big h1 { font-size: 3.4em; }
 .reveal section.big ol { margin-top: 44px; font-size: 1.05em; color: var(--ink-2); }
 /* the video, if the file exists, takes the place of the screenshot (not in print) */

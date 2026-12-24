@@ -1409,6 +1409,7 @@ PIEZO_RS = REPO / "firmware" / "knock-bench" / "src" / "piezo.rs"
 PIEZO_DRIVERS = REPO / "firmware" / "knock-drivers" / "src" / "piezo.rs"
 IMU_RS = REPO / "firmware" / "knock-bench" / "src" / "imu.rs"
 COLLECT_DOC = REPO / "docs" / "app" / "collect.md"
+METHODS_PY = REPO / "host" / "locate" / "methods.py"
 B2_DOC = REPO / "docs" / "app" / "benchmark2.md"
 B2_GUIDE = REPO / "docs" / "app" / "benchmark2-guide.md"
 EXCERPTS = DECK / "data" / "excerpts"
@@ -1677,7 +1678,7 @@ def parse_b2_results() -> dict:
 
 def manual_final() -> dict:
     data = json.loads(MANUAL.read_text(encoding="utf-8"))
-    for key in ("idle_session", "first_collect", "after_fix", "b2_growth", "i5_fault", "knock_timing"):
+    for key in ("idle_session", "first_collect", "after_fix", "b2_growth", "i5_fault", "knock_timing", "ml_fits"):
         if key not in data or "source" not in data[key]:
             raise SourceError(f"slides/final/data/manual.json: {key} is missing or has no source")
     return data
@@ -1899,6 +1900,39 @@ def b2_skipped_text(skipped: dict) -> str:
     return "Not formed: " + "; ".join(parts) + "."
 
 
+def ml_display(fits: dict) -> dict:
+    """Hyperparameters of the 2d regressions: the settings from
+    host/locate/methods.py, what the fits chose from manual.json (ml_fits)."""
+    code = METHODS_PY.read_text(encoding="utf-8")
+    grid = find(r"K_GRID = \(([\d, ]+)\)", code, "methods.py: K_GRID").group(1)
+    inner = find(r"inner_folds: int = (\d+)", code, "methods.py: inner folds").group(1)
+    find(r'KNeighborsRegressor\(n_neighbors=k, weights="distance"\)', code, "methods.py: k-NN")
+    find(r"ConstantKernel\(1\.0, .*?\) \* RBF\(3\.0, .*?\) \+ WhiteKernel\(0\.1, ", code, "methods.py: GP kernel")
+    find(r"GaussianProcessRegressor\(kernel, normalize_y=True", code, "methods.py: GP")
+    mlp = find(r'hidden_layer_sizes=\((\d+), (\d+)\), solver="lbfgs", alpha=([\de.-]+), max_iter=(\d+)', code, "methods.py: MLP")
+    n_in = sum(fits["features"].values())
+    a, b = int(mlp.group(1)), int(mlp.group(2))
+    ks = fits["knn_k"]
+    usual = max(set(ks), key=ks.count)
+    gp, scales = fits["gp_live"], fits["gp_length_scales"]
+    return {
+        "ml.features": str(n_in),
+        "ml.k_grid": grid,
+        "ml.inner": inner,
+        "ml.k": str(usual),
+        "ml.k_n": f"{ks.count(usual)} of {len(ks)}",
+        "ml.gp_amp": f"{gp['amplitude']:.2f}",
+        "ml.gp_len": f"{gp['length_scale']:.2f}",
+        "ml.gp_noise": f"{gp['noise']:.4f}",
+        "ml.gp_len_range": f"{min(scales):.1f}–{max(scales):.1f}",
+        "ml.layers": f"{a} and {b}",
+        "ml.alpha": f"{float(mlp.group(3)):g}",
+        "ml.iter": thousands(int(mlp.group(4))),
+        "ml.params": thousands((n_in + 1) * a + (a + 1) * b + (b + 1) * 2),
+        "ml.limit": "{} of {}".format(*fits["mlp_at_iteration_limit"]),
+    }
+
+
 def now_display(acq: dict, kt: dict, fixed: dict, bus: dict) -> dict:
     """The sensor bus and the piezo path of the present firmware: knock_live's
     readout round, and knock_collect's one readout per knock (each FIFO as the
@@ -2106,6 +2140,7 @@ def display_final(acq: dict, cf: dict, t10: dict, b1: dict, mf: dict, b2: dict, 
             "b2r.best_median": f"{lpo[best]['median_cm']:.2f}" if best else "–",
             "b2r.best_p90": f"{lpo[best]['p90_cm']:.2f}" if best else "–",
             "b2r.best_none_pct": f"{100 * lpo[best]['no_estimate_share']:.1f}" if best else "–",
+            **{f"b2r.{m}_unseen": f"{lpo['2d-' + m]['median_cm']:.2f}" if "2d-" + m in lpo else "–" for m in ("knn", "mlp")},
             "b2r.b1_median": f"{lpo['b1']['median_cm']:.2f}" if "b1" in lpo else "–",
             "b2r.floor_median": f"{lpo['floor']['median_cm']:.2f}" if "floor" in lpo else "–",
             "b2r.points": str(len(e["error_map"]["points"])),
@@ -2150,6 +2185,7 @@ def display_final(acq: dict, cf: dict, t10: dict, b1: dict, mf: dict, b2: dict, 
                   f"grow.{key}_median": f"{step['median_cm']:.2f}", f"grow.{key}_near": f"{step['nearest_point_cm']:.1f}"})
     # the sensor bus and the piezo path of the present firmware (backup slide)
     d.update(now_display(acq, mf["knock_timing"], fixed, bus))
+    d.update(ml_display(mf["ml_fits"]))
     i5 = mf["i5_fault"]
     d.update({
         "i5.good": i5["last_good"]["time"],

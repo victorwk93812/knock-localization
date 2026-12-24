@@ -27,6 +27,7 @@
     <div class="who">
       <p><span data-authors>AUTHOR 1 · AUTHOR 2</span> · Claude (Anthropic)</p>
       <p class="course" data-course>COURSE</p>
+      <p class="repo"><a href="https://github.com/victorwk93812/knock-localization">github.com/victorwk93812/knock-localization</a></p>
     </div>
     <aside class="notes">
       Names and course: not typed here. They come from authors.env through slides/progress-1/tools/authors.py (see slides/final/README.md).
@@ -683,7 +684,7 @@
   <section class="big" id="backup">
     <h1>Backup</h1>
     <ol style="list-style: none; padding: 0;">
-      <li>Pin map · bill of materials · test list · bus budget · T7 gains · early-RMS study · ratio guard · breadboard · ADC loading · latency · collection timing · Benchmark 2 live · the fault of sensor I5 · bus and piezo path now</li>
+      <li>Pin map · bill of materials · test list · bus budget · T7 gains · early-RMS study · ratio guard · breadboard · ADC loading · latency · collection timing · Benchmark 2 live · the fault of sensor I5 · bus and piezo path now · settings of the learned methods</li>
     </ol>
   </section>
 
@@ -952,6 +953,32 @@
       knock_collect reads each FIFO as the knock left it, then the {{now.tail}} or so frames that arrived meanwhile.
       FIFO need: 4 samples before the trigger and one for the time stamp, the {{kc.imu_wait_ms}} ms wait, and eight sensors read before I8, for our fastest module. {{now.spare_ms}} ms to spare.
       Sending: about {{now.kb}} kB in {{now.send_ms}} ms at 921 600 baud. Slide 17 gives {{kc.ready_s}} s until ready: that was computed before the recordings.
+    </aside>
+  </section>
+
+  <section id="ml-settings">
+    <h2>Backup: the three learned methods (2d) and their hyperparameters</h2>
+    <table class="tight">
+      <thead><tr><th></th><th>2d-knn</th><th>2d-gp (live demo)</th><th>2d-mlp</th></tr></thead>
+      <tbody>
+        <tr><td>scikit-learn class</td><td>KNeighborsRegressor</td><td>GaussianProcessRegressor</td><td>MLPRegressor</td></tr>
+        <tr><td>We set</td><td>neighbours weighted by 1/distance</td><td>kernel: constant × RBF + white noise; targets normalised</td><td>hidden layers of {{ml.layers}}, ReLU; L2 α = {{ml.alpha}}; targets standardised</td></tr>
+        <tr><td>Chosen from the training knocks</td><td>k from {{ml.k_grid}}, by {{ml.inner}}-fold cross-validation over whole points</td><td>kernel values, by marginal likelihood</td><td>{{ml.params}} weights, by L-BFGS, at most {{ml.iter}} iterations</td></tr>
+        <tr><td>Result</td><td>k = {{ml.k}} in {{ml.k_n}} folds, the largest allowed</td><td>amplitude {{ml.gp_amp}}, length scale {{ml.gp_len}}, noise {{ml.gp_noise}}</td><td>stopped at the iteration limit in {{ml.limit}} fits</td></tr>
+        <tr><td>Unseen points, median error</td><td class="num">{{b2r.knn_unseen}} cm</td><td class="num"><b>{{b2r.best_median}} cm</b></td><td class="num">{{b2r.mlp_unseen}} cm</td></tr>
+      </tbody>
+    </table>
+    <p class="math-anchor" style="margin-top: 26px;">
+      <span class="name">Input, the same for all three: {{ml.features}} numbers per knock, standardised.</span>
+      9 accelerometer amplitudes and 4 piezo peaks (log of each one's share), 4 arrival times minus their mean, 4 "clipped" flags. Output: x and y in cm.
+    </p>
+    <p class="status-line"><span class="meas">From the code and the fits</span> of 24 December. <span class="notrun">Not done:</span> a search over the network's size or α, a larger k.</p>
+    <aside class="notes">
+      Sources: host/locate/methods.py (class Regression); slides/final/data/manual.json, "ml_fits".
+      The library is scikit-learn. Ours: the features, the settings and the test (leave-points-out).
+      k-NN: k is chosen again in every fold, on training knocks only, with whole points left out. It mostly takes the largest k offered, so a larger one might do slightly better; not tried.
+      GP: length scale in units of the standardised features; {{ml.gp_len_range}} over the five folds. The values in the table are those of the model in the live demo. x and y share one kernel.
+      MLP: the optimiser stopped at the limit, so it had not fully converged. Longer training was not tried; it could also overfit.
     </aside>
   </section>
 
