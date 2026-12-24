@@ -81,10 +81,12 @@ html, body, .reveal-viewport { background: var(--bg); }
 .reveal section.title .who .course { color: var(--ink-2); margin-top: 8px; }
 .reveal section.big h1 { font-size: 3.4em; }
 .reveal section.big ol { margin-top: 44px; font-size: 1.05em; color: var(--ink-2); }
-.reveal .demo-slot { margin-top: 30px; }
+/* the video, if the file exists, takes the place of the screenshot (not in print) */
+.reveal .demo-slot:empty, html.reveal-print .demo-slot { display: none; }
+html:not(.reveal-print) .reveal .demo-slot:has(video) + figure { display: none; }
 .reveal .demo-row { display: grid; grid-template-columns: 1fr 640px; gap: 48px; align-items: center; }
 .reveal section.big .demo-row ol { margin-top: 44px; }
-.reveal .demo-slot video { height: 330px; border-radius: 8px; background: #000; }
+.reveal .demo-slot video { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; margin: 0; border-radius: 8px; background: #000; }
 
 /* ---- figure with step notes ---------------------------------------------- */
 .fig { display: grid; grid-template-columns: 980px 1fr; gap: 36px; align-items: start; }

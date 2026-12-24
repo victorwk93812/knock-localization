@@ -642,9 +642,9 @@
           <span data-without="b2.live_eval">No live error has been measured yet.</span><span data-needs="b2.live_eval">Live error at {{b2l.positions}} new positions between trained points: median {{b2l.median}}&nbsp;cm, {{b2l.within2}}&nbsp;% within {{design.b2_target_cm}}&nbsp;cm, largest {{b2l.max}}&nbsp;cm ({{b2l.knocks}} knocks, person A). Strict offline test: {{b2r.best_median}}&nbsp;cm.</span>
         </p>
       </div>
+      <div class="demo-slot" data-video="media/demo.mp4"></div>
       <figure class="shot"><img src="media/live-window.png" alt="The window of the live evaluation: the plate, the next target and the estimate of the last knock"><figcaption>The window during the live evaluation. Orange disc: the estimate of the last knock, beside the point that was asked for. Green: the next point.</figcaption></figure>
     </div>
-    <div class="demo-slot" data-video="media/demo.mp4"></div>
     <aside class="notes">
       Two programs, one board: Benchmark 2 needs knock_collect, Benchmark 1 needs knock_live. Flash once, between the two parts. Only one laptop program can have the serial port. Laptop on battery: the charger puts 60 Hz on the piezo inputs.
       BEFORE THE TALK. From firmware/: cargo run --release -p knock-app --bin knock_collect. When the log says 9 of 9 sensors ready: Ctrl-C, then press the black reset button once.
@@ -654,7 +654,7 @@
       What to promise: about two knocks in three within {{design.b2_target_cm}} cm between trained points ({{b2l.within2}} % in the live run). Close to the border and in the corners expect more error (map on slide 21). A guest is a person the model has never met: nobody but A and B has been recorded.
       SWITCH. Q closes the window. From firmware/: cargo run --release -p knock-app --bin knock_live. Read its first line: it must end in feature=peak.
       PART 2, Benchmark 1, short. From host/: uv run live/knock_live.py --port /dev/ttyACM0 --fullscreen. Two or three knocks on sensor marks, then one between two marks: the answer may be the neighbour. Settings: peak, trigger {{b1.now_thr}} mg, ratio {{b1.now_ratio}}, the T7 gains. Away from the marks about one knock in four goes wrong (slide 15).
-      FALLBACK. Part 1 does not answer: press reset, wait for LED2. Still nothing: replay a rehearsal, uv run python -m locate live --replay ../data/locate/live/<date_time>.log --model ../data/locate/model-final.npz (every live run writes such a log); say that it is a recording. A film at slides/final/media/demo.mp4 shows a player here.
+      FALLBACK. Part 1 does not answer: press reset, wait for LED2. Still nothing: replay a rehearsal, uv run python -m locate live --max-gap 2 --replay ../data/locate/live/<date_time>.log --model ../data/locate/model-final.npz (every live run writes such a log); say that it is a recording. A film at slides/final/media/demo.mp4 shows a player here.
       Flashing for part 2 fails or time is short: leave part 2 out, slides 13 to 15 cover it. Or uv run live/knock_live.py --sim --fullscreen, keys 1 to 9; say that it is the simulation.
       The picture: a screenshot of the live evaluation of 24 December, cut to the window. Its numbers: slides 21 and 36.
       Sources of the commands: docs/app/benchmark2-live.md, docs/app/benchmark2-guide.md section 2.3, docs/app/benchmark1.md; the window of Benchmark 1: host/live/README.md.

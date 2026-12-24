@@ -600,7 +600,13 @@
 
   for (const slot of slides.querySelectorAll(".demo-slot[data-video]")) {
     if (await exists(slot.dataset.video)) {
-      slot.appendChild(el("video", { src: slot.dataset.video, controls: "", preload: "metadata", playsinline: "" }));
+      const video = el("video", { controls: "", preload: "metadata", playsinline: "" });
+      slot.appendChild(video);
+      // Loaded whole: python's http.server cannot send a part of a file, and
+      // without that the browser cannot jump to another time in the film.
+      fetch(slot.dataset.video).then((r) => r.blob())
+        .then((film) => { video.src = URL.createObjectURL(film); })
+        .catch(() => { video.src = slot.dataset.video; });
     }
   }
 
