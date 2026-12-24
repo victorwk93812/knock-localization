@@ -35,7 +35,7 @@ quantization floor held, and it kept the comparison honest: a perfect zone answe
 that answers but delivers nothing, an input with a loose wire that looks quiet, a bus that disturbs the inputs beside it. A
 test must check that the expected data arrived, not only that no error was seen. The firmware now does
 this for the accelerometers while it records. And when the board misbehaves, the first step is a full power
-cycle, because a reset of the microcontroller does not reset the sensors.
+cycle, because a reset of the microcontroller does not take the supply away from the sensors.
 
 \subsection{What was not done}
 

@@ -35,12 +35,12 @@
     \node[task] (adc) at (7.1,2.4) {ADC + DMA\\100 kS/s\\per channel};
     \node[task, minimum width=1.7cm] (det) at (9.55,3.95) {knock\\detection};
     \node[task, minimum width=1.7cm] (feat) at (9.55,1.55) {features};
-    \node[task, kn accel, minimum width=1.7cm, minimum height=0.9cm] (ref) at (9.55,6.55) {table\\reference};
+    \node[task, dashed, minimum width=1.7cm, minimum height=0.9cm] (ref) at (9.55,6.4) {table\\reference\\(not built)};
     \draw[kn accel line, kn arrow] (mux) -- (rd);
     \draw[kn piezo line, kn arrow] (fe) -- (adc);
     \draw[kn arrow] (rd.east) -- ++(0.3,0) |- ([yshift=4pt]det.west);
     \draw[kn arrow] (adc.east) -- ++(0.3,0) |- ([yshift=-4pt]det.west);
-    \draw[kn arrow] (ref) -- (det);
+    \draw[kn arrow, dashed] (ref) -- (det);
     \draw[kn arrow] (det) -- (feat);
   }
 

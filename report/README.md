@@ -75,7 +75,7 @@ message that names the key and writes no `authors.local.tex`.
 
 ## Things to fill in
 
-At the top of `main.tex`: `\reportdate`.
+At the top of `main.tex`: `\reportdate` (the month is set; give the day if one is asked for).
 `\draftstate` is the date the text describes; change it when the text is
 brought up to date. `\reportauthors` and `\reportcourse` are not filled in
 there: see "Authors' names" above.
@@ -149,6 +149,9 @@ Drawn in `figures/*.tex` and included with `\ownfig{file}{caption}{label}`:
 | `noise.tex` | Measured noise per sensor | `noise.csv` (logs) |
 | `tdoa-dop.tex` | Dilution of precision of the arrival-time method, for the disc positions planned and built | `tdoa_dop.csv` (model) |
 | `b2-points.tex` | Knock points of Benchmark 2 | `b2_points.csv`, `b2_live.csv` |
+| `fw-idle-knock.tex` | Piezo channels in a recording without a knock, first firmware | `fw_idle_knock.csv` |
+| `fw-collect-sequence.tex` | Order of events of `knock_collect` for one knock | in the file |
+| `b1-guard.tex` | Benchmark 1 decided again with other guard ratios | `b1_guard.csv` |
 | `res-cdf.tex` | Share of knocks with at most a given error | `b2_cdf.csv` |
 | `res-errormap.tex` | Error of the best method at each point | `b2_points.csv` |
 | `res-maps.tex` | The same for six methods | `b2_points.csv` |
@@ -169,13 +172,15 @@ uv run --project host python report/scripts/b2_results.py <results>   # Benchmar
 
 - `extract_logs.py` parses the saved bench logs and writes `odr.csv`,
   `noise.csv`, `t04_loop.csv` and `piezo_idle.csv`. The logs are in the working
-  tree; the fallback in the script to an old branch is no longer needed.
+  tree.
 - `model_curves.py` writes `frontend.csv`, `floor.csv` and `tdoa_dop.csv`,
   and prints the numbers quoted in sections 4, 6, 9 and 10 (filter corners,
   clamp currents, the ADC-loading model, plate constants and wave speeds,
   mode count, quantization floor, bus budget, latency, dilution of
   precision for both sets of disc positions, disc clearances and delays).
   Run it to check a calculation in the text.
+- `extract_b1.py` writes `b1_guard.csv` and `fw_idle_knock.csv` from recordings
+  that are not in the repository; the CSV files are.
 - `b2_results.py` writes `b2_points.csv`, `b2_live.csv` and `b2_cdf.csv` and
   prints the derived numbers of sections 6, 11 and 12. `<results>` is the
   output directory of `python -m locate evaluate` for the sessions of
