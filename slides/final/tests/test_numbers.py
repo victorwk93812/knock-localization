@@ -22,6 +22,7 @@ import math
 import re
 import sys
 from pathlib import Path
+from statistics import median
 
 import pytest
 
@@ -751,12 +752,57 @@ def test_the_deck_builds_with_imported_results(monkeypatch, tmp_path):
         bn.build()
 
 
-def test_no_benchmark_2_results_are_in_the_deck(results):
-    # Benchmark 2 has not run on real knocks: no result file, no figure, no
-    # number. Remove this test together with the first real import.
-    assert not (DECK / "data" / "b2").exists() and not (DECK / "media" / "b2").exists()
-    assert results["b2"] == {"evaluate": None, "live_eval": None} and results["b2_view"] is None
-    assert not [k for k in results["display"] if k.startswith(("b2r.", "b2l."))]
+def test_the_deck_shows_the_imported_numbers(results):
+    # the import of 24 December 2026; update after a new one
+    ev, live = (json.loads((DECK / "data" / "b2" / name).read_text(encoding="utf-8")) for name in ("evaluate.json", "live_eval.json"))
+    assert results["b2"] == {"evaluate": ev, "live_eval": live}
+    d, splits, score = results["display"], ev["splits"], live["score"]
+    assert (ev["knocks"], d["b2r.best"], len(ev["error_map"]["points"])) == (1705, "2d-gp", 71)
+    for key, split in (("known", "random"), ("best", "leave-points-out"), ("person", "leave-person-out"), ("later", "robust:later")):
+        assert d[f"b2r.{key}_median"] == f"{splits[split]['methods']['2d-gp']['median_cm']:.2f}"
+    assert [d[f"b2r.{k}_median"] for k in ("known", "best", "person", "later", "floor")] == ["1.03", "2.64", "1.86", "1.32", "2.83"]
+    assert (d["b2l.median"], d["b2l.mean"], d["b2l.p90"], d["b2l.max"]) == ("1.32", "1.73", "3.60", "4.82")
+    assert (d["b2l.knocks"], d["b2l.estimated"], d["b2l.positions"], d["b2l.near"]) == ("60", "60", "30", "2")
+    # the score is that of the knocks the map is drawn from
+    errors = [t["error_cm"] for t in live["trials"]]
+    assert len(errors) == score["knocks"] and median(errors) == pytest.approx(score["median_cm"], abs=1e-3)
+    assert sum(e <= 2 for e in errors) / len(errors) == pytest.approx(score["within_target_share"])
+    for t in live["trials"]:
+        assert set(t) == set(import_b2.TRIAL_KEYS)
+        assert t["error_cm"] == pytest.approx(math.hypot(t["est_x_cm"] - t["x_cm"], t["est_y_cm"] - t["y_cm"]), abs=2e-3)
+    # the target is met live and missed in the strict test: both, wherever one is
+    assert score["median_cm"] < results["design"]["b2_target_cm"] < splits["leave-points-out"]["methods"]["2d-gp"]["median_cm"]
+    html = (DECK / "index.html").read_text(encoding="utf-8")
+    for sid in ("goal", "b2-results", "demo", "conclusions"):
+        shown = html.split(f'id="{sid}">')[1].split("<aside")[0]
+        assert "{{b2l.median}}" in shown and "{{b2r.best_median}}" in shown, sid
+    for typed in ("1.32", "2.64", "1.03", "1.86", "2.83", "1.73", "4.82", "68.3", "458", "4.04", "3.87", "2.59", "1.28", "1449", "1705", "1530"):
+        assert typed not in html, typed
+
+
+def test_benchmark2_page_has_the_table_of_the_import(results):
+    page = bn.B2_DOC.read_text(encoding="utf-8")
+    splits = results["b2"]["evaluate"]["splits"]
+    for name in splits["random"]["methods"]:
+        cells = " | ".join(f"{e['methods'][name]['median_cm']:.2f} ({e['methods'][name]['p90_cm']:.1f})" for e in splits.values())
+        assert f"| `{name}` | {cells} |" in page, name
+
+
+def test_a_live_position_that_was_trained_on_is_not_new():
+    live = {"trials": [{"x_cm": 0.0, "y_cm": 2.0}, {"x_cm": 0.0, "y_cm": 2.0}, {"x_cm": 4.0, "y_cm": 0.0}]}
+    at = bn.live_positions(live, [{"x_cm": 0.0, "y_cm": 0.0}, {"x_cm": 4.0, "y_cm": 0.0}])
+    assert at == {"positions": 2, "trained_on": 1, "nearest_min_cm": 0.0, "nearest_max_cm": 2.0}
+
+
+def test_the_fault_of_i5(results):
+    i5, d = results["manual_final"]["i5_fault"], results["display"]
+    assert (d["i5.good"], d["i5.good_knocks"].replace("\xa0", " "), d["i5.bad"], d["i5.without"]) == ("17:42", "1 449", "17:50", "1.28")
+    html = (DECK / "index.html").read_text(encoding="utf-8")
+    # how far the repair is stands in one place and is printed on both slides
+    assert i5["repair_status"] not in html
+    for sid in ("faults", "i5-fault"):
+        shown = html.split(f'id="{sid}">')[1].split("<aside")[0]
+        assert "{{i5.repair}}" in shown and "not known" in shown, sid
 
 
 def test_knock_collect_before_and_after_the_fix(results):

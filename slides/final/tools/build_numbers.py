@@ -1646,7 +1646,7 @@ def parse_collect_status() -> dict:
 
 def parse_b2_docs() -> dict:
     b2 = _text(B2_DOC)
-    find(r"\*\*Status on \d+ December 2026: the code has only seen synthetic data\.\*\*", b2, "benchmark2.md: status")
+    find(r"\*\*Status on \d+ December 2026: evaluated on recorded knocks, offline and live\.\*\*", b2, "benchmark2.md: status")
     grid = find(r"On the (\d) × (\d) test grid the same classifier has a mean of (\d\.\d+) cm and a median of (\d\.\d+) cm", b2, "benchmark2.md: floor on the grid")
     even = find(r"(\d\.\d+) cm mean for knocks spread evenly over the plate", b2, "benchmark2.md: floor, even spread")
     return {
@@ -1677,7 +1677,7 @@ def parse_b2_results() -> dict:
 
 def manual_final() -> dict:
     data = json.loads(MANUAL.read_text(encoding="utf-8"))
-    for key in ("idle_session", "first_collect", "after_fix"):
+    for key in ("idle_session", "first_collect", "after_fix", "b2_growth", "i5_fault"):
         if key not in data or "source" not in data[key]:
             raise SourceError(f"slides/final/data/manual.json: {key} is missing or has no source")
     return data
@@ -1836,6 +1836,8 @@ def calc_final(design: dict, logs: dict, acq: dict, idle: dict, t10: dict, b1: d
     return {"piezo": piezo, "bus": bus, "idle": idle_c, "t10": t10_c, "b1_runs": runs_b1}
 
 
+#: Methods that do not learn a map: nearest sensor, centroid, decay, arrival times.
+B2_PHYSICAL = ("b1", "2a", "2b", "2b+gains", "2c")
 #: Column heads of the result table on slide 21; `robust:<set>` is headed by
 #: the name of its set.
 B2_SPLITS = {"random": "known points", "leave-points-out": "unseen points", "leave-person-out": "unseen person", "robust": "another set"}
@@ -1857,6 +1859,21 @@ def b2_view(b2: dict, docs: dict) -> dict | None:
             "methods": methods, "best_leave_points_out": best, "knocks": e["knocks"],
             "sessions": e["sessions"], "persons": sorted({s["person"] or "unknown" for s in e["sessions"]}),
             "sets": sorted({s["set"] for s in e["sessions"]})}
+
+
+def corner_errors(points: list[dict], half: tuple[float, float]) -> list[float]:
+    """Median errors at the knock points within 3 cm of both edges of a corner."""
+    return [p["median_cm"] for p in points
+            if half[0] - abs(p["x_cm"]) <= 3 and half[1] - abs(p["y_cm"]) <= 3 and p["median_cm"] is not None]
+
+
+def live_positions(live: dict, trained: list[dict]) -> dict:
+    """The positions of the live evaluation against the points the model was
+    trained on: how many, how far to the nearest one, how many were trained on."""
+    asked = sorted({(t["x_cm"], t["y_cm"]) for t in live["trials"]})
+    known = {(p["x_cm"], p["y_cm"]) for p in trained}
+    near = [min(math.dist(a, k) for k in known) for a in asked]
+    return {"positions": len(asked), "trained_on": len(set(asked) & known), "nearest_min_cm": min(near), "nearest_max_cm": max(near)}
 
 
 def b2_data_text(view: dict) -> str:
@@ -2056,7 +2073,16 @@ def display_final(acq: dict, cf: dict, t10: dict, b1: dict, mf: dict, b2: dict, 
             "b2r.best_none_pct": f"{100 * lpo[best]['no_estimate_share']:.1f}" if best else "–",
             "b2r.b1_median": f"{lpo['b1']['median_cm']:.2f}" if "b1" in lpo else "–",
             "b2r.floor_median": f"{lpo['floor']['median_cm']:.2f}" if "floor" in lpo else "–",
+            "b2r.points": str(len(e["error_map"]["points"])),
+            "b2r.main_knocks": thousands(e["splits"]["leave-points-out"]["test_knocks"]),
         })
+        for key, split in (("known", "random"), ("person", "leave-person-out"), ("later", "robust:later")):
+            row = e["splits"].get(split, {}).get("methods", {}).get(best, {})
+            d[f"b2r.{key}_median"] = f"{row['median_cm']:.2f}" if row.get("median_cm") is not None else "–"
+        spread = lambda values: f"{min(values):.1f}–{max(values):.1f}" if values else "–"  # noqa: E731
+        d["b2r.corners"] = spread(corner_errors(e["error_map"]["points"], (15, 10)))
+        d["b2r.physical"] = spread([m["median_cm"] for n, m in lpo.items() if n in B2_PHYSICAL and m["median_cm"] is not None])
+        d["b2r.learned"] = spread([m["median_cm"] for n, m in lpo.items() if n.startswith("2d-") and m["median_cm"] is not None])
     le = b2["live_eval"]
     if le is not None:
         s = le["score"]
@@ -2068,7 +2094,40 @@ def display_final(acq: dict, cf: dict, t10: dict, b1: dict, mf: dict, b2: dict, 
             "b2l.within2": f"{100 * s['within_target_share']:.0f}",
             "b2l.within_floor": f"{100 * s['within_b1_floor_share']:.0f}",
             "b2l.zone": f"{100 * s['zone_accuracy_all']:.0f}",
+            "b2l.mean": f"{s['mean_cm']:.2f}" if s["mean_cm"] is not None else "–",
+            "b2l.max": f"{s['max_cm']:.2f}" if s["max_cm"] is not None else "–",
+            "b2l.estimated": str(s["estimated"]),
+            "b2l.fitted": thousands(le["knocks_fitted"]),
+            "b2l.first_to_screen_ms": f"{le['timing']['first_line_to_screen']['median_ms']:.0f}",
+            "b2l.first_to_screen_max_ms": f"{le['timing']['first_line_to_screen']['max_ms']:.0f}",
         })
+        if view is not None:
+            if le["knocks_fitted"] != b2["evaluate"]["splits"]["leave-points-out"]["test_knocks"]:
+                raise SourceError("data/b2/: the live model was not fitted on the knocks of the offline evaluation")
+            at = live_positions(le, b2["evaluate"]["error_map"]["points"])
+            if at["trained_on"]:
+                raise SourceError("data/b2/live_eval.json: a live position is a training point; the slides call them new")
+            d["b2l.positions"] = str(at["positions"])
+            d["b2l.near"] = f"{at['nearest_max_cm']:.0f}"
+    # typed by hand: earlier data sets, the fault of I5
+    for key, step in zip(("first", "second", "third"), mf["b2_growth"]["steps"], strict=True):
+        d.update({f"grow.{key}_knocks": thousands(step["knocks"]), f"grow.{key}_points": str(step["points"]),
+                  f"grow.{key}_median": f"{step['median_cm']:.2f}", f"grow.{key}_near": f"{step['nearest_point_cm']:.1f}"})
+    i5 = mf["i5_fault"]
+    d.update({
+        "i5.good": i5["last_good"]["time"],
+        "i5.good_knocks": thousands(i5["last_good"]["knocks"]),
+        "i5.bad": i5["bad_by"],
+        "i5.first_bad": str(i5["first_bad_knock_about"]),
+        "i5.sessions": str(i5["sessions_without"]),
+        "i5.sessions_time": i5["sessions_time"],
+        "i5.later_knocks": str(i5["later_knocks"]),
+        "i5.bus_errors": str(i5["bus_errors"]),
+        "i5.idle_h": str(i5["idle_before_h"]),
+        "i5.without": f"{i5['accuracy_without']['median_cm']:.2f}",
+        "i5.without_knocks": str(i5["accuracy_without"]["knocks"]),
+        "i5.repair": i5["repair_status"],
+    })
     return d
 
 
@@ -2131,7 +2190,7 @@ def build() -> dict:
                 "docs/app/results/2026-12-16_152935_eval.json",
                 "slides/progress-1/data/manual.json and slides/final/data/manual.json (typed by hand; each entry names its source)",
                 "slides/final/data/excerpts/ (cut from recordings by tools/excerpt.py)",
-                "slides/final/data/b2/ (written by tools/import_b2.py once Benchmark 2 has run; absent until then)",
+                "slides/final/data/b2/ (written by tools/import_b2.py)",
             ],
         },
         "logs": logs,

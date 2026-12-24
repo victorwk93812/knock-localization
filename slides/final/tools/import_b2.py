@@ -18,8 +18,9 @@ the leave-points-out split it also keeps the error at every knock point: the
 deck draws its error map (slide 21) from them. No figure is copied.
 
 `live-eval` reads live_eval.json (or live_eval_replay.json) and writes
-data/b2/live_eval.json: the method, the score and the counts, without the
-trials; and copies the map and the histogram to media/b2/.
+data/b2/live_eval.json: the method, the score, the counts, the times and per
+knock only the position asked for, the estimate and the error. The deck draws
+the arrow map and the histogram (slide 36) from them; no figure is copied.
 
 Both refuse synthetic results: by the flag at the top, by the flag of every
 session and of the model, by the person tag of the simulator, and by the
@@ -38,13 +39,14 @@ from pathlib import Path
 
 DECK = Path(__file__).resolve().parents[1]
 DATA = DECK / "data" / "b2"
-MEDIA = DECK / "media" / "b2"
 TAG = "slides/final/tools/import_b2.py"
 SPLIT = "leave-points-out"
 #: Rows that are references, not candidates for the best method.
 REFERENCES = ("floor", "b1")
 METRICS = ("knocks", "estimated", "no_estimate", "no_estimate_share", "mean_cm", "median_cm", "p90_cm",
            "zone_accuracy", "zone_accuracy_all")
+#: What is kept of every knock of a live evaluation (cm).
+TRIAL_KEYS = ("x_cm", "y_cm", "est_x_cm", "est_y_cm", "error_cm")
 
 
 class ImportError_(RuntimeError):
@@ -138,7 +140,7 @@ def reduce_live_eval(data: dict) -> dict:
         raise ImportError_("live_eval.json: the model was trained on the very knocks it is scored on: not a result, not imported")
     return {
         "imported_by": TAG,
-        "what": "locate live-eval, reduced: no trials, no file names",
+        "what": "locate live-eval, reduced: per knock only the position, the estimate and the error; no session or file names",
         "synthetic": False,
         "method": model["method"],
         "imu_only": model.get("imu_only"),
@@ -148,6 +150,7 @@ def reduce_live_eval(data: dict) -> dict:
         "counts": data.get("counts", {}),
         "no_estimate_reasons": data.get("no_estimate_reasons", {}),
         "timing": data.get("timing", {}),
+        "trials": [{k: t[k] if t[k] is None else round(t[k], 3) for k in TRIAL_KEYS} for t in data.get("trials", [])],
     }
 
 
@@ -175,30 +178,22 @@ def import_live_eval(folder: Path) -> list[Path]:
     data = json.loads((folder / f"{stem}.json").read_text(encoding="utf-8"))
     written = [DATA / "live_eval.json"]
     write_json(written[0], reduce_live_eval(data))
-    MEDIA.mkdir(parents=True, exist_ok=True)
-    for kind in ("map", "hist"):
-        source = folder / f"{stem}_{kind}.png"
-        if source.exists():
-            target = MEDIA / f"live_eval_{kind}.png"
-            shutil.copyfile(source, target)
-            written.append(target)
     return written
 
 
 def clear() -> None:
     shutil.rmtree(DATA, ignore_errors=True)
-    shutil.rmtree(MEDIA, ignore_errors=True)
 
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("what", nargs="?", choices=["evaluate", "live-eval"])
     parser.add_argument("folder", nargs="?", type=Path)
-    parser.add_argument("--clear", action="store_true", help="remove data/b2/ and media/b2/: the slides show the placeholders again")
+    parser.add_argument("--clear", action="store_true", help="remove data/b2/: the slides show the placeholders again")
     args = parser.parse_args(argv)
     if args.clear:
         clear()
-        print("removed data/b2/ and media/b2/; run tools/build_numbers.py")
+        print("removed data/b2/; run tools/build_numbers.py")
         return 0
     if not args.what or not args.folder:
         parser.error("give evaluate or live-eval and a folder, or --clear")

@@ -28,8 +28,9 @@
 //   [data-needs="b2.evaluate"], [data-without="b2.evaluate"] (also b2.live_eval)
 //                           kept only when that result exists / does not exist
 //                           yet; removed before the numbers are filled in
-//   <figure class="b2fig" data-file="live_eval_map.png">
-//                           media/b2/<file> if it exists, a placeholder otherwise
+//   <svg data-chart="b2live|b2hist">
+//                           the live evaluation: an arrow from every knock to
+//                           its estimate; how many knocks per error
 //   <figure class="photo" data-photo="file.jpg" data-what="...">
 //                           the photo if ../progress-1/media/photos/file.jpg exists,
 //                           a neutral placeholder otherwise; with
@@ -495,19 +496,66 @@
     add("text", { x: W - 154, y: yKey, class: "lbl-2" }, "accelerometer");
   }
 
-  // ---- Benchmark 2 live: the PNGs of `locate live-eval`, once imported ---------
-  await Promise.all([...slides.querySelectorAll("figure.b2fig[data-file]")].map(async (fig) => {
-    const url = "media/b2/" + fig.dataset.file;
-    const frame = el("div", { class: "frame" });
-    if (await exists(url)) {
-      frame.classList.add("has-photo");
-      frame.appendChild(el("img", { src: url, alt: fig.dataset.what || fig.dataset.file }));
-    } else {
-      frame.appendChild(el("div", { class: "what" }, "Not run yet: " + (fig.dataset.what || "figure")));
-      frame.appendChild(el("div", { class: "file" }, fig.dataset.file));
+  // ---- Benchmark 2 live: every knock and its estimate, and the errors ----------
+  // The same two hues as the error map: teal within the target, coral beyond.
+  // Without a result data-needs has removed both charts.
+  const live = have["b2.live_eval"] ? results.b2.live_eval : null;
+  for (const svg of slides.querySelectorAll("svg[data-chart='b2live']")) {
+    const add = svgAdder(svg);
+    const PX = 30, PLATE = [30, 20], W = PLATE[0] * PX + 6, HP = PLATE[1] * PX + 6;
+    const xOf = (x) => W / 2 + x * PX, yOf = (y) => HP / 2 - y * PX;
+    svg.setAttribute("viewBox", `0 0 ${W} ${HP + 44}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", `${live.trials.length} knocks: an arrow from the point knocked to the estimate; median error ${display["b2l.median"]} cm`);
+    add("rect", { x: 3, y: 3, width: W - 6, height: HP - 6, rx: 4, class: "map-plate" });
+    const box = (x, y, side) => add("rect", { x: x - side / 2, y: y - side / 2, width: side, height: side, class: "map-accel" });
+    for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) box(xOf(i * PLATE[0] / 3), yOf(j * PLATE[1] / 3), 46);
+    const kind = (t) => (t.error_cm <= live.score.target_cm ? "in" : "out");
+    const arrow = (x1, y1, x2, y2, cls) => {
+      const len = Math.hypot(x2 - x1, y2 - y1), head = Math.min(11, len);
+      if (!len) return null;
+      const ux = (x2 - x1) / len, uy = (y2 - y1) / len, bx = x2 - ux * head, by = y2 - uy * head, w = head * 0.5;
+      add("line", { x1, y1, x2: bx, y2: by, class: `live-${cls}` });
+      return add("path", { d: `M${x2},${y2} L${bx - uy * w},${by + ux * w} L${bx + uy * w},${by - ux * w} z`, class: `live-${cls}` });
+    };
+    for (const t of live.trials) {
+      if (t.error_cm === null) continue;
+      const tip = arrow(xOf(t.x_cm), yOf(t.y_cm), xOf(t.est_x_cm), yOf(t.est_y_cm), kind(t));
+      if (tip) tip.appendChild(document.createElementNS(NS, "title")).textContent = `(${t.x_cm}, ${t.y_cm}) cm: ${t.error_cm.toFixed(1)} cm off`;
     }
-    fig.prepend(frame);
-  }));
+    for (const t of live.trials) add("circle", { cx: xOf(t.x_cm), cy: yOf(t.y_cm), r: 5, class: "live-point" });
+    const y = HP + 30;
+    add("circle", { cx: 10, cy: y - 8, r: 5, class: "live-point" });
+    add("text", { x: 24, y, class: "lbl-2" }, "knocked");
+    arrow(136, y - 8, 180, y - 8, "in");
+    add("text", { x: 190, y, class: "lbl-2" }, `estimate, up to ${live.score.target_cm} cm off`);
+    arrow(476, y - 8, 520, y - 8, "out");
+    add("text", { x: 530, y, class: "lbl-2" }, "further off");
+    box(W - 172, y - 8, 22);
+    add("text", { x: W - 154, y, class: "lbl-2" }, "accelerometer");
+  }
+  for (const svg of slides.querySelectorAll("svg[data-chart='b2hist']")) {
+    const add = svgAdder(svg);
+    const step = 0.5, errors = live.trials.map((t) => t.error_cm).filter((e) => e !== null);
+    const counts = Array(Math.ceil(Math.max(...errors) / step)).fill(0);
+    for (const e of errors) counts[Math.max(0, Math.ceil(e / step) - 1)] += 1;
+    const W = 540, H = 300, base = H - 62, top = 50, slot = W / counts.length, target = live.score.target_cm;
+    svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", "Knocks per error: " + counts.map((n, i) => `up to ${(i + 1) * step} cm: ${n}`).join("; "));
+    counts.forEach((n, i) => {
+      const h = (base - top) * n / Math.max(...counts);
+      add("rect", { x: i * slot + 2, y: base - h, width: slot - 4, height: h, class: (i + 1) * step <= target ? "live-in" : "live-out" });
+      if (n) add("text", { x: (i + 0.5) * slot, y: base - h - 7, "text-anchor": "middle" }, String(n));
+    });
+    add("line", { x1: 0, x2: W, y1: base, y2: base, class: "axis" });
+    add("line", { x1: target / step * slot, x2: target / step * slot, y1: 4, y2: base, class: "limit" });
+    add("text", { x: target / step * slot + 8, y: 22, class: "lbl-2" }, `${target} cm target`);
+    for (let cm = 0; cm / step <= counts.length; cm += 1) {
+      add("text", { x: cm / step * slot, y: base + 26, "text-anchor": cm === 0 ? "start" : cm / step === counts.length ? "end" : "middle", class: "lbl-2" }, String(cm));
+    }
+    add("text", { x: W, y: H - 6, "text-anchor": "end", class: "lbl-2" }, "error of the estimate, cm; bars: knocks");
+  }
 
   // ---- figure steps ------------------------------------------------------------
   for (const stack of slides.querySelectorAll(".steps[data-figure]")) {

@@ -1,13 +1,11 @@
 # media/
 
-Files the final deck shows when they exist. Nothing here is needed for the
-deck to load: each missing file leaves a marked placeholder (or, for the
-video, nothing).
+Files the final deck shows. The figures of Benchmark 2 are not here: the deck
+draws them from `data/b2/`.
 
-- `b2/`: written by `tools/import_b2.py`, never by hand.
-  - `live_eval_map.png`, `live_eval_hist.png`: from `locate live-eval`
-    (backup slide "Benchmark 2 live").
-  - `tools/import_b2.py --clear` removes them, together with `data/b2/`.
+- `live-window.png` (slide 22): the window of `locate live-eval` during the
+  run of 24 December 2026, cut so that the title bar and the lines with the
+  port and the session folder are gone.
 - `demo.mp4`: a recording of the live demo, shown on slide 22 if present.
 
 Photos are shared with the progress deck: they live in

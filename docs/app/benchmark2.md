@@ -4,17 +4,12 @@
 report needs for Benchmark 2 of `Final_Proposal_v2_EN.md` (§6 methods, §7
 evaluation): where on the plate did the knock land, in cm.
 
-> **Status on 21 December 2026: the code has only seen synthetic data.** The
-> plate is assembled and t10 has run on it (18 December: a wave speed of
-> 278–380 m/s, median 334 m/s, at (−8, 4) cm;
-> [STATUS.md](../bench/STATUS.md), notes on t10). The first version of
-> `knock_collect` triggered without a knock; the present one (sensor bus
-> silent while armed, pull request #49) ran in two short check sessions on 21
-> December. No session of the dataset has been recorded yet, so every number
-> on this page that comes from a run is from the synthetic generator, which
-> is built from the same models the methods assume. Such results show that
-> the code does what it says. They say nothing about how well any method
-> works on the real plate. See [What is unverified](#what-is-unverified).
+> **Status on 24 December 2026: evaluated on recorded knocks, offline and live.**
+> 1705 knocks by two people (A and B), recorded on 23 and 24 December, and a
+> live run of 60 knocks. The results are in [Results](#results-24-december-2026).
+> Numbers further down that are marked synthetic come from the generator,
+> which is built from the same models the methods assume; they show that the
+> code does what it says and nothing about the plate.
 > Recording step by step: [benchmark2-guide.md](benchmark2-guide.md).
 
 > **The live part** (store a fitted method, show the knock position in a
@@ -26,6 +21,55 @@ evaluation): where on the plate did the knock land, in cm.
 > the nine amplitudes), and `--methods` also takes those three names, so that
 > e.g. `--methods 2d-knn,2d-knn-imu` puts both in one table. The default
 > table is unchanged.
+
+## Results (24 December 2026)
+
+Main set: 1530 knocks in 4 sessions, persons A (1005) and B (525), 71 points.
+Set `later`: 175 knocks by A on the 35 grid points, the next morning.
+Fingertip, medium force. **Median error in cm (90th percentile):**
+
+| Method | known points (`random`) | unseen points (`leave-points-out`) | unseen person (`leave-person-out`) | next morning (`robust:later`) |
+|---|---|---|---|---|
+| `floor` | 2.83 (4.6) | 2.83 (4.6) | 2.83 (4.6) | 3.33 (4.8) |
+| `b1` | 4.22 (16.0) | 4.22 (16.0) | 4.22 (16.0) | 4.22 (18.0) |
+| `2a` | 4.04 (10.4) | 4.10 (10.5) | 4.10 (10.2) | 3.77 (11.5) |
+| `2b` | 4.90 (11.3) | 4.91 (11.2) | 4.89 (11.3) | 4.56 (10.8) |
+| `2b+gains` | 4.35 (10.1) | 4.40 (10.3) | 4.35 (10.1) | 4.31 (9.8) |
+| `2c` | 5.58 (11.6) | 5.57 (11.6) | 5.13 (11.7) | 5.33 (11.7) |
+| `2d-knn` | 1.08 (3.1) | 2.85 (5.7) | 1.85 (4.9) | 1.37 (4.4) |
+| `2d-gp` | 1.03 (2.5) | 2.64 (6.2) | 1.86 (5.3) | 1.32 (2.9) |
+| `2d-mlp` | 1.08 (2.8) | 2.74 (6.1) | 2.17 (5.8) | 1.10 (3.0) |
+
+`floor` is a perfect zone answer, `b1` is Benchmark 1. At most 0.1 % of the
+knocks have no estimate.
+
+**Live** (`locate live-eval`, 24 December, person A, one run): `2d-gp` fitted
+on the 1530 main knocks, 60 knocks at 30 positions that are in no training
+set. Median 1.32 cm, mean 1.73, 90th percentile 3.60, largest 4.82; 68.3 %
+within 2 cm; every knock got an estimate. From the first line of a knock to
+its estimate on the screen: 458.5 ms in the median.
+
+**Against the target of 2 cm:**
+
+- Live, at new positions between trained ones: **met** (one person, one run).
+- Offline with whole points left out, the stricter test: 2.64 cm, **not met**.
+- The likely reason for the difference, not measured separately:
+  leave-points-out removes a fifth of all points at once, so the model often
+  has to reach further and, at the border, beyond its data (corner points left
+  out: 4.4 to 8.4 cm). The live positions all have a trained point at most
+  2 cm away.
+
+**What helped.** Learned methods that read both kinds of sensor; the others
+stay at 4.1 to 5.6 cm on unseen points. More knocks at the same points did not
+help on unseen points (`2d-gp`: 70 knocks at 35 points 4.04 cm, 525 knocks at
+the same points 3.87 cm); more positions did (59 points: 2.59 cm). The points
+are then also closer together, which makes the test easier.
+
+**Limits.** Nobody but A and B has been recorded; "unseen person" is A against
+B, both ways. One tool and one force. The live run is one run by a person the
+model knows. The sessions of 24 December that lack accelerometer I5 are not
+in these numbers. The recordings and the model file (`model-final.npz`) are
+not in the repository; the reduced results are in `slides/final/data/b2/`.
 
 ## Run it
 
@@ -187,7 +231,7 @@ the method:
 | v_eff | one number, fitted | Bending waves are dispersive (speed ∝ √f); the front spreads with distance. One speed is the proposal's model, not the plate's |
 | Cross-correlation window, largest lag | 1 ms, 2.8 ms | Bursts at two discs differ in shape; an echo follows 0.1–0.2 ms after the direct wave |
 | 2b needs ≥ 4 sensors, 2c ≥ 3 arrivals | | Fewer would still give a number, a poor one |
-| k grid, GP kernel, MLP size | 1…27; RBF + white noise; 32 + 16 units | Reasonable for about 500 knocks; not tuned on real data |
+| k grid, GP kernel, MLP size | 1…27; RBF + white noise; 32 + 16 units | Reasonable for about 500 knocks; used unchanged for the results above, not tuned on them |
 | k of the k-NN is chosen for unseen points | | It is tuned with whole points held out, in every split. For the random split a smaller k would do better |
 
 ## Synthetic data (`synthetic.py`)
@@ -210,9 +254,11 @@ k-NN is at 0.97 cm in the random split and 2.50 cm on unseen points.
 
 ## What is unverified
 
-- **Everything on real data.** No recorded session exists yet. The loader
-  has only read files written by the generator in this package, from the
-  format's description; the first real session is the test of both.
+- **Other people, tools and forces.** Recorded so far: two people, fingertip,
+  medium force.
+- **Why the live error and the leave-points-out error differ.** See
+  [Results](#results-24-december-2026); the reason given there is likely, not
+  measured.
 - **The onset on real knocks**: threshold, guard, band, and whether the first
   arrival can be told from the echo of the short edge 2 cm behind each disc.
 - **One v_eff.** Look at `v_eff_m_s` and `residual_us` per fold in
