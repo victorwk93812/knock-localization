@@ -818,3 +818,15 @@ def test_knock_collect_before_and_after_the_fix(results):
     html = (DECK / "index.html").read_text(encoding="utf-8")
     fix = html.split('<section id="fix">')[1].split("</section>")[0]
     assert "todo-slot" not in fix and "Source unknown" in fix
+
+
+def test_the_bus_and_piezo_budget_of_the_present_firmware(results):
+    d, kt = results["display"], results["manual_final"]["knock_timing"]
+    assert (d["now.live_bytes"], d["now.live_nominal_ms"], d["t04.loop_avg_ms"]) == ("58", "11.7", "14.4")
+    assert (d["now.sensor_kb"], d["now.sensor_ms"]) == ("1.1", "30")
+    need = (5 * 2.5 + 50 + 271.444 * 8 / 9) * 2500 / kt["period_min_us"]
+    assert d["now.need_ms"] == f"{need:.0f}" == "308" and need < 357
+    assert (d["now.busy_ms"], d["now.busy_pct"]) == ("4.0", "39")
+    assert (d["now.read_done_ms"], d["now.sent_s"], d["now.ready_s"]) == ("321", "0.72", "0.81")
+    page = (DECK.parents[1] / "docs/app/collect.md").read_text(encoding="utf-8")
+    assert "about 0.81 s |" in page and "33 kB in 396 ms" in page

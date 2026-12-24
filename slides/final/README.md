@@ -46,7 +46,7 @@ says how to set them (`tools/authors.py`); this deck reads the same file.
 | 21 | Benchmark 2 results | The table, the error map of the best method on unseen points, and the live result beside it |
 | 22 | Live demo | Benchmark 2 first, then Benchmark 1; the notes hold the commands, the flash in between and the fallback |
 | 23 | Conclusions | |
-| 24–37 | Backup | Divider, pin map, parts, test list, bus budget, T7 gains, T7 study, ratio guard, breadboard, ADC loading, latency, collection timing, Benchmark 2 live (arrow map), the fault of sensor I5 |
+| 24–38 | Backup | Divider, pin map, parts, test list, bus budget, T7 gains, T7 study, ratio guard, breadboard, ADC loading, latency, collection timing, Benchmark 2 live (arrow map), the fault of sensor I5, bus and piezo path in the present firmware |
 
 ## Imported results and placeholders
 
