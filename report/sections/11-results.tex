@@ -1,89 +1,384 @@
 \section{Results and discussion}
 \label{sec:results}
 
-The localization results do not exist yet. This section records what has been established
-so far, and lays out the structure of the results that are to come, each with the question
-it answers and the analysis of this report that it tests.
+\Cref{tab:verdict} sets the results against the criteria of the proposal. The sections after it
+give the measurements behind each row.
 
-\subsection{What has been established}
+\begin{table}[htbp]
+  \centering
+  \caption{The success criteria of the proposal and the outcome.}
+  \label{tab:verdict}
+  \begin{tabular}{@{}L{3.5cm}L{8.6cm}L{2.5cm}@{}}
+    \toprule
+    Criterion & Measured & Outcome \\
+    \midrule
+    Benchmark~1: at least \qty{95}{\percent} near the cell centres &
+      The rule of the proposal, on the board: \qty{93.3}{\percent}, \qty{85.6}{\percent} and
+      \qty{84.4}{\percent} in three sessions. A trained classifier on the laptop:
+      \qty{96.7}{\percent} in one session & Rule: not met. Classifier: met once \\
+    \addlinespace
+    Benchmark~2: median error at most \qty{2}{\centi\metre} at positions not in the training
+      data & All knocks of whole points left out of the training, offline:
+      \qty{2.64}{\centi\metre} & Not met \\
+    \addlinespace
+    & Live, 60 knocks at new positions, each at most \qty{2}{\centi\metre} from a trained point:
+      \qty{1.32}{\centi\metre} & Met in this one test \\
+    \addlinespace
+    Latency: at most \qty{100}{\milli\second} from the knock to the screen &
+      Benchmark~1: \qtyrange{51}{80}{\milli\second} computed for the board, not measured end to
+      end. Benchmark~2: \qty{459}{\milli\second} in the median from the first data on the laptop
+      alone & Benchmark~1: not measured. Benchmark~2: not met \\
+    \addlinespace
+    Robustness: about no false triggers in ten minutes &
+      The ten-minute test was not run (\cref{sec:res-system}) & Not measured \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
-The results available on \draftstate{} are those of the bring-up
-(\cref{sec:bringup}), on the breadboard with the modules loose.
+\subsection{The instrument}
 
 \begin{itemize}
   \item \textbf{The sensor bus works as designed.} One million transfers without an error
         at \qty{400}{\kilo\hertz} on the modules' own pull-ups (\cref{sec:t03}); nine
         buffers read in \qty{14.4}{\milli\second} on average and \qty{19.4}{\milli\second}
-        at most, within the \qty{20}{\milli\second} period, for ten minutes without a lost
-        sample (\cref{sec:t04}). The margin of the worst round is
-        \qty{0.6}{\milli\second}.
-  \item \textbf{The sensors perform to their datasheet, except in output rate.} Noise per
-        axis of \qtyrange{2.1}{3.2}{\milli\gee} RMS against a typical
-        \qty{2.5}{\milli\gee} (\cref{sec:t06}); output rates between
-        \qty{-2.9}{\percent} and \qty{+1.3}{\percent} of nominal against a typical
-        \qty{\pm1}{\percent}, stable from day to day and tied to the module
-        (\cref{sec:t05}).
+        at most, within the \qty{20}{\milli\second} period (\cref{sec:t04}). Both were measured
+        on the breadboard.
+  \item \textbf{The sensors perform to their datasheet, except in output rate,} which lies
+        between \qty{-2.9}{\percent} and \qty{+1.3}{\percent} of nominal against a typical
+        \qty{\pm1}{\percent} and is tied to the module (\cref{sec:t05}). The recording firmware
+        therefore measures the sample period of each sensor.
   \item \textbf{The piezo input circuit works after one redesign.} The sampling ADC loads
         each input like a resistor of \qtyrange{1.7}{2}{\mega\ohm}, which pulled the first
-        bias network \qty{0.6}{\volt} low; with a tenfold smaller bias resistor the inputs
-        idle within 14 counts of the model, with a noise of 2.5 counts RMS, and hard knocks
-        are limited without harm (\cref{sec:adc-load,sec:t09}).
-  \item \textbf{The fault handling works on hardware,} shown by an unplanned event: two
-        sensors reset and one bus hang under hard knocks, all recovered within
-        \qty{2.4}{\second} while the other sensors were read (\cref{sec:t05}).
-  \item \textbf{Two tests passed on faulty hardware} and were corrected
-        (\cref{sec:t04,sec:t05}). Both checked that nothing had gone wrong instead of
-        checking that data had arrived.
+        bias network \qty{0.6}{\volt} low (\cref{sec:adc-load,sec:t09}).
+  \item \textbf{Traffic on the sensor bus disturbs the piezo inputs.} The first recording
+        firmware read the accelerometers while it waited for a knock. With nobody at the plate
+        it reported 17 knocks in \qty{82}{\second}: every read of an accelerometer put a burst of 90 to
+        190 counts on the piezo channels. The present firmware keeps the bus silent until the piezo window is
+        complete, and no knock triggered by the bus was seen in the check sessions after that. How
+        the disturbance reaches the inputs was not measured.
+  \item \textbf{Checks that ask only whether anything went wrong miss faults.} Two bench tests
+        passed on faulty hardware (\cref{sec:t04,sec:t05}), test t09 passed with a loose wire on
+        one piezo input, and the status line counted nine working sensors while I5 delivered
+        nothing usable (\cref{sec:recordings}).
 \end{itemize}
 
-Open from the bring-up: the contacts that opened under knocks; a piezo trigger that
-ignores mains interference; the cause of the module that delivered no frames; and whether
-the ADC pin stays within its ratings when the clamps conduct.
+\subsection{Benchmark 1}
+\label{sec:res-b1}
 
-\subsection{Planned results}
+\Cref{tab:res-b1} compares the sessions in which the zone was tested at known positions. The
+methods and the conditions are described in \cref{sec:b1}.
 
-\begin{placeholder}{results on the assembled plate}
-Each item names the measurement, the place in this report whose prediction it tests, and
-the form of the result.
-\end{placeholder}
+\begin{table}[htbp]
+  \centering
+  \caption{Benchmark~1 on the board, 90 knocks per row, ten per zone in shuffled order. An
+  uncertain answer counts as not correct. The interval is the \qty{95}{\percent} interval for a
+  share of 90. The two rows of a session on 18 December are answers to the same knocks. Sources:
+  \file{docs/app/results/2026-12-16_152935_eval.json} for the first row,
+  \file{docs/app/benchmark1.md} for the others; intervals from
+  \file{slides/final/data/results.json}.}
+  \label{tab:res-b1}
+  \begin{tabular}{@{}lllrrrrr@{}}
+    \toprule
+    Session & Person & Method & Correct & Uncertain & Wrong & Accuracy & Interval \\
+    \midrule
+    \multicolumn{8}{@{}l}{\emph{Knocks on the marks at the cell centres}} \\
+    16 Dec & B & peak & 84 & 4 & 2 & \qty{93.3}{\percent} & 86--97 \\
+    17 Dec & A & peak & 77 & 3 & 10 & \qty{85.6}{\percent} & 77--91 \\
+    17 Dec & A & early RMS & 78 & 8 & 4 & \qty{86.7}{\percent} & 78--92 \\
+    18 Dec & A & peak & 76 & 12 & 2 & \qty{84.4}{\percent} & 76--91 \\
+    18 Dec & A & trained classifier & 87 & 1 & 2 & \qty{96.7}{\percent} & 91--99 \\
+    \midrule
+    \multicolumn{8}{@{}l}{\emph{Knocks spread over the whole cell, up to its borders}} \\
+    18 Dec & A & peak & 70 & 11 & 9 & \qty{77.8}{\percent} & 68--85 \\
+    18 Dec & A & trained classifier & 65 & 5 & 20 & \qty{72.2}{\percent} & 62--80 \\
+    \bottomrule
+  \end{tabular}
+\end{table}
 
+\begin{itemize}
+  \item \textbf{The rule of the proposal,} the sensor with the largest peak, did not reach
+        \qty{95}{\percent} in any session. In the best one the target lies inside the interval; in
+        the other two it does not. The sessions differ in the person, the day and the gains on the board, so the
+        difference between them has no single explanation.
+  \item \textbf{The early RMS,} the energy of the first \qty{10}{\milli\second}, named the right
+        sensor in 196 of 200 recorded knocks when it was chosen, but had no clear advantage on
+        the board. It had been selected on those same recordings.
+  \item \textbf{The trained classifier} meets the target on the marks, where its training knocks
+        were made, in one session with one person. Away from the marks it is worse than the
+        rule. It is not the method of the proposal, and what it learned holds for the places it
+        was taught.
+\end{itemize}
+
+On the recordings of Benchmark~2 the rule can be judged at 71 points. Without gains and
+without the guard, it names the right cell in \qty{58.2}{\percent} of the 1530 knocks, and the centre
+of the reported cell is \qty{4.22}{\centi\metre} from the knock in the median. One knock in ten
+is more than \qty{16.0}{\centi\metre} off: these are the knocks for which a sensor on the other
+side of the plate is the loudest (\cref{sec:physics-check}). The accuracy is not comparable with
+\cref{tab:res-b1}, where the board used gains and the knocks were at other places.
+
+\subsection{Benchmark 2, offline}
+\label{sec:res-b2}
+
+\Cref{tab:res-b2} gives the errors of all methods on the four splits of \cref{sec:splits}, and
+\cref{tab:res-b2-more} looks closer at the split by unseen points. \Cref{fig:res-cdf} shows the
+whole distributions.
+
+\begin{table}[htbp]
+  \centering
+  \caption{Benchmark~2: median error in centimetres, with the 90th percentile in brackets. The
+  first two rows are references. At most \qty{0.1}{\percent} of the knocks (one of 1530) have no
+  estimate. Source: \file{slides/final/data/b2/evaluate.json}.}
+  \label{tab:res-b2}
+  \begin{tabular}{@{}lrrrr@{}}
+    \toprule
+    Method & Known points & Unseen points & Unseen person & Next morning \\
+    & 1530 knocks & 1530 knocks & 1530 knocks & 175 knocks \\
+    \midrule
+    Perfect zone answer & 2.83 (4.6) & 2.83 (4.6) & 2.83 (4.6) & 3.33 (4.8) \\
+    Benchmark~1 rule & 4.22 (16.0) & 4.22 (16.0) & 4.22 (16.0) & 4.22 (18.0) \\
+    \midrule
+    2a centroid & 4.04 (10.4) & 4.10 (10.5) & 4.10 (10.2) & 3.77 (11.5) \\
+    2b amplitude model & 4.90 (11.3) & 4.91 (11.2) & 4.89 (11.3) & 4.56 (10.8) \\
+    2b with gains & 4.35 (10.1) & 4.40 (10.3) & 4.35 (10.1) & 4.31 (9.8) \\
+    2c arrival times & 5.58 (11.6) & 5.57 (11.6) & 5.13 (11.7) & 5.33 (11.7) \\
+    2d nearest neighbours & 1.08 (3.1) & 2.85 (5.7) & 1.85 (4.9) & 1.37 (4.4) \\
+    2d Gaussian process & \textbf{1.03} (2.5) & \textbf{2.64} (6.2) & 1.86 (5.3) & 1.32 (2.9) \\
+    2d perceptron & 1.08 (2.8) & 2.74 (6.1) & 2.17 (5.8) & \textbf{1.10} (3.0) \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Unseen points in more detail. Inside and outside refer to the rectangle spanned by the
+  outer accelerometers, $|x| \le \qty{10}{\centi\metre}$, $|y| \le \qty{6.67}{\centi\metre}$ (39
+  and 32 points; 810 and 720 knocks). Computed by \file{scripts/b2_results.py} from the output of
+  the evaluation program.}
+  \label{tab:res-b2-more}
+  \begin{tabular}{@{}lrrrrr@{}}
+    \toprule
+    & Mean & \multicolumn{2}{c}{Median error (cm)} & Within & Right \\
+    \cmidrule(lr){3-4}
+    Method & error (cm) & inside & outside & \qty{2}{\centi\metre} & cell \\
+    \midrule
+    Perfect zone answer & 3.00 & 3.33 & 2.40 & \qty{21.6}{\percent} & \qty{100}{\percent} \\
+    Benchmark~1 rule & 5.81 & 4.47 & 4.22 & \qty{20.4}{\percent} & \qty{58.2}{\percent} \\
+    \midrule
+    2a centroid & 5.00 & 3.21 & 4.50 & \qty{17.8}{\percent} & \qty{55.8}{\percent} \\
+    2b amplitude model & 5.72 & 5.13 & 4.65 & \qty{14.3}{\percent} & \qty{60.5}{\percent} \\
+    2b with gains & 5.19 & 2.96 & 5.15 & \qty{17.8}{\percent} & \qty{58.0}{\percent} \\
+    2c arrival times & 6.34 & 5.81 & 5.31 & \qty{8.0}{\percent} & \qty{47.0}{\percent} \\
+    2d nearest neighbours & 3.24 & 2.44 & 3.63 & \qty{29.0}{\percent} & \qty{58.7}{\percent} \\
+    2d Gaussian process & 3.19 & 2.00 & 3.88 & \qty{36.5}{\percent} & \qty{62.8}{\percent} \\
+    2d perceptron & 3.24 & 2.42 & 3.29 & \qty{31.4}{\percent} & \qty{62.3}{\percent} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\ownfig{res-cdf}{Share of knocks with at most a given error: (a) six answers on the split by
+unseen points; (b) the Gaussian process on all splits and in the live test. Dashed line: the
+target of \qty{2}{\centi\metre}, which refers to the median, the \qty{50}{\percent}
+level. Curves that reach beyond \qty{12}{\centi\metre} are cut off.}{fig:res-cdf}
+
+\paragraph{The target is not met at unseen points.} The best method, the Gaussian process, has a
+median error of \qty{2.64}{\centi\metre}. That is only a little better than the
+\qty{2.83}{\centi\metre} of a perfect zone answer in the median, and its mean, \qty{3.19}{\centi\metre},
+is worse than that of the perfect zone answer, \qty{3.00}{\centi\metre}. A perfect zone answer is
+a reference that nobody has: against the real rule of Benchmark~1 on the same knocks
+(median \qty{4.22}{\centi\metre}, mean \qty{5.81}{\centi\metre}) the gain is clear.
+
+\paragraph{Learned and formula methods.} The three learned methods lie between 2.64 and
+\qty{2.85}{\centi\metre} on unseen points, the methods built on a formula between 4.10 and
+\qty{5.57}{\centi\metre}. The formula methods hardly change from split to split, because they have
+at most eleven constants to fit. They are wrong for a different reason: their picture of the plate
+does not hold.
+
+\paragraph{How much is memorised.} Between known and unseen points the error of the Gaussian process
+rises from 1.03 to \qty{2.64}{\centi\metre}. A demonstration at trained points would therefore look
+much better than the system is.
+
+\paragraph{Another person, another day.} The next morning, at trained points, the median is
+\qty{1.32}{\centi\metre}. Trained on A and tested on B, all at trained points, it is
+\qty{1.85}{\centi\metre}; trained on B and tested on A it is \qty{1.57}{\centi\metre} at the grid
+points and \qty{2.34}{\centi\metre} at the 36 points where B never knocked. The column \enquote{unseen
+person} pools these. It covers two people who both took part in the project and says little about
+a third.
+
+\subsection{Error over the plate}
+\label{sec:res-map}
+
+\Cref{fig:res-errormap} shows where the best method fails. At 24 of the 71 points the median error is
+\qty{2}{\centi\metre} or less; none of these is one of the 12 border points. The eight points nearest to the corners,
+$(\pm12, \pm8)$ and $(\pm14, \pm9)$, are 4.4 to \qty{8.4}{\centi\metre} off, and their estimates lie
+towards the middle of the plate. When such a point is left out, little or no trained data
+lies further out, and the model has to extrapolate.
+
+\ownfig{res-errormap}{Median error in centimetres of the Gaussian process at each knock point.
+Every point was left out of the training of the model that was tested on it. Blue rings: at most
+\qty{2}{\centi\metre}. Dashed: the rectangle spanned by the outer accelerometers. The breadboard is at
+the lower edge.}{fig:res-errormap}
+
+\ownfig{res-maps}{Median error at each knock point for six methods, unseen points, on one colour
+scale that ends at \qty{12}{\centi\metre}.}{fig:res-maps}
+
+\Cref{fig:res-maps} compares the methods, as the proposal asked. The rule of Benchmark~1 and the centroid are good at the points next to a sensor and fail
+between the middle and the right-hand column, where the loudest sensor is often on the other side.
+The Gaussian process has a smaller median error than all four formula methods at 40 of the 71 points. The
+other 31 include all eight corner points. There the amplitude model, poor elsewhere, is off by only
+2.2 to \qty{6.0}{\centi\metre}: its answer is not tied to the trained positions, while the regression
+puts nearly every corner knock nearer to the middle of the plate.
+
+\subsection{The three predictions}
+\label{sec:res-2c}
+
+Three predictions were made before any knock was recorded.
 \begin{enumerate}
-  \item \textbf{Plate characterisation.} Lowest modes and ring-down time of the assembled
-        plate, from recorded knocks (T11). Tests the mode count of \cref{sec:modes} and the
-        damping estimate of \cref{sec:decay}. Form: spectrum of accelerometer windows;
-        decay curve with $T_{60}$.
-  \item \textbf{Wave speed.} Effective speed in the analysis band from knocks at known
-        positions (T10). Tests \cref{tab:speeds}: is it nearer the phase or the group
-        speed? Form: arrival-time difference against path difference, with a fitted line.
-  \item \textbf{Calibration.} Gains and symmetry check (T7); noise and trigger threshold on
-        the plate (t06). Form: table of nine gains; symmetry ratios.
-  \item \textbf{Benchmark~1.} Accuracy, confusion matrix, effect of the guard ratio,
-        position error against the floor of \qty{3.03}{\centi\metre} on the test grid
-        (\cref{sec:b1-results}).
-  \item \textbf{Benchmark~2.} Error statistics and error maps of methods 2a to 2d on both
-        splits (\cref{sec:b2-compare}). Tests three predictions: the centroid cannot
-        leave the sensor rectangle (\cref{sec:b2-centroid}); the amplitude model is biased
-        near the edges (\cref{sec:b2-amplitude}); the error of the arrival-time method
-        follows the dilution map of \cref{fig:tdoa-dop}.
-  \item \textbf{Robustness.} The robustness sets of \cref{sec:dataset}.
-  \item \textbf{System.} Latency against the budget of \cref{tab:latency}; false triggers;
-        table bumps; a \qty{30}{\minute} run with sensors unplugged (t13); supply current
-        (T14).
+  \item \emph{The centroid cannot leave the rectangle of the sensors} (\cref{sec:b2-centroid}). This is
+        geometry and holds: the median error is \qty{3.21}{\centi\metre} inside and
+        \qty{4.50}{\centi\metre} outside.
+  \item \emph{The amplitude model is biased, most of all near the edges} (\cref{sec:decay}). It is
+        wrong, but not mainly near the edges: its median error is \qty{5.13}{\centi\metre}
+        inside the rectangle and \qty{4.65}{\centi\metre} outside. The premise of the model fails
+        everywhere, since the fitted attenuation is zero (\cref{sec:b2-amplitude}).
+  \item \emph{The error of the arrival-time method follows the dilution map} of
+        \cref{fig:tdoa-dop}(b), \emph{and the method meets \qty{2}{\centi\metre} over most of the
+        plate} (\cref{sec:b2-tdoa}). This is refuted. The method is the worst of all, its median error
+        is at most \qty{2}{\centi\metre} at one point of 71, and its error is not related to the
+        dilution factor: the rank correlation over the 71 points is 0.10. The calculation
+        assumed onset errors of a few sample periods. The scatter of the onsets is about
+        \qty{140}{\micro\second}, fourteen sample periods, and it is probably not equal on all
+        discs, as the calculation also assumed.
 \end{enumerate}
+The arrival times are still used by the learned methods, together with the piezo peaks. How much each group of
+features contributes was not measured: the versions of 2d that read only the accelerometers
+exist in the program but were not run on the full data set.
 
-\todo{Results 1 to 7 above.}
+\subsection{More knocks or more positions}
+\label{sec:res-growth}
+
+\begin{table}[htbp]
+  \centering
+  \caption{Median error of the Gaussian process at unseen points as the data set grew. Sources:
+  \file{slides/final/data/manual.json}, entry \code{b2_growth}, and
+  \file{slides/final/data/b2/evaluate.json} for the last row.}
+  \label{tab:res-growth}
+  \begin{tabular}{@{}rrlr@{}}
+    \toprule
+    Knocks & Points & People & Median error \\
+    \midrule
+    70 & 35 & A & \qty{4.04}{\centi\metre} \\
+    525 & 35 & A & \qty{3.87}{\centi\metre} \\
+    1410 & 59 & A, B & \qty{2.59}{\centi\metre} \\
+    1530 & 71 & A, B & \qty{2.64}{\centi\metre} \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\Cref{tab:res-growth} shows that 7.5 times as many knocks at the same points changed little, while
+24 more positions lowered the error by a third. Two reservations apply. With more points the
+nearest trained point is closer (\qty{2.8}{\centi\metre} instead of \qty{4.0}{\centi\metre}), so the test
+itself becomes easier, and the third row also adds a second person. The 12 border points did not
+lower the median; they are among the hardest points and are now part of the test.
+
+\subsection{Live test}
+\label{sec:res-live}
+
+On 24~December person A knocked twice at each of the 30 live positions, in shuffled order, with the
+Gaussian process fitted on the 1530 knocks of the main set (\cref{fig:res-live}). All 60 knocks got
+an estimate:
+
+\begin{center}
+  \begin{tabular}{@{}lr@{\qquad\qquad}lr@{}}
+    \toprule
+    Median error & \qty{1.32}{\centi\metre} & Within \qty{2}{\centi\metre} & 41 of 60 (\qty{68.3}{\percent}) \\
+    Mean error & \qty{1.73}{\centi\metre} & Right cell & 49 of 60 (\qty{81.7}{\percent}) \\
+    90th percentile & \qty{3.60}{\centi\metre} & Largest error & \qty{4.82}{\centi\metre} \\
+    \bottomrule
+  \end{tabular}
+\end{center}
+
+\ownfig{res-live}{The live test: an arrow from each knock position (black dot) to its estimate, 60
+knocks at 30 positions. Orange: errors above \qty{2}{\centi\metre}. Source:
+\file{slides/final/data/b2/live_eval.json}.}{fig:res-live}
+
+\paragraph{Why this is not the result at unseen points.} The live positions were in no training
+set, and the median is below \qty{2}{\centi\metre}; a \qty{95}{\percent} interval for it, from the order
+statistics of the 60 errors, is 0.88 to \qty{1.89}{\centi\metre}. This treats the knocks as
+independent, although they come in pairs. But the test is easier than the one of \cref{sec:res-b2}, in
+two ways that can be named:
+\begin{itemize}
+  \item Each live position has a trained point within 1 to \qty{2}{\centi\metre}. In the split by unseen
+        points the nearest trained point is 2.2 to \qty{4.0}{\centi\metre} away, and a fifth of all
+        points is missing at once.
+  \item The live positions keep away from the border, $|x| \le \qty{10}{\centi\metre}$ and
+        $|y| \le \qty{8}{\centi\metre}$. Restricted to this area, the offline median at unseen points is
+        \qty{2.18}{\centi\metre} instead of \qty{2.64}{\centi\metre}.
+\end{itemize}
+The second accounts for a part of the difference. The first is the likely reason for the rest; it
+was not tested separately. The live test also has one person, known to the model, and one run.
+Its result describes the use of a densely trained plate. The offline result says how well the
+method finds positions for which it has no close example.
+
+\subsection{Latency and false triggers}
+\label{sec:res-system}
+
+\paragraph{Benchmark 1.} The time from the knock to the reaction on the screen was not measured. The
+budget computed for the board is \qtyrange{51}{80}{\milli\second}, typically
+\qty{63}{\milli\second} (\cref{tab:latency}); the USB link and the screen come on top.
+
+\paragraph{Benchmark 2.} In the live test the median time from the first line of a knock on the laptop to its
+estimate on the screen was \qty{459}{\milli\second}, at most \qty{536}{\milli\second}. Of this,
+\qty{397}{\milli\second} is the transfer of the raw windows and \qty{61}{\milli\second} the
+features and the estimate. Before the first line the board needs about another
+\qty{0.3}{\second} to wait for and read the accelerometers. The \qty{100}{\milli\second} target is therefore
+missed by a wide margin. This is a consequence of the design: the firmware was written to record raw
+data, and the live estimate reuses it.
+
+\paragraph{False triggers.} The ten-minute counts, idle and with activity on the table, were not made. What
+was seen: with a laptop charger connected, mains interference fired the piezo trigger about 22 times
+in roughly a minute (\cref{sec:hum}); the recording procedure therefore asks for battery operation. On battery and with
+the silent bus, the check sessions of 21~December contained no knock that the bus had triggered, but
+a few events in which all four piezo inputs shifted together without any signal on the
+accelerometers. Their source is not known. A bump on the table is not rejected by either firmware.
 
 \subsection{Discussion}
+\label{sec:discussion}
 
-\begin{placeholder}{discussion}
-To be written from the results. Questions it has to answer:
-(1) Does continuous localization beat the quantization floor, and by which method?
-(2) Where on the plate does each method win, and does that agree with the two regimes of
-\cref{sec:regimes} (few modes for the accelerometers, travelling waves for the discs)?
-(3) How much of the regression's accuracy survives the leave-points-out split?
-(4) What limited the result: the sensors, the layout (\cref{sec:b2-tdoa}), the mounting,
-or the size of the data set?
-(5) Which of the bring-up findings mattered for the final system?
-\end{placeholder}
+\paragraph{Does continuous localization beat the zones?} Yes in practice, not in principle. The Gaussian
+process is clearly better than the zone rule that was built. It is not clearly better than an ideal zone
+answer at points far from its training data; it is, by a factor of two or more, near them.
 
-\todo{Discussion of the results.}
+\paragraph{What the comparison says about the plate.} The two regimes of \cref{sec:regimes} are half
+confirmed. At the accelerometers the picture of a few modes explains what was seen: no decay with
+distance, loud sensors on the wrong side, and a pattern of nine amplitudes that a trained model can read but
+a formula cannot. At the discs the waves do travel, and the nearest disc hears them first, but the
+onset is too uncertain for arrival times alone to give a position.
+
+\paragraph{What limited the result.} Not the sampling rate, and not the disc layout in the way the
+calculation suggested. The data point to three limits: the timing of the onset; the number and
+spacing of the trained positions; and the border, where nothing lies further out to learn from. Clipping
+of the piezo inputs, in 136 to 280 of 1705 knocks per channel, takes away the amplitude of the nearest
+disc in hard knocks. Its effect on the error was not measured.
+
+\paragraph{Losing one sensor.} The fault of I5 gave an unplanned test. With I5 taken out of the training and of
+the test, the Gaussian process had a median error of \qty{1.28}{\centi\metre} over 350 knocks of the
+next morning at trained points, against \qty{1.32}{\centi\metre} with all sensors over 175 of them
+(\file{slides/final/data/manual.json}). At known points one accelerometer can be spared if the model
+knows about it. A model trained with nine sensors gives no estimate when one is missing.
+
+\paragraph{The most important operating step.} In our experience it is a full power cycle: unplug the USB
+cable, wait a few seconds, plug it in again. A reset of the microcontroller alone does not remove power from the
+accelerometers and the multiplexer, so they can keep a bad state through it. Two faults of this project
+went away with the supply. Seven modules that had stopped answering on the breadboard came back after a power
+cycle (\cref{sec:t01}), and I5 delivered data again after the board had been unplugged and flashed
+(\cref{sec:recordings}). A third case has no known cause: on 24~December, just before the demonstration,
+the board sent nothing after flashing and worked after a power cycle. It may have been a sensor or the
+multiplexer in a bad state, but the debugger may also have left the microcontroller halted, which a power
+cycle ends as well. A reset is not always useless: once, when only two of nine sensors were found at a start-up,
+the reset button cured it (\file{docs/bench/STATUS.md}).
+
+\paragraph{Limits of the evaluation.} Two people, one tool, one level of force, one plate, two days. The
+robustness sets of the proposal were not recorded. The Benchmark~1 sessions have 90 knocks each, and
+differences of a few knocks between them mean nothing. The live test is a single run. The knock
+points were extended after the first results. The learned models hold for this plate with its present
+supports, sensors and wires and would have to be trained again after any change.

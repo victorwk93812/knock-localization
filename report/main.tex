@@ -9,12 +9,11 @@
 % is handed in.
 % ---------------------------------------------------------------------------
 \newcommand{\reporttitle}{Knock Localization on an Acrylic Plate}
-\newcommand{\reportsubtitle}{Final report (first draft)}
+\newcommand{\reportsubtitle}{Final report}
 \newcommand{\reportauthors}{[Author names]}
 \newcommand{\reportcourse}{[Course name and term]}
-\newcommand{\reportinstitution}{[Institution]}
-\newcommand{\reportdate}{[Date of submission]}
-\newcommand{\reportrepo}{[Repository URL]}
+\newcommand{\reportdate}{December 2026}
+\newcommand{\reportrepo}{https://github.com/victorwk93812/knock-localization}
 % Authors and course of a local, named build; latexmk then writes main-named.pdf.
 % main.pdf is committed to a public repository, so a build that has the names
 % and would write main.pdf (pdflatex run by hand, an editor's build button) is
@@ -27,8 +26,8 @@
       main-named.pdf), or run tools/authors.py --clear first}%
     \csname @@end\endcsname
   \fi}{}
-% State of the project that this draft describes.
-\newcommand{\draftstate}{10 December 2026}
+% State of the project that this report describes.
+\newcommand{\draftstate}{24 December 2026}
 
 % ---------------------------------------------------------------------------
 % Packages (TeX Live standard only)
@@ -92,8 +91,8 @@
 
 % ---------------------------------------------------------------------------
 % Open-item markers. Both print visibly and are collected in the list of
-% open items (\listofopenitems, at the end of the report).
-%   \todo{...}    not built or not measured yet
+% list of open items (\listofopenitems; not printed while there are none).
+%   \todo{...}    a fact that only the authors can add
 %   \verify{...}  stated from memory or a secondary source; check against a
 %                 primary source
 % Do not use them inside captions (captions are typeset twice).
@@ -220,18 +219,13 @@
   {\large Claude (Anthropic)\par}
   \vspace{0.5cm}
   {\reportcourse\par}
-  {\reportinstitution\par}
   \vspace{0.5cm}
   {\reportdate\par}
   \vfill
   \begin{minipage}{0.86\linewidth}
     \small
-    \textbf{Status of this draft.} It describes the project as of \draftstate: the
-    breadboard bring-up is done, the plate is being assembled, the Benchmark~1 software is
-    written but has not run on the hardware, and Benchmark~2 has not been started. Text in
-    {\color{todocolor}\textbf{[TODO \dots]}} marks what has not been built or measured;
-    {\color{verifycolor}\textbf{[VERIFY \dots]}} marks a value that has not been checked
-    against a primary source. Both are listed at the end of the report.
+    The report describes the project as of \draftstate.
+    Values that were not checked against a primary source are listed in \cref{app:unchecked}.
   \end{minipage}
   \vspace{1cm}
 \end{titlepage}
@@ -245,14 +239,21 @@ eight-channel multiplexer; four piezo discs are sampled at \qty{100}{\kilo\sampl
 each by the microcontroller's ADC. An STM32L475 Discovery board reads both, with firmware
 written in Rust on the Embassy framework. Two benchmarks share the hardware: classification
 of the knocked cell on the microcontroller (Benchmark~1), and estimation of the knock
-position in centimetres on a laptop (Benchmark~2). This draft documents the design, the
-theory behind each circuit and method, and the bring-up tests run on the breadboard, with
-their results: an error-free bus over $10^6$ transfers, the readout of nine sensors within
-the \qty{20}{\milli\second} period, a spread of the sensors' output rates from \qty{-2.9}{\percent}
-to \qty{+1.3}{\percent}, a noise floor of \qty{4.5}{\milli\gee} RMS, and a redesign of the
-piezo bias network after the sampling ADC was found to load the input like a
-\qty{1.75}{\mega\ohm} resistor. The localization results are not available yet; their
-sections give the methods, the evaluation protocol and the planned comparisons.
+position in centimetres on a laptop (Benchmark~2). The report covers the design,
+the theory behind each circuit and method, the bring-up tests and the evaluation.
+For knocks at the cell centres, the planned rule for Benchmark~1, the largest amplitude wins,
+was right in \qtyrange{84}{93}{\percent} of 90 knocks per session and missed the target of
+\qty{95}{\percent}; a classifier trained on labelled knocks reached \qty{96.7}{\percent} in one session. For
+Benchmark~2, 1705 knocks by two people at 71 positions were recorded and seven methods compared.
+The best, a Gaussian process on amplitudes and arrival times, has a median error of
+\qty{2.64}{\centi\metre} at positions left out of its training, so the target of
+\qty{2}{\centi\metre} was not met there. In one live test at 30 new positions, each within
+\qty{2}{\centi\metre} of a trained one, the median was \qty{1.32}{\centi\metre}. Methods built on a
+formula for the decay or the arrival time of the wave were worse (4.1 to
+\qty{5.6}{\centi\metre}): at the accelerometers the plate rings in a few modes, and the amplitude does not fall
+with distance as assumed. The live estimate of Benchmark~2 appears about half a second after the
+first data reach the laptop, later than the \qty{100}{\milli\second} asked for. The latency from knock to screen and
+the rate of false triggers were not measured.
 \end{abstract}
 
 \tableofcontents
@@ -284,15 +285,6 @@ sections give the methods, the evaluation protocol and the planned comparisons.
 \input{appendices/D-reproduce}
 \input{appendices/E-timeline}
 \input{appendices/F-design-history}
-
-\clearpage
-\section*{Open items}
-\addcontentsline{toc}{section}{Open items}
-\label{sec:open-items}
-Every marker in the text, in order of appearance. \textbf{T} = not built or not measured yet;
-\textbf{V} = to be verified against a primary source.
-\medskip
-
-\listofopenitems
+\input{appendices/G-unchecked}
 
 \end{document}

@@ -1,0 +1,43 @@
+% Median error at every knock point for six methods, split leave-points-out,
+% on one colour scale. Data: figures/plotdata/b2_points.csv.
+\begin{tikzpicture}
+  \pgfplotsset{
+    errpanel/.style={
+      width=0.243\linewidth, height=0.162\linewidth, scale only axis,
+      xmin=-15, xmax=15, ymin=-10, ymax=10,
+      xtick={-10,0,10}, ytick={-10,0,10},
+      tick label style={font=\footnotesize}, label style={font=\footnotesize},
+      title style={font=\small, yshift=-1.5mm},
+      colormap/viridis, point meta min=0, point meta max=12,
+    },
+    errmarks/.style={scatter, only marks, mark=*, mark size=1.9pt, point meta=explicit,
+      scatter/use mapped color={draw=black!40, fill=mapped color, line width=0.2pt}},
+  }
+  \newcommand{\errplot}[1]{%
+    \addplot[errmarks] table[col sep=comma, x=x_cm, y=y_cm, meta=median_#1]{figures/plotdata/b2_points.csv};}
+  \begin{axis}[errpanel, name=a, title={Benchmark 1 rule}, xticklabels={}, ylabel={$y$ (cm)}]
+    \errplot{b1}
+  \end{axis}
+  \begin{axis}[errpanel, name=b, at={(a.east)}, anchor=west, xshift=5mm, title={2a}, xticklabels={}, yticklabels={}]
+    \errplot{2a}
+  \end{axis}
+  \begin{axis}[errpanel, name=c, at={(b.east)}, anchor=west, xshift=5mm, title={2b}, xticklabels={}, yticklabels={}]
+    \errplot{2b}
+  \end{axis}
+  \begin{axis}[errpanel, name=d, at={(a.south)}, anchor=north, yshift=-9mm, title={2b with gains}, xlabel={$x$ (cm)}, ylabel={$y$ (cm)}]
+    \errplot{2b_gains}
+  \end{axis}
+  \begin{axis}[errpanel, name=e, at={(d.east)}, anchor=west, xshift=5mm, title={2c}, xlabel={$x$ (cm)}, yticklabels={}]
+    \errplot{2c}
+  \end{axis}
+  \begin{axis}[errpanel, name=f, at={(e.east)}, anchor=west, xshift=5mm, title={2d, Gaussian process}, xlabel={$x$ (cm)}, yticklabels={},
+      colorbar,
+      colorbar style={
+        at={(1.06,0)}, anchor=south west, height=0.40\linewidth, width=2.5mm,
+        ytick={0,2,4,6,8,10,12}, yticklabels={0,2,4,6,8,10,$\ge12$},
+        ylabel={median error (cm)}, ylabel style={font=\footnotesize},
+        tick label style={font=\footnotesize},
+      }]
+    \errplot{2d_gp}
+  \end{axis}
+\end{tikzpicture}

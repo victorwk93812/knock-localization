@@ -1,0 +1,27 @@
+% Median error of 2d-gp at every knock point, split leave-points-out.
+% Data: figures/plotdata/b2_points.csv (scripts/b2_results.py).
+\begin{tikzpicture}
+  \begin{axis}[
+      width=13.2cm, height=8.8cm, scale only axis,
+      xmin=-15, xmax=15, ymin=-10, ymax=10,
+      xtick={-15,-10,-5,0,5,10,15}, ytick={-10,-5,0,5,10},
+      xlabel={$x$ (cm)}, ylabel={$y$ (cm)},
+      tick label style={font=\small}, label style={font=\small},
+      colormap={err}{rgb255(0cm)=(255,255,255) rgb255(1cm)=(214,124,86)},
+      point meta min=0, point meta max=8.5,
+      clip=false,
+    ]
+    \draw[black!30] (axis cs:-5,-10) -- (axis cs:-5,10) (axis cs:5,-10) -- (axis cs:5,10);
+    \draw[black!30] (axis cs:-15,-3.333) -- (axis cs:15,-3.333) (axis cs:-15,3.333) -- (axis cs:15,3.333);
+    \draw[black!55, dashed] (axis cs:-10,-6.667) rectangle (axis cs:10,6.667);
+    \addplot[scatter, only marks, mark=*, mark size=3.9mm, point meta=explicit,
+        scatter/use mapped color={draw=black!45, fill=mapped color},
+      ] table[col sep=comma, x=x_cm, y=y_cm, meta=median_2d_gp]{figures/plotdata/b2_points.csv};
+    \addplot[only marks, mark=none, point meta=explicit,
+        nodes near coords={\pgfmathprintnumber[fixed, fixed zerofill, precision=1]{\pgfplotspointmeta}},
+        nodes near coords style={font=\small, anchor=center, text=black},
+      ] table[col sep=comma, x=x_cm, y=y_cm, meta=median_2d_gp]{figures/plotdata/b2_points.csv};
+    \addplot[only marks, mark=o, mark size=3.9mm, cA, very thick]
+      table[col sep=comma, x=x_cm, y=y_cm, restrict expr to domain={\thisrow{median_2d_gp}}{0:2.0001}]{figures/plotdata/b2_points.csv};
+  \end{axis}
+\end{tikzpicture}

@@ -1,33 +1,57 @@
 \section{Benchmark 2: continuous localization}
 \label{sec:b2}
 
-Benchmark~2 estimates the position $(x, y)$ of a knock in centimetres. The proposal sets
+Benchmark~2 estimates the position $(x, y)$ of a knock in centimetres. The proposal set
 out a ladder of four methods of increasing complexity, all evaluated on the same recorded
-knocks (\cref{sec:dataset}); each step should improve on the one before, and where it does
-not, the reason is part of the result.
+knocks (\cref{sec:dataset}). All four are implemented in \file{host/locate/}, in Python with
+NumPy, SciPy and scikit-learn, and run on the laptop. This section gives each method with its
+model, what it takes from a knock, what is fitted, and the values the fits arrived at.
+The errors are in \cref{sec:results}.
 
-\textbf{State on \draftstate:} none of the methods is implemented and there is no data.
-This section gives each method with its model, its unknowns, what it needs from the
-hardware, and what the physics of \cref{sec:physics} leads us to expect. One expectation,
-the geometric limit of the arrival-time method in \cref{sec:b2-tdoa}, was computed for this
-report and changed the layout: the piezo discs were moved before they were glued.
+Every method has the same two functions: one that fits it to labelled training knocks and one
+that returns a position for each new knock, or no estimate if the knock lacks something the
+method needs. A missing value is never filled in.
 
 \begin{table}[htbp]
   \centering
   \caption{The methods of Benchmark~2. $\mathbf r = (x, y)$ is the knock position,
   $\mathbf r_i$ the position of accelerometer $i$, $\mathbf p_j$ that of piezo disc $j$.}
   \label{tab:b2-methods}
-  \begin{tabular}{@{}lL{3.0cm}L{3.2cm}L{3.2cm}L{3.2cm}@{}}
+  \begin{tabular}{@{}lL{2.8cm}L{3.3cm}L{2.7cm}L{4.0cm}@{}}
     \toprule
-    & Method & Input & Unknowns per knock & Calibrated once \\
+    & Method & Input & Unknowns per knock & Fitted on training knocks \\
     \midrule
-    2a & Weighted centroid & 9 peak amplitudes & none (closed form) & exponent $p$; gains $c_i$ \\
-    2b & Amplitude model & 9 peak amplitudes & $x$, $y$, $S$ & $\alpha$, $\rho_0$; gains $c_i$ \\
-    2c & Arrival times & 4 onset times & $x$, $y$, $t_0$ & $v_\mathrm{eff}$; band \\
-    2d & Regression & amplitude ratios, time differences, piezo amplitudes & none (trained model) & the model, from labelled knocks \\
+    2a & Weighted centroid & 9 peak amplitudes & none (closed form) & exponent $p$ \\
+    2b & Amplitude model & 9 peak amplitudes & $x$, $y$, $S$ & $\alpha$, $\rho_0$; in a variant also nine gains \\
+    2c & Arrival times & 4 onset times & $x$, $y$, $t_0$ & $v_\mathrm{eff}$ \\
+    2d & Regression & 9 amplitudes, 4 onset times, 4 piezo peaks, 4 clipping flags & none (trained model) & the model \\
     \bottomrule
   \end{tabular}
 \end{table}
+
+\subsection{From raw windows to features}
+\label{sec:b2-features}
+
+All methods read the same features, computed from the raw windows
+(\file{host/locate/features.py}).
+\begin{itemize}
+  \item \textbf{Accelerometer amplitude} $A_i$: the largest dynamic acceleration in the
+        window, $\max_t \lvert \mathbf a_i(t) - \mathbf g_i \rvert$, with $\mathbf g_i$ the mean
+        of the four samples before the trigger. This is the peak that the Benchmark~1 firmware
+        computes (\cref{eq:peak}). All gains $c_i$ are 1 in the evaluation: the gains of test
+        T7 were not used, because that test missed its criterion (\cref{sec:b1-gains}).
+  \item \textbf{Onset time} of each piezo channel: the first of three samples in a row that lie
+        beyond a threshold on the same side of the baseline, interpolated between samples. The
+        threshold is the larger of 8 standard deviations of the baseline and 6 counts. The
+        baseline is the first \qty{0.5}{\milli\second} of the window; the
+        \qty{0.5}{\milli\second} just before the trigger is searched but not used as baseline,
+        because the trigger level of 60 counts is higher than the onset level. The
+        \qty{2.5}{\micro\second} between the conversions of neighbouring channels are
+        corrected.
+  \item \textbf{Piezo peak}: the largest deviation from the baseline after a median over three
+        samples, and a \textbf{clipping flag} that is set if any sample reached 0 or 4095. The
+        peak of a clipped channel is only a lower bound.
+\end{itemize}
 
 \subsection{2a: amplitude-weighted centroid}
 \label{sec:b2-centroid}
@@ -38,25 +62,27 @@ The estimate is the mean of the sensor positions, weighted by a power of the sca
   \qquad w_i = (c_i A_i)^p .
   \label{eq:centroid}
 \end{equation}
-It needs nine multiplications and one division and can run on the microcontroller.
+It is simple enough for the microcontroller, but was not put there.
 
 Three properties follow from the formula alone.
 \begin{itemize}
   \item For $p \to \infty$ the largest weight dominates and the estimate is the position of
         the loudest sensor: Benchmark~1. For $p = 0$ all weights are equal and the estimate
-        is the plate centre for every knock. The exponent interpolates between the two and
-        is tuned on data.
+        is the plate centre for every knock. The exponent interpolates between the two.
   \item The estimate is a convex combination of the sensor positions, so it always lies
         inside the rectangle spanned by the outer sensors, $|x| \le \qty{10}{\centi\metre}$
         and $|y| \le \qty{6.67}{\centi\metre}$. Knocks in the outer \qty{5}{\centi\metre}
         (in $x$) and \qty{3.3}{\centi\metre} (in $y$) of the plate cannot be reported where
-        they are. Ten of the 35 grid points have $|x| = \qty{12}{\centi\metre}$ and
-        fourteen have $|y| = \qty{8}{\centi\metre}$; in total 20 points lie outside that
-        rectangle.
+        they are. Of the 71 knock points, 32 lie outside that rectangle.
   \item Every sensor has a non-zero weight (noise, and the modal response of the whole
         plate), which pulls every estimate towards the centre.
 \end{itemize}
-\todo{Implement 2a; tune $p$; report its error and the bias towards the centre.}
+
+\paragraph{Fit.} $p$ is the value between 0.5 and 8, in steps of 0.25, with the smallest mean
+error on the training knocks. In the split by unseen points it came out as 6.5, 7, 8, 8 and 8 in
+the five parts. Three of these are the upper end of the range. The best centroid
+is therefore close to the rule of Benchmark~1: a smaller exponent lets the ringing of the
+distant sensors pull the estimate away from the knock.
 
 \subsection{2b: physical amplitude model}
 \label{sec:b2-amplitude}
@@ -71,27 +97,28 @@ model for the peak at each sensor,
 with the knock strength $S$, the attenuation coefficient $\alpha$, and a length $\rho_0$
 that keeps the model finite for a knock directly at a sensor (it stands for the finite
 size of the contact and the sensor, and for the near field in which the $r^{-1/2}$ law does
-not hold). The parameters $\alpha$ and $\rho_0$ are fitted once on calibration knocks; for
-each knock the three unknowns $(x, y, S)$ are found from nine amplitudes by non-linear
-least squares on the logarithms,
+not hold). The parameters $\alpha$ and $\rho_0$ are fitted once on the training knocks, whose
+positions are known; for each new knock the three unknowns $(x, y, S)$ are found from nine
+amplitudes by non-linear least squares on the logarithms,
 \begin{equation}
   \min_{x, y, S}\; \sum_{i=0}^{8}
   \Bigl[\ln (c_i A_i) - \ln S + \tfrac12 \ln \rho_i + \alpha\rho_i \Bigr]^2 .
   \label{eq:b2b-ls}
 \end{equation}
 Working with logarithms makes the errors of large and small amplitudes comparable and makes
-$\ln S$ enter linearly: it is the mean of the other terms and can be eliminated, which is
-the statement that $S$ cancels in amplitude ratios. Six degrees of freedom remain for
-checking the fit; the size of the residual is a measure of how well the model describes a
-given knock.
+$\ln S$ enter linearly: it is the mean of the other terms and is eliminated, which is
+the statement that $S$ cancels in amplitude ratios. The search starts at the best point of a
+\qty{1}{\centi\metre} grid and stays inside the plate. A variant, \enquote{2b with gains}, also
+fits one constant gain per sensor to the training knocks.
 
-\paragraph{Expectation.} The model describes an outgoing wave in an infinite plate. The
-accelerometers deliver the band below \qty{162}{\hertz}, in which the plate responds with
-a handful of modes (\cref{sec:regimes}) and in which damping over the size of the plate is
-small (\cref{sec:decay}), so that reflections are nearly as strong as the direct wave. The
-model is therefore expected to be biased, most of all near the edges. Showing by how much,
-and where, is the purpose of including it. \todo{Implement 2b; fit $\alpha$ and $\rho_0$;
-report the error map and the fit residual as a function of position.}
+\paragraph{Fit.} The model does not describe the plate. In every part of every split the fitted
+attenuation is zero, the lower limit allowed (below \num{e-14} per centimetre), with
+$\rho_0$ between 2.8 and \qty{3.1}{\centi\metre}. The residual of the fit is 0.35 in the
+natural logarithm, a typical factor of 1.4 between model and measured amplitude; with fitted
+gains it is still 0.32. The data show no exponential loss with distance at all. This agrees
+with the expectation of \cref{sec:regimes,sec:decay}: the accelerometers deliver the band below
+\qty{162}{\hertz}, in which the plate answers with a handful of modes and not with an outgoing
+wave.
 
 \subsection{2c: arrival times at the piezo discs}
 \label{sec:b2-tdoa}
@@ -105,21 +132,26 @@ travels at speed $v_\mathrm{eff}$ reaches disc $j$ at
 \end{equation}
 The time of the knock is unknown, so only differences of arrival times carry information:
 each pair of discs confines the knock to one branch of a hyperbola with the two discs as
-foci. Four measured times and three unknowns $(x, y, t_0)$ leave one degree of freedom,
-which gives a residual for rejecting bad onsets. The unknowns are found by non-linear
-least squares.
+foci. Four measured times and three unknowns $(x, y, t_0)$ leave one degree of freedom. The
+unknowns are found by non-linear least squares inside the plate, started at the best
+point of a \qty{1}{\centi\metre} grid. Three arrival times are enough for an estimate.
 
-\paragraph{The speed.} Bending waves are dispersive (\cref{sec:bending}), so the signals
-are first band-pass filtered to a fixed band, \qtyrange{2}{8}{\kilo\hertz} in the proposal,
-and $v_\mathrm{eff}$ is the speed at which the detected onset travels in that band. Theory
-gives phase speeds of \qtyrange{113}{225}{\metre\per\second} and group speeds of
-\qtyrange{225}{451}{\metre\per\second} for the band edges (\cref{tab:speeds}); the value to
-use is calibrated from knocks at known positions (test T10). A factor of two between the
-band edges means that the onset detector's effective speed will depend on the spectrum of
-the knock, hence on how hard and with what the plate is struck. \todo{Choose the band and
-the filter. A filter delays and smears the onset; the choice between a causal filter (delay
-equal on all channels, which cancels in differences) and a zero-phase filter (which creates
-a precursor before the true onset) has to be made on recorded signals.}
+\paragraph{The speed.} $v_\mathrm{eff}$ is one number for the whole plate. It is the slope of a
+straight line through the origin, fitted to arrival times and distances after the mean of each
+knock has been taken off both, and fitted a second time without the arrivals that lie more than
+three robust standard deviations from the first line. In the split by unseen points it is
+\qtyrange{446}{478}{\metre\per\second}, with a residual of \qtyrange{137}{151}{\micro\second}
+RMS over the arrivals that were kept. \Cref{sec:regimes} compares this speed with the theory.
+The value is not a constant of the plate: fitted to person B's knocks alone it is
+\qty{364}{\metre\per\second}, to person A's alone \qty{496}{\metre\per\second} (the two did not
+knock on the same set of points).
+
+\paragraph{No filter.} The proposal planned a band-pass of \qtyrange{2}{8}{\kilo\hertz} before
+the onset search, so that a dispersive wave is timed in a fixed band. The evaluation uses the raw
+samples. On the first session (525 knocks on the grid) both were tried: with the filter the
+median error of 2c at unseen points fell from 5.73 to \qty{4.97}{\centi\metre}, and that of the
+Gaussian process of \cref{sec:b2-regression} rose from 3.87 to \qty{3.91}{\centi\metre}. The filter
+does not bring 2c near the target, and it was not tried on the full data set.
 
 \paragraph{Time resolution.} The largest possible difference between two discs is
 \qtyrange{0.62}{1.24}{\milli\second} (\cref{sec:regimes}), that is 62 to 124 sample periods
@@ -176,8 +208,8 @@ path error $v_\mathrm{eff}\sigma_t$ must not exceed \qty{2.4}{\milli\metre}, whi
 \qtyrange{225}{451}{\metre\per\second} is an onset error of \qtyrange{5}{11}{\micro\second}:
 about one sample period or less, on every disc, for an onset that rises out of the noise
 over a fair fraction of a period of the wave (\qty{125}{\micro\second} at
-\qty{8}{\kilo\hertz}). Method 2c alone would have met the \qty{2}{\centi\metre} target only
-in the central part of the plate.
+\qty{8}{\kilo\hertz}). By this calculation method 2c alone could have met the
+\qty{2}{\centi\metre} target only in the central part of the plate.
 
 \paragraph{The move.} This result was not in the proposal. It was obtained while the plate
 was being assembled and before anything was glued, so the discs could still be moved. On
@@ -247,7 +279,7 @@ The move has a price, and positions that would have been better still were not a
 \end{itemize}
 
 \paragraph{Limits of this calculation.} The factor ranks layouts; it does not predict the
-accuracy that will be measured. It leaves out four things.
+accuracy. It leaves out four things.
 \begin{itemize}
   \item \emph{Dispersion.} \Cref{eq:tdoa} assumes one known speed, while the speed of a
         bending wave depends on frequency (\cref{sec:regimes}).
@@ -258,31 +290,19 @@ accuracy that will be measured. It leaves out four things.
         as a point.
 \end{itemize}
 The two layouts differ by a factor of five in the median, so these omissions are unlikely
-to reverse the ranking.
+to reverse the ranking. Knocks were recorded with the built layout only, so the ranking itself
+was not tested.
 
-\paragraph{Consequences.}
-\begin{itemize}
-  \item With onset times good to a few sample periods, method 2c can be expected to meet
-        the \qty{2}{\centi\metre} target over most of the plate. Its weakest places are
-        predicted to be the corners and the strips along the long edges. Its error map
-        should resemble \cref{fig:tdoa-dop}(b), which is a prediction that the measurement
-        can confirm or refute.
-  \item The methods remain complementary. Outside the disc rectangle, here the strips
-        along the long edges, the arrival times give the direction better than the
-        distance, and the amplitudes of the outer accelerometers can supply the rest. This
-        is an argument for the combined features of 2d.
-\end{itemize}
+\paragraph{Prediction.} Before any knock was recorded, this calculation led to two expectations: with
+onset times good to a few sample periods, method 2c meets the \qty{2}{\centi\metre} target
+over most of the plate; and its error map resembles \cref{fig:tdoa-dop}(b), with the weakest places
+at the corners and in the strips along the long edges. Neither came true.
 
-\paragraph{Reflections.} The first reflection reaches a disc as little as
-\qtyrange{0.09}{0.18}{\milli\second} after the direct wave (\cref{sec:regimes}); for a
-knock near an edge the reflected wave follows the direct one almost immediately. Only the first departure from the noise is used
-as the onset (\cref{sec:piezo-processing}).
-
-\paragraph{State of the prerequisites.} The onset detector exists in the firmware and is
-unit-tested; the test that exercises it on the plate (t10) has not been run. The piezo
-trigger does not yet reject mains interference (\cref{sec:hum}), and the piezo features are
-not yet part of the live program. \todo{Run T10; calibrate $v_\mathrm{eff}$; implement 2c;
-report the error map and compare it with \cref{fig:tdoa-dop}.}
+\paragraph{What the calculation asked for, and what was measured.} At the median factor of 1.55
+and a speed of \qty{463}{\metre\per\second}, the target of \qty{2}{\centi\metre} allows an onset
+error of \qty{28}{\micro\second}. The measured scatter of the onsets about the straight-line
+model is about five times that. The geometry was improved as intended, but the timing is far
+too coarse for it to matter; \cref{sec:res-2c} compares the error map with the prediction.
 
 \subsection{2d: data-driven regression}
 \label{sec:b2-regression}
@@ -290,57 +310,100 @@ report the error map and compare it with \cref{fig:tdoa-dop}.}
 The fourth method makes no physical assumption. A regression model is trained on labelled
 knocks to map a feature vector to $(x, y)$.
 
-\paragraph{Features.}
+\paragraph{Features.} Each knock gives 21 numbers:
 \begin{itemize}
-  \item Log-amplitude ratios of the accelerometers, $\ln\bigl(A_i / \sum_k A_k\bigr)$:
-        nine numbers that do not depend on how hard the knock was.
-  \item Differences of the piezo arrival times (three independent values).
-  \item Piezo amplitudes, normalised in the same way.
+  \item nine log-amplitude ratios of the accelerometers, $\ln\bigl(A_i / \sum_k A_k\bigr)$,
+        which do not depend on how hard the knock was;
+  \item four piezo arrival times minus their mean;
+  \item four piezo peaks, normalised like the accelerometer amplitudes;
+  \item four flags, 0 or 1, that say whether the peak of a channel is clipped. The model is told
+        that the peak is a lower bound, and the knock is not thrown away.
 \end{itemize}
+Each feature is scaled to zero mean and unit variance over the training knocks.
 
-\paragraph{Models.} Three, in order of complexity: $k$ nearest neighbours; Gaussian-process
-regression, which also returns an uncertainty for each estimate; a small multi-layer
-perceptron. All from \code{scikit-learn}.
+\paragraph{Models.} Three models from scikit-learn \cite{sklearn} were trained (\cref{tab:b2-ml}). No search
+over the size of the network or its regularisation was made, and no larger $k$ was tried.
+
+\begin{table}[htbp]
+  \centering
+  \caption{The three learned models: settings and what the fits chose, for the split by unseen
+  points unless stated. Sources: \file{host/locate/methods.py};
+  \file{slides/final/data/manual.json}, entry \code{ml_fits}.}
+  \label{tab:b2-ml}
+  \begin{tabular}{@{}L{2.2cm}L{4.0cm}L{4.4cm}L{4.0cm}@{}}
+    \toprule
+    & $k$ nearest neighbours & Gaussian process & Multi-layer perceptron \\
+    \midrule
+    Set by us & neighbours weighted by the inverse of their distance & constant $\times$
+      squared-exponential kernel plus white noise; targets normalised & two hidden layers of 32
+      and 16 units, ReLU; $L_2$ penalty 0.01; targets standardised \\
+    Chosen from the training knocks & $k$ from 1, 2, 3, 5, 7, 9, 13, 19, 27, by four-fold
+      cross-validation over whole knock points & amplitude, length scale and noise, by the
+      marginal likelihood & 1266 weights, by L-BFGS with at most 2000 iterations \\
+    Outcome & $k = 27$ in four of five parts, 9 in the other & length scale 2.7 to 2.9; for the
+      live model amplitude 0.57, length scale 2.72, noise 0.0097 & stopped at the iteration limit
+      in all 13 fits of the four splits \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Two of these outcomes are weaknesses. The nearest-neighbour model mostly chose the largest $k$ on
+offer, so the best $k$ may be larger than any that was tried. The optimiser of the perceptron
+never reported convergence, so its results are those of a network whose training was cut off.
+More iterations might improve it or might make it fit the training knocks too closely; neither
+was tested. The length scale of the Gaussian process is in units of the standardised features.
 
 \paragraph{Expectation.} If the accelerometer amplitudes are a fingerprint of the position
 through the mode shapes (\cref{eq:modal}), a regression can use them without knowing the
 shapes, which the amplitude model cannot. The mode shapes vary smoothly on the scale of the
-wavelength (\qty{20}{\centi\metre} and more in this band), so interpolation between grid
-points \qty{4}{\centi\metre} apart is plausible. The risk is the size of the data set:
-about 525 knocks at 35 positions. With leave-points-out splits the model sees at most 34
-distinct positions, and a flexible model can fit those without learning anything that
-transfers. The comparison between the two splits of \cref{sec:dataset} is what shows this.
-\todo{Implement 2d with the three models; report both splits; state the hyper-parameters
-and how they were chosen (on training data only).}
+wavelength (\qty{20}{\centi\metre} and more in this band), so interpolation between points
+\qty{4}{\centi\metre} apart is plausible. The risk is the number of positions: a flexible model
+can fit 35 or 71 distinct positions without learning anything that transfers. The comparison
+between known and unseen points (\cref{sec:res-b2}) shows how much of this happened.
 
-\subsection{Planned comparison}
-\label{sec:b2-compare}
+\subsection{Live estimate}
+\label{sec:b2-live}
 
-All methods, and Benchmark~1 with its cell centres, are evaluated on the same knocks. The
-planned results are:
-\begin{enumerate}
-  \item a table of mean, median and 90th-percentile error per method and split, with the
-        derived zone accuracy, against the floor of \cref{sec:floor};
-  \item an error map over the plate for each method;
-  \item a map of which method is best where (centre, edges, near the feet, near the cable
-        exit), which the proposal names as the main analytical result;
-  \item the robustness sets: how each method degrades for soft and hard knocks, a pen, an
-        object on the plate, and a person not in the training data;
-  \item the stretch goals, if reached: estimates of 2b and 2c as additional features of
-        2d; the best light-weight method running on the microcontroller.
-\end{enumerate}
+The live part also runs on the laptop. The board keeps running \code{knock_collect} unchanged and
+sends the raw windows of each knock; the laptop computes the features with the same code as the
+offline evaluation and asks a model fitted beforehand (\file{host/locate/}, commands
+\code{train}, \code{live} and \code{live-eval}).
 
-\begin{placeholder}{Benchmark~2 results}
-Table and maps as listed above. No method has been implemented and no knock has been
-recorded.
-\end{placeholder}
+\begin{itemize}
+  \item \code{train} cross-validates one method, fits it on the main set and writes a model file.
+        The file holds the features and labels of the training knocks, not the fitted
+        state. When it is loaded, the method is fitted again and its answers are compared with
+        the stored ones; a difference of more than \qty{0.05}{\centi\metre} stops the program.
+  \item \code{live} shows the plate from above with the estimate of the last knock as a disc with
+        cross-hairs, a trail of the earlier ones, the coordinates and the zone. A knock without
+        an estimate is shown as such, with the reason.
+  \item \code{live-eval} is a guided test: it asks for one point after the other and scores the
+        estimate of each knock (\cref{fig:live-window}).
+\end{itemize}
 
-\todo{Benchmark~2 results: items 1 to 5 above.}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.9\linewidth]{../slides/final/media/live-window.png}
+  \caption{The window of the guided live test during the run of 24 December 2026. Green: the
+  point that is asked for. Orange disc: the estimate of the last knock, \qty{0.6}{\centi\metre}
+  from its point. Orange square: the accelerometer with the largest amplitude. Blue: points
+  already knocked in this pass.}
+  \label{fig:live-window}
+\end{figure}
 
-\subsection{Laptop display}
+The model used in the live test and the demonstration is the Gaussian process, fitted on the 1530
+knocks of the main set. From the directory \file{host/}, with the board running
+\code{knock_collect}:
+\begin{logtext}
+uv run python -m locate evaluate <sessions> --out <directory>
+uv run python -m locate train <sessions> --method 2d-gp --out <model>
+uv run python -m locate live --port <port> --model <model>
+uv run python -m locate live-eval --port <port> --model <model> --points <csv>
+\end{logtext}
+The laptop should run on battery, because a connected charger puts mains interference on the
+piezo inputs (\cref{sec:hum}).
 
-Planned: a plan view of the plate with a ripple at the estimated position and a circle for
-its uncertainty, a live error map during an evaluation session, and the animated figure of
-Benchmark~1 turning its head and pointing towards the knock, which connects the discrete
-actions of Benchmark~1 with the continuous output of Benchmark~2. \todo{Laptop display for
-Benchmark~2.}
+\paragraph{Not built.} Three parts of the display in the proposal were not built: a circle for the
+uncertainty of the estimate, an error map that fills during an evaluation, and the figure of
+Benchmark~1 turning towards the knock. The two stretch goals, feeding the estimates of 2b and 2c
+into 2d and moving a light method to the microcontroller, were not attempted either.

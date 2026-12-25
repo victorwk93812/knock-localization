@@ -26,7 +26,8 @@ provides an STM32L475VG microcontroller, a debug probe with a virtual serial por
 same USB cable, a 12-bit ADC that can be read by DMA, two I\textsuperscript{2}C buses
 brought out separately (one on the Arduino-style header for our sensors, one internal with
 an LSM6DSL accelerometer already on it), and a Wi-Fi module that the proposal lists as an
-optional output path. The onboard LSM6DSL costs nothing and serves as the table reference.
+optional output path. The Wi-Fi module was not used. The onboard LSM6DSL costs nothing and serves as the table
+reference in the bench tests.
 
 \paragraph{Plate: acrylic, \qtyproduct{30 x 20}{\centi\metre}, \qty{2}{\milli\metre}.}
 The first proposal assumed a \qtyproduct{45 x 45}{\centi\metre} sheet of \qty{5}{\milli\metre};
@@ -54,8 +55,8 @@ for.
 I\textsuperscript{2}C channels to the upstream bus under control of a one-byte register.
 Eight sensors at address \texttt{0x68} go behind its eight channels; the ninth sensor is
 strapped to \texttt{0x69} and sits on the upstream side, next to the multiplexer's own
-address \texttt{0x70}. \verify{The TCA9548A is specified for bus speeds up to
-\qty{400}{\kilo\hertz}; its datasheet is not among the project's reference documents.}
+address \texttt{0x70}. The TCA9548A is specified for bus speeds up to
+\qty{400}{\kilo\hertz} (\cref{app:unchecked}).
 This limit, not the sensor (whose interface is specified up to \qty{1}{\mega\hertz}
 \cite{bmi160}), is what caps the bus speed and with it the accelerometers' sampling rate
 (\cref{sec:bus-budget}).
@@ -83,7 +84,7 @@ steady. The values are derived in \cref{sec:frontend}.
 \paragraph{Wiring.} Each accelerometer is connected by four \qty{30}{\centi\metre}
 jumper wires with crimped sockets (supply, ground, clock, data). The piezo leads are
 26~AWG stranded wire, about \qty{40}{\centi\metre} per lead, twisted in pairs to
-reduce pickup. On the discs built so far the lead to the brass is yellow and the lead to
+reduce pickup. On the discs the lead to the brass is yellow and the lead to
 the ceramic is red.
 
 \paragraph{What was rejected, in summary.}
@@ -118,9 +119,10 @@ supply rail by a jumper wire per module. Between two tests seven modules stopped
 at the same time; removing and restoring power brought them back. A long wire with one
 imperfect contact produces exactly the low-to-high step that the chip interprets as a
 request for SPI. Since then the link is a short soldered wire from CS to the module's own
-\qty{3.3}{\volt} pin, so that chip select and the chip's supply rise together. One module
-(the spare, now in the array) still has its links on the breadboard
-(\cref{sec:module-state}).
+\qty{3.3}{\volt} pin, so that chip select and the chip's supply rise together
+(\cref{fig:module-photos}). During the breadboard tests one module (the spare, by then in
+the array) still had its links on the breadboard; they were soldered on
+the module before it was glued to the plate.
 
 \paragraph{Address strap.} The address-select pin (labelled SAO on the module, SDO in the
 datasheet) is linked to ground on the eight modules behind the multiplexer (address
@@ -139,9 +141,19 @@ rewire.
 \paragraph{Supply check and labels.} The modules have a small regulator between their VIN
 and \qty{3.3}{\volt} pins. Fed with \qty{3.3}{\volt} at VIN, the chip sees slightly less;
 the procedure is to measure the module's \qty{3.3}{\volt} pin and to feed that pin directly
-if it reads below about \qty{3.0}{\volt}. \todo{Record the measured supply at the chip and
-the pull-up resistance of each module; the checklist columns for both are still empty.}
-Each module carries a number (0--9) on tape.
+if it reads below about \qty{3.0}{\volt}. The values were not written down: neither the
+supply at the chip nor the pull-up resistance of the individual modules is recorded. Each
+module carries a number (0--9) on tape.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.48\linewidth]{../slides/progress-1/media/photos/module-forward.jpg}\hfill
+  \includegraphics[width=0.48\linewidth]{../slides/progress-1/media/photos/module-backward.jpg}
+  \caption{An accelerometer module with its two soldered links, before gluing: the red wire
+  connects chip select to the module's \qty{3.3}{\volt} pin, the yellow wire the
+  address-select pin to ground.}
+  \label{fig:module-photos}
+\end{figure}
 
 \subsection{Preparing the piezo discs}
 
@@ -155,8 +167,8 @@ twisted along their length.
 
 Each disc is checked with a multimeter: no continuity between the leads, a capacitance in
 the range of \qtyrange{10}{30}{\nano\farad} that is similar for all discs, and a jump in
-the DC voltage reading when the disc is tapped. \todo{Record the measured capacitance of
-each disc; the high-pass corner of the input circuit depends on it (\cref{sec:corners}).}
+the DC voltage reading when the disc is tapped. The capacitances were not recorded, so the
+high-pass corner of the input circuit is known only as a range (\cref{sec:corners}).
 
 \subsection{Mounting}
 \label{sec:mounting}
@@ -193,9 +205,9 @@ the plate can drop straight to the base.
 
 The proposal planned a comparison of glue against thin double-sided tape on an offcut
 (test T8), using the spare module. The spare has since replaced a faulty module
-(\cref{sec:module-state}), so there is none left for the comparison. A module that hangs
-from its joint and is knocked from above is one more reason for glue. \todo{Either buy two
-more modules and run T8, or record that cyanoacrylate was used without the comparison.}
+(\cref{sec:module-state}), so there was none left. T8 was not run: cyanoacrylate was used
+without the comparison. That a module hangs from its joint and is knocked from above was one
+more reason for glue.
 
 \subsection{Isolation from the table}
 \label{sec:isolation}
@@ -211,10 +223,10 @@ least \qty{5}{\milli\metre} from the corner modules and from the discs: a
 
 With the parts underneath, the feet have to be taller than the first plan's
 \qtyrange{10}{12}{\milli\metre}. Their height is set by measurement: with a connector
-plugged on a module and its wires bent the way they will run, the distance from the
-module's back to the lowest point of the wires, plus \qty{5}{\milli\metre}. This comes to
-about \qty{30}{\milli\metre}, some 15 layers. \todo{Record the measured gap and the height
-of the feet as built.} All four feet must be equally tall.
+plugged on a module and its wires bent the way they run, the distance from the
+module's back to the lowest point of the wires, plus \qty{5}{\milli\metre}. The plan
+estimated about \qty{30}{\milli\metre}; as built the feet are about
+\qty{45}{\milli\metre} tall. All four feet must be equally tall.
 
 The feet stand on a base of corrugated plastic board,
 \qtyproduct{30 x 50}{\centi\metre}, which lies
@@ -233,11 +245,10 @@ attenuated. The softer the feet, the lower $f_0$ and the better the isolation; s
 also come closest to the free-edge condition assumed when the plate's modes are
 estimated in \cref{sec:modes}. A stack of the same foam is softer the taller it is, so
 the taller feet lower $f_0$; they are also easier to tilt, which is why a taller foot is
-made wider. \todo{Measure $f_0$ on the assembled plate (the bounce
-frequency after a tap, seen by all nine accelerometers in phase); the stiffness of the
-foam is not known.}
+made wider. Neither $f_0$ nor the stiffness of the foam was measured, so how well the feet
+isolate the plate is not known.
 
-The Discovery board is fixed to the base without foam under it. Its accelerometer is the
+The Discovery board lies on the base without foam under it. Its accelerometer is the
 table reference, so it must move with the table.
 
 \subsection{Assembly}
@@ -274,21 +285,47 @@ irreversible steps last.
         pinched under a foot, every arc is slack.
 \end{enumerate}
 
-Afterwards the multiplexer scan (t02) and the noise test (t06) are repeated on the plate.
-The knock part of t05 follows, with the hardest knock in use on the top face right above
-each module: that is the worst case for saturation, and with the modules underneath it is
-a place that people will hit. Then come the tests that need the plate
-(\cref{sec:not-run}).
+The plate was assembled in this order and finished on 16~December 2026.
+\Cref{fig:plate-photo} shows it from above and \cref{fig:wiring-photo} the electronics
+beside it. The input circuit and the multiplexer take up two breadboards. On the same day
+the multiplexer scan (t02), the piezo test (t09), the noise test (t06) and the readout test
+(t05) were repeated on the plate; the last with knocks on the top face right above each
+module, which is the worst case for saturation and, with the modules underneath, a place
+that people hit. All of them passed (\cref{sec:plate-tests}).
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.86\linewidth]{../slides/progress-1/media/photos/plate-after.jpg}
+  \caption{The assembled plate from above, 24~December 2026. The nine modules, the four
+  discs and the four white foam feet are on the underside and are seen through the acrylic;
+  the dots and numbers on the top face mark the test points. The edge with the breadboard is
+  at the bottom.}
+  \label{fig:plate-photo}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.86\linewidth]{../slides/progress-1/media/photos/wiring.jpg}
+  \caption{The electronics beside the plate: two breadboards with the multiplexer module and
+  the piezo input circuit, and the Discovery board. The edge of the plate is at the left.}
+  \label{fig:wiring-photo}
+\end{figure}
+
+\paragraph{Wiring faults found on the plate.} The repeated tests did not find every fault.
+The idle level of piezo input A2 was about \qty{94}{\count} lower than on the bench, which
+the piezo test accepts. The arrival-time test (t10) on 18~December showed what it meant:
+disc P2 was never the first to respond, not even to knocks beside it. A jumper wire of that
+channel was loose on the breadboard. With the wire reseated the idle level came back into
+line with the other channels, and P2 responded first to knocks near it (\cref{sec:t10}).
+One accelerometer, I5, later stopped delivering usable data for more than sixteen hours
+while it still answered on the bus; that fault is described in \cref{sec:i5-fault}.
 
 From then on the calibration and any trained model describe the plate as built. Moving a
 foot or changing its height, moving the place where a wire is taped to the base or the
 shape of its arc, and replacing or re-gluing a module or a disc all mean calibrating
 again.
 
-\todo{The plate was being assembled when this draft was written. Add photographs of the
-assembled plate and note any deviation from the procedure.}
-
-The multiplexer and the piezo input circuit are on the breadboard. \Cref{fig:breadboard}
+The multiplexer and the piezo input circuit are on the breadboards. \Cref{fig:breadboard}
 shows how one piezo input channel is laid out there.
 
 \sharedfig{\figBreadboard}{Breadboard layout of one piezo input channel: four rows and a
@@ -298,12 +335,14 @@ channels repeat the pattern along the board.}{fig:breadboard}
 \subsection{State of the modules}
 \label{sec:module-state}
 
-\Cref{tab:modules} lists which module is at which position after the breadboard tests.
+\Cref{tab:modules} lists which module is at which position.
 Module~2 was removed: it answered on the bus and accepted its configuration but delivered
 no samples, and the fault moved with the module when it was swapped to another channel
 (\cref{sec:t04}). The spare, module~9, took its place in the array. Modules~2 and~4 had been
 exchanged to locate the fault and were not exchanged back, so module~4 is at position I2
-and module~9 at I4.
+and module~9 at I4. Positions are given in the numbering of
+\cref{tab:positions}; the logs up to 10~December use the older one, with the same number for
+the same multiplexer channel (\cref{sec:history-numbering}).
 
 \begin{table}[htbp]
   \centering

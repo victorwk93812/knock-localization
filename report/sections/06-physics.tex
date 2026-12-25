@@ -2,8 +2,9 @@
 \label{sec:physics}
 
 This section collects the standard theory that the design and the localization methods
-rest on, and puts in the numbers for our plate. It uses the material constants of the
-proposal; nothing in it has been measured on the plate yet.
+rest on, and puts in the numbers for our plate. The material constants are those of the
+proposal and were not measured. \Cref{sec:physics-check} says which of the statements the
+recorded knocks confirm and which were not tested.
 
 \subsection{Bending waves in a thin plate}
 \label{sec:bending}
@@ -55,12 +56,12 @@ so that $\cph = 1.005\sqrt{\omega} = 2.52\sqrt{f}$ in metres per second with $f$
 \Cref{tab:speeds} and \cref{fig:dispersion} give the values. They reproduce the estimates
 of the proposal (25, 36, 80 and \qty{180}{\metre\per\second}).
 
-\verify{The material constants are typical handbook values for cast acrylic, not
+The material constants are typical handbook values for cast acrylic, not
 measured on this sheet; Poisson's ratio was not given in the proposal and is assumed.
-Acrylic is viscoelastic, so its modulus depends on frequency and temperature.} The result
+Acrylic is viscoelastic, so its modulus depends on frequency and temperature. The result
 is insensitive to $\nu$: between 0.30 and 0.40 the speed changes by \qty{\pm1}{\percent}.
-It depends on $E$ only as $E^{1/4}$. The effective speed is in any case to be calibrated
-from knocks at known positions (test T10).
+It depends on $E$ only as $E^{1/4}$. The localization methods do not use these speeds; the
+effective speed was fitted to knocks at known positions (\cref{sec:physics-check}).
 
 \begin{table}[htbp]
   \centering
@@ -95,7 +96,7 @@ frequencies. Because the high frequencies travel faster, the pulse spreads as it
 propagates: its front is made of the highest frequencies present, and there is no single
 \enquote{speed of the wave}. An arrival-time method therefore has to fix the frequency
 band it works in, and the speed that relates time differences to distances is the group
-speed of that band, to be calibrated rather than assumed.
+speed of that band, which has to be calibrated and cannot be assumed.
 
 \subsection{Plate modes}
 \label{sec:modes}
@@ -117,8 +118,7 @@ for $(3,1)$ and \qty{229}{\hertz} for $(2,2)$.
 
 Our plate is not simply supported: it rests on four soft feet near its corners, which is
 closer to free edges with point supports. The frequencies of a free rectangular plate
-have no closed form \verify{(tabulated values: Leissa \cite{leissa}, not consulted for
-this draft)}, and the feet add low-frequency modes in which the plate moves as a rigid
+have no closed form (tabulated values are in Leissa~\cite{leissa}), and the feet add low-frequency modes in which the plate moves as a rigid
 body on its supports. \Cref{eq:modes} is therefore an illustration of the order of
 magnitude, not a prediction.
 
@@ -132,9 +132,9 @@ count below frequency $f$
 with $A = ab$ the plate area: the modal density of a plate is independent of frequency
 \cite{cremer}. For $A = \qty{0.06}{\square\metre}$ this is $N \approx 0.030\,f$: about six
 modes below \qty{200}{\hertz}, and about five below the accelerometers'
-\qty{162}{\hertz} bandwidth. In the band \qtyrange{2}{8}{\kilo\hertz} there are about 180.
-\todo{Identify the lowest modes of the assembled plate from recorded knocks (spectra of
-the accelerometer windows).}
+\qty{162}{\hertz} bandwidth. In the band \qtyrange{2}{8}{\kilo\hertz} there are about 180. The modes of the assembled plate were not
+identified: the recorded accelerometer windows are \qty{50}{\milli\second} long, which gives a
+frequency resolution of only \qty{20}{\hertz}.
 
 \subsection{What the two sensor types see}
 \label{sec:regimes}
@@ -196,8 +196,7 @@ scales are:
 These delays are stated for the group speed, at which the front of a pulse travels. The
 proposal first estimated them from the phase speed, which gives values twice as long, and
 now states them for the group speed as well. Which effective speed the onset detector
-actually responds to is an empirical question. \todo{Measure the effective speed from knocks at known positions
-(T10) and compare it with $\cph$ and $\cg$ of the analysis band.}
+actually responds to is an empirical question, answered in \cref{sec:physics-check}.
 
 A disc also limits its own bandwidth. It responds to the strain averaged over its area, so
 wavelengths shorter than its diameter average out. The wavelength equals the disc diameter
@@ -233,9 +232,9 @@ with a source strength $S$ that depends on how hard the knock was. This is the m
 method~2b (\cref{sec:b2-amplitude}).
 
 \paragraph{How much damping.} The loss factor of this sheet has not been measured.
-\verify{Loss factors of a few percent
-($\eta \approx 0.02$ to $0.06$) are typical for acrylic at room temperature; the value for
-this sheet is not known.} With these, $\alpha$ is \qtyrange{0.4}{1.2}{\per\metre} at
+Loss factors of a few percent
+($\eta \approx 0.02$ to $0.06$) are typical for acrylic at room temperature
+(\cref{app:unchecked}). With these, $\alpha$ is \qtyrange{0.4}{1.2}{\per\metre} at
 \qty{1}{\kilo\hertz} and \qtyrange{0.9}{2.6}{\per\metre} at \qty{5}{\kilo\hertz}. Over the
 \qty{0.36}{\metre} diagonal of the plate the damping factor $e^{-\alpha r}$ is then
 between 0.87 and 0.39. Damping within one crossing is modest, so a reflected wave is not
@@ -252,8 +251,52 @@ which for $\eta = 0.02$ to $0.06$ is \qtyrange{37}{110}{\milli\second} at
 \qty{1}{\kilo\hertz} but \qtyrange{0.37}{1.1}{\second} at \qty{100}{\hertz}. If material
 damping were all there is, the lowest modes would ring for longer than the
 \qty{300}{\milli\second} hold-off. The feet, the glued parts and the hanging cables add
-damping, by an amount that is not known. \todo{Measure the ring-down on the assembled
-plate (T11) and compare it with this estimate.}
+damping, by an amount that is not known. The ring-down of the assembled plate was not measured
+(test T11 was not run). In the first runs of the Benchmark~1 firmware the operator saw one
+answer per knock with the hold-off of \qty{300}{\milli\second}, which was observed and not
+counted (\file{slides/progress-1/data/manual.json}).
+
+\subsection{What the recorded knocks say about this picture}
+\label{sec:physics-check}
+
+\paragraph{Wave speed.} Test T10 timed ten knocks at $(-8, 4)$~cm. The two nearest discs, P2 and
+P3, heard the knock first and second in all ten. One straight line per knock through the four
+arrival times gives \qtyrange{278}{380}{\metre\per\second}, median
+\qty{334}{\metre\per\second}. The 1530 knocks of the main set, at 71 points, give
+\qty{463}{\metre\per\second} in one common fit (\cref{sec:b2-tdoa}). By \cref{eq:speeds} these are
+the \emph{group} speeds at 4.4 and \qty{8.4}{\kilo\hertz}, in or near the band assumed for the
+discs. As phase speeds they would belong to 18 and \qty{34}{\kilo\hertz}, above the
+\qty{16}{\kilo\hertz} corner of the input filter. The onset therefore travels at about the group
+speed, as stated above, provided that the material constants are about right.
+
+That the two values differ by a factor of 1.4 is a warning not to read either as a constant of
+the plate. The scatter about the lines is \qtyrange{24}{99}{\micro\second} in T10 and about
+\qty{143}{\micro\second} in the main set, many sample periods. Dispersion offers an explanation: the
+onset is the moment at which the signal crosses a fixed level, and a weak, spread-out front
+crosses it later than a strong, steep one. How much each effect contributes was not separated.
+
+\paragraph{Few modes at the accelerometers.} Three observations support the statement that the
+accelerometers see the plate's modes and not an outgoing wave.
+\begin{itemize}
+  \item The amplitude does not decay with distance in the way \cref{eq:decay} says. Fitted to
+        the recorded knocks, the attenuation $\alpha$ comes out as zero, and a residual of a factor
+        of 1.4 remains (\cref{sec:b2-amplitude}).
+  \item The nearest sensor is the loudest only at first. In the 200 knocks of test T7 whose
+        sensor is known for certain, the knocked sensor reached its own peak within the first three
+        samples from the trigger on in 188. It had the largest peak of all sensors over the whole
+        window in only 158. By the
+        energy of the first \qty{10}{\milli\second} it was the largest in 196. After about
+        \qty{10}{\milli\second} the whole plate rings (\file{docs/app/benchmark1.md}).
+  \item The largest amplitude can be on the wrong side of the plate. Of the 480 knocks of the
+        main set in the right-hand column of cells, 118 had their largest amplitude at a sensor of
+        the \emph{left-hand} column; the reverse happened in 39 of 480. An amplitude that falls
+        with distance cannot do this. A standing pattern with antinodes on opposite sides can.
+\end{itemize}
+The unequal numbers in the last item show that the plate as built is not symmetric. The gains of
+the sensors were not calibrated out here, and they may be part of the reason.
+
+\paragraph{Not tested.} The mode frequencies, the ring-down time and the loss factor were not
+measured. The numbers for them in this section remain estimates.
 
 \subsection{The quantization floor of a zone classifier}
 \label{sec:floor}
@@ -292,9 +335,11 @@ Other statistics of the same distribution, from the numerical integration: the m
 possible value (a knock in a cell corner) \qty{6.01}{\centi\metre}; the
 root-mean-square value is $\sqrt{(a^2 + b^2)/12} = \qty{3.47}{\centi\metre}$.
 
-The evaluation does not use uniformly distributed knocks but a grid of $7 \times 5$ points
-(\cref{sec:dataset-grid}), shown in \cref{fig:floor}. For those 35 points the distance to
-the centre of their own cell has a mean of \qty{3.03}{\centi\metre} and a median of
-\qty{3.33}{\centi\metre}. This, not \qty{3.23}{\centi\metre}, is the number a perfect
-Benchmark~1 will score on the recorded data set, and it is the number Benchmark~2 has to
-beat there; the target of a \qty{2}{\centi\metre} median is below both.
+The evaluation does not use uniformly distributed knocks. For the $7 \times 5$ test grid
+shown in \cref{fig:floor} the distance to the centre of the knocked cell has a mean of
+\qty{3.03}{\centi\metre} and a median of \qty{3.33}{\centi\metre}. For the main set, which has 36
+more points and different numbers of knocks per point (\cref{sec:dataset}), the mean is
+\qty{3.00}{\centi\metre} and the median \qty{2.83}{\centi\metre}. These, not
+\qty{3.23}{\centi\metre}, are the numbers that a perfect Benchmark~1 scores on the recorded
+knocks and that Benchmark~2 has to beat there. The target of a \qty{2}{\centi\metre} median is
+below all of them.

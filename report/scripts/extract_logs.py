@@ -7,9 +7,7 @@ report/figures/plotdata/, which the pgfplots figures read. Standard library only
     python3 report/scripts/extract_logs.py          (from the repository root)
     uv run --no-project report/scripts/extract_logs.py
 
-The logs of 9 December 2026 are on the branch origin/docs/t09-result until it
-is merged; a log that is not in the working tree is read from that branch with
-`git show`. Every output row names the log it came from.
+A log that is not in the working tree is read from origin/main with `git show`. Every output row names the log it came from.
 """
 
 from __future__ import annotations
@@ -24,7 +22,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 RESULTS = "docs/bench/results"
 OUT = REPO / "report" / "figures" / "plotdata"
-FALLBACK_REF = "origin/docs/t09-result"
+FALLBACK_REF = "origin/main"
 
 T04 = "2026-12-05_132410_t04.log"
 T04_FIRST = "2026-12-03_t04_full.log"
