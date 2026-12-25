@@ -91,7 +91,7 @@
 
 % ---------------------------------------------------------------------------
 % Open-item markers. Both print visibly and are collected in the list of
-% open items (\listofopenitems, at the end of the report).
+% list of open items (\listofopenitems; not printed while there are none).
 %   \todo{...}    a fact that only the authors can add
 %   \verify{...}  stated from memory or a secondary source; check against a
 %                 primary source
@@ -224,9 +224,8 @@
   \vfill
   \begin{minipage}{0.86\linewidth}
     \small
-    The report describes the project as of \draftstate. Text in
-    {\color{verifycolor}\textbf{[VERIFY \dots]}} marks a value that has not been checked
-    against a primary source. These are listed at the end of the report.
+    The report describes the project as of \draftstate.
+    Values that were not checked against a primary source are listed in \cref{app:unchecked}.
   \end{minipage}
   \vspace{1cm}
 \end{titlepage}
@@ -286,15 +285,6 @@ the rate of false triggers were not measured.
 \input{appendices/D-reproduce}
 \input{appendices/E-timeline}
 \input{appendices/F-design-history}
-
-\clearpage
-\section*{Open items}
-\addcontentsline{toc}{section}{Open items}
-\label{sec:open-items}
-Every marker in the text, in order of appearance.
-\textbf{V} = to be verified against a primary source.
-\medskip
-
-\listofopenitems
+\input{appendices/G-unchecked}
 
 \end{document}

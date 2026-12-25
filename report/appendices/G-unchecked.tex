@@ -1,0 +1,14 @@
+\section{Values not checked against a primary source}
+\label{app:unchecked}
+
+Of the datasheets, manuals and books in the list of references, only the BMI160 datasheet~\cite{bmi160} was read for this
+report. The following are stated from memory, from the proposal or from source comments and were not
+checked against the original document: the bus speed limit and the switching behaviour of the
+TCA9548A~\cite{tca9548a}; the Fast-mode limits of the I\textsuperscript{2}C
+specification~\cite{um10204}; the input ratings, the ADC input values and the oscillator accuracy of the
+STM32L475~\cite{stm32l475ds}, and its ADC prescaler and conversion time~\cite{rm0351}; the header pins of the
+Discovery board~\cite{um2153}; the leakage of the 1N4148; the sensitivity of the LSM6DSL; and the
+elastic constants and the loss factor of acrylic. The plate theory follows standard
+texts~\cite{graff,cremer,leissa}, which are named for further reading and were not consulted. No reported
+localization result depends on these values, because the methods were fitted to and tested on measured
+knocks.

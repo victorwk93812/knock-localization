@@ -69,19 +69,16 @@ from two places.
 \paragraph{Clocks.} The system clock is \qty{80}{\mega\hertz}, derived from the
 \qty{16}{\mega\hertz} internal oscillator through the PLL ($16/1 \times 10/2$). The
 internal oscillator is used rather than the low-power one because its accuracy is
-sufficient for \qty{921600}{\baud} without a crystal. \verify{A factory trim of about
-\qty{\pm1}{\percent} for this oscillator is stated in the source comments from memory of
-the STM32L475 datasheet.} This matters for two measurements: the sensors' output rates
+sufficient for \qty{921600}{\baud} without a crystal. We assume a factory trim of about
+\qty{\pm1}{\percent} for this oscillator (\cref{app:unchecked}). This matters for two measurements: the sensors' output rates
 (\cref{sec:t05}) and the ADC sampling rate (\cref{sec:t09}) are both measured against
 this clock. The two I\textsuperscript{2}C peripherals take the \qty{16}{\mega\hertz}
 oscillator directly as their clock, for the reason given in \cref{sec:i2c-clock}. The ADC
 is clocked from the system clock.
 
-\paragraph{Pins.} The pin map is in \cref{app:pins}. \verify{The assignment of the
-Arduino-style header pins to microcontroller pins has not been checked against the board's
-user manual (UM2153), which is not in the reference folder; for D2 (PD14) the source
-comment names another open-source project's board files, from memory, as the origin.} The
-assignments that the firmware depends on have since been confirmed in practice: the
+\paragraph{Pins.} The pin map is in \cref{app:pins}. The assignment of the
+Arduino-style header pins to microcontroller pins was not checked against the board's user
+manual (\cref{app:unchecked}), but the assignments that the firmware depends on were confirmed in practice: the
 sensors answer on D14/D15 and the piezo channels respond on A0--A3. D2 is only a timing
 output for a logic analyser and has not been used.
 
@@ -148,9 +145,9 @@ own choice or measurement.
 
 \paragraph{Other drivers.} The TCA9548A driver writes and reads back the channel mask.
 The LSM6DSL driver configures the onboard accelerometer for \qty{416}{\hertz} and
-\qty{\pm16}{\gee}. \verify{Its sensitivity of \qty{0.488}{\milli\gee} per count at this
-range and its register values come from the manufacturer's driver header and from memory,
-not from its datasheet.}
+\qty{\pm16}{\gee}. Its sensitivity of \qty{0.488}{\milli\gee} per count at this
+range and its register values come from the manufacturer's driver header and from memory
+(\cref{app:unchecked}).
 
 \subsection{The bus layer: time limits and ownership}
 \label{sec:fw-i2c}
@@ -527,9 +524,8 @@ oscillator.
 Without the division by 8 the available sampling times would give \qty{76.9}{\kilo\hertz}
 or \qty{190.5}{\kilo\hertz} per channel, neither a round number. The divider is therefore
 set by writing the register field directly, because the abstraction layer has no function
-for it. \verify{The position and encoding of this field (\reg{ADC\_CCR.PRESC}) and the
-12.5 clock periods of the conversion phase are from memory of the reference manual
-(RM0351), which is not in the reference folder.} Because of this, the test of the front
+for it. The position and encoding of this field (\reg{ADC\_CCR.PRESC}) and the
+12.5 clock periods of the conversion phase are from memory (\cref{app:unchecked}). Because of this, the test of the front
 end measures the delivered rate against the system time base and fails if it is off by
 more than \qty{1}{\percent}. It measured \qty{100006}{\sample\per\second} on the breadboard and
 \qty{100010}{\sample\per\second} on the plate

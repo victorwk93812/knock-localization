@@ -89,8 +89,8 @@ there: see "Authors' names" above.
   to be written.
 
 All three print visibly in colour. `\todo` and `\verify` are numbered (T1,
-T2, ... and V1, V2, ...) and collected in the section "Open items" at the end
-of the PDF. To list them in the source:
+T2, ... and V1, V2, ...) and collected by `\listofopenitems`, which
+`main.tex` does not call while there are none. To list them in the source:
 
 ```sh
 grep -n '\\todo{\|\\verify{' main.tex sections/*.tex appendices/*.tex refs.bib
@@ -102,7 +102,7 @@ keep or rewrite its text.
 Rule for numbers: a measured value names its log file (in the text, a table
 caption or a figure caption) or the status notes; something that was not
 measured is said to be so in a plain sentence; a datasheet value that could not be checked in
-`references/` is a `\verify`.
+`references/` is listed in appendix G.
 
 ## Figures
 
@@ -193,6 +193,6 @@ named `data`.
 
 - Fill in the placeholders at the top of `main.tex`, and the names through
   `authors.env` (hand in `main-named.pdf`).
-- Work through the section "Open items" of the PDF.
+- Check that the `grep` above finds no `\todo` or `\verify`.
 - Check that the six shared figures exist in `../figures/out/`, so that no
   placeholder box is printed.

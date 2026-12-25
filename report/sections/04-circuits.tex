@@ -19,9 +19,8 @@ it: the microcontroller as master, the TCA9548A at address \texttt{0x70}, and se
 address \texttt{0x68} over \qty{30}{\centi\metre} of wire.
 
 The multiplexer has one control register. Writing a byte with bit $k$ set connects channel
-$k$ to the trunk; writing zero disconnects all channels. \verify{The new channel selection
-takes effect at the stop condition that ends the write (TI datasheet, not in the reference
-folder).} With one channel selected, the master sees exactly three addresses:
+$k$ to the trunk; writing zero disconnects all channels. The new channel selection
+takes effect at the stop condition that ends the write (\cref{app:unchecked}). With one channel selected, the master sees exactly three addresses:
 \texttt{0x68} (the sensor on that channel), \texttt{0x69} (I8) and \texttt{0x70} (the
 multiplexer). There is never an address conflict, and I8 can be read whichever channel
 happens to be selected. That is why the ninth sensor is on the trunk with the other
@@ -70,10 +69,10 @@ The two limits are therefore
   \frac{t_\mathrm{r,max}}{0.847\,C_\mathrm{b}} .
   \label{eq:pullup}
 \end{equation}
-\verify{For Fast mode (\qty{400}{\kilo\hertz}) the specification gives
+For Fast mode (\qty{400}{\kilo\hertz}) the specification gives
 $t_\mathrm{r,max} = \qty{300}{\nano\second}$, $V_\mathrm{OL} = \qty{0.4}{\volt}$ at
-$I_\mathrm{OL} = \qty{3}{\milli\ampere}$ (NXP UM10204 \cite{um10204}; not
-read).} With $V_\mathrm{DD} = \qty{3.3}{\volt}$ the lower limit is
+$I_\mathrm{OL} = \qty{3}{\milli\ampere}$ (\cite{um10204};
+\cref{app:unchecked}). With $V_\mathrm{DD} = \qty{3.3}{\volt}$ the lower limit is
 $(3.3 - 0.4)/0.003 = \qty{967}{\ohm}$. For the upper limit the line capacitance is needed;
 taking \qty{100}{\pico\farad} as an illustrative value for \qty{30}{\centi\metre} of wire
 plus the pins on it gives $300\,\mathrm{ns}/(0.847 \times 100\,\mathrm{pF}) = \qty{3.5}{\kilo\ohm}$.
@@ -335,10 +334,10 @@ capacitance, a spike of that height lasts a fraction of the knock.
 Two points remain open and are marked as such in the project's notes.
 
 \begin{itemize}
-  \item \verify{The pin has to tolerate \qty{3.95}{\volt} and the injected current. The
+  \item The pin has to tolerate \qty{3.95}{\volt} and the injected current. The
         absolute maximum ratings of the STM32L475 (input voltage on these pins and injected
-        current per pin) have not been checked: its datasheet is not in the reference
-        folder.} If the rating does not allow it, the \qty{22}{\kilo\ohm} /
+        current per pin) have not been checked.
+        If the rating does not allow it, the \qty{22}{\kilo\ohm} /
         \qty{470}{\pico\farad} values are used.
   \item The clamps act just \emph{outside} the ADC's range of \qtyrange{0}{3.3}{\volt}.
         A hard knock therefore drives the conversion result to its limits (0 or 4095)
@@ -350,8 +349,8 @@ Two points remain open and are marked as such in the project's notes.
 At the bias point the diodes are reverse-biased by \qty{1.65}{\volt} each and carry only
 their leakage current, which flows through $\Rb + \Rs = \qty{110}{\kilo\ohm}$ and shifts
 the idle level by $I_\mathrm{leak} \times \qty{110}{\kilo\ohm}$: \qty{0.55}{\milli\volt}
-for \qty{5}{\nano\ampere}. \verify{A leakage of a few nanoamperes for the 1N4148 at this
-voltage and room temperature is taken from the proposal, not from a datasheet.}
+for \qty{5}{\nano\ampere}. The leakage of a few nanoamperes at this
+voltage and room temperature is the value of the proposal (\cref{app:unchecked}).
 
 \subsubsection{The sampling load of the ADC}
 \label{sec:adc-load}
@@ -391,9 +390,8 @@ networks give slightly different values: \qty{4.9}{\pico\farad} fits the first n
 \qty{5.9}{\pico\farad} the present one (\cref{tab:idle} and the list after it). $\Cadc$ is
 therefore \qtyrange{5}{6}{\pico\farad} and $\Radc$ is \qtyrange{1.7}{2}{\mega\ohm}. The
 calculations of this section use \qty{5.7}{\pico\farad}, the value of the project's first
-estimate. \verify{It is close to the sampling capacitance of about
-\qty{5}{\pico\farad} remembered from the STM32L475 datasheet, which is not in the
-reference folder.} The mechanism inside the ADC by which the capacitor loses its charge
+estimate. It is close to the sampling capacitance of about
+\qty{5}{\pico\farad} we remember for the STM32L475 (\cref{app:unchecked}). The mechanism inside the ADC by which the capacitor loses its charge
 between conversions has not been established either; the model is justified by its
 agreement with the measurements.
 
@@ -506,10 +504,9 @@ $\Cadc/\Cf \approx \qty{0.5}{\percent}$ of the difference between this channel a
 one converted before it, and $\Rs$ restores the level with the time constant
 $\Rs\Cf = \qty{10}{\micro\second}$, one scan period. With all channels idle this is far
 below one count; during a knock it is a crosstalk term of well under \qty{1}{\percent} of
-the difference between adjacent channels. \verify{The figures of about
-\qty{5}{\pico\farad} and \qty{1}{\kilo\ohm} for the ADC's sampling capacitor and switch,
-and the sampling time the datasheet would require for a \qty{10}{\kilo\ohm} source, are
-from memory of the STM32L475 datasheet.}
+the difference between adjacent channels. The figures for the ADC's sampling
+capacitor and switch, about \qty{5}{\pico\farad} and \qty{1}{\kilo\ohm}, and the sampling time required
+for a \qty{10}{\kilo\ohm} source are from memory (\cref{app:unchecked}).
 
 \subsection{Power, grounding and interference}
 \label{sec:power}

@@ -55,8 +55,8 @@ for.
 I\textsuperscript{2}C channels to the upstream bus under control of a one-byte register.
 Eight sensors at address \texttt{0x68} go behind its eight channels; the ninth sensor is
 strapped to \texttt{0x69} and sits on the upstream side, next to the multiplexer's own
-address \texttt{0x70}. \verify{The TCA9548A is specified for bus speeds up to
-\qty{400}{\kilo\hertz}; its datasheet is not among the project's reference documents.}
+address \texttt{0x70}. The TCA9548A is specified for bus speeds up to
+\qty{400}{\kilo\hertz} (\cref{app:unchecked}).
 This limit, not the sensor (whose interface is specified up to \qty{1}{\mega\hertz}
 \cite{bmi160}), is what caps the bus speed and with it the accelerometers' sampling rate
 (\cref{sec:bus-budget}).
